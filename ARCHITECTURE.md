@@ -6,21 +6,23 @@ Fuse enforces a **hard cryptographic boundary** between an untrusted LLM/agent r
 
 ```mermaid
 flowchart LR
-    Human["Human Operator\n(Concordium Wallet / ID App)"] -->|"1. ZK Proof + Ed25519 Fuse Policy\n& 1-Click Kill Switch"| Console["Operator Console\n(apps/console)"]
+    Human["Human Operator\n(Concordium Wallet / ID App)"] -->|"1. ZK Proof + Signed Fuse Policy\n& 1-Click Kill Switch"| Console["Operator Console\n(apps/console)"]
     Console -->|"Persist Policy / Kill State"| Core["@fuse/core\nPolicy, Velocity, Registry, Forensics"]
 
-    Agent["AI Agent / LLM\n(Claude, Cursor, SDK, Custom)"] -->|"2. Tool / HTTP Call\n(NO Signing Key Held)"| Proxy["@fuse/mcp-server / @fuse/agent-sdk\n-> @fuse/proxy"]
+    Agent["AI Agent / LLM\n(Claude, Cursor, SDK, Custom)"] -->|"2. Tool / HTTP Call\n(agentToken, NO Signing Key Held)"| Proxy["@fuse/mcp-server / @fuse/agent-sdk\n-> @fuse/proxy"]
     Proxy -->|"3. Check Policy, Budget,\nVelocity & Kill State"| Core
-    Proxy -->|"4. Forward Request"| Target["Target x402 Endpoint\n(Real Live API or Attacker)"]
+    Proxy -->|"4. Forward Request\n(redirect: manual)"| Target["Target x402 Endpoint\n(Real Live API or Attacker)"]
     Target -->|"5. HTTP 402 PAYMENT-REQUIRED\n(payTo, amount, asset, feePayer)"| Proxy
 
     Proxy -->|"6. Verify Counterparty Badge,\nCard Hash & payTo Binding"| Registry["Concordium Agent Registry MCP\n(agent-registry-mcp.concordium.com)\nTestnet CIS-8004 <12802,0> / CIS-8 <12801,0>"]
 
     Proxy -->|"7a. FAIL: Trip Fuse!\nFreeze Policy + Log Forensic Event"| Core
-    Proxy -->|"7b. PASS: Sign V1 Sender Tx\n(@x402/concordium/exact/client)"| Fac["@fuse/facilitator\n(@x402/concordium/exact/facilitator)"]
-    Fac -->|"8. Co-sign Sponsor + Submit"| Node["Concordium Testnet gRPC\ngrpc.testnet.concordium.com:20000"]
-    Node -->|"9. Finalized Tx Hash\n(ccdexplorer.io)"| Fac
-    Fac -->|"10. Retry with PAYMENT-SIGNATURE\n& Record Art. 12 Receipt"| Target
+    Proxy -->|"7b. PASS: Sign V1 Sender Tx & Retry\nwith PAYMENT-SIGNATURE"| Target
+    Target -->|"8. POST /verify & /settle\n(x402 Resource Server)"| Fac["@fuse/facilitator\n(@x402/concordium/exact/facilitator)"]
+    Fac -->|"9. Co-sign Sponsor + Submit"| Node["Concordium Testnet gRPC\ngrpc.testnet.concordium.com:20000"]
+    Node -->|"10. Finalized Tx Hash\n(ccdexplorer.io)"| Fac
+    Fac -->|"11. Settlement Receipt"| Target
+    Target -->|"12. 200 OK + PAYMENT-RESPONSE\n-> Record Art. 12 Receipt"| Proxy
 ```
 
 ---
@@ -51,25 +53,25 @@ Inspected directly from installed `@x402/concordium@2.33.0` and live `agent-regi
 
 ### 3.1 `@fuse/core` (`packages/core`)
 Pure, deterministic policy engine, cryptography, state store, Concordium registry client, and forensic ledger.
-- **`types.ts`**: Zod schemas for `FusePolicyV1`, `SignedFusePolicyV1`, `VelocityWindowConfig`, `FuseRuntimeState` (`ACTIVE | TRIPPED | KILLED | EXPIRED | EXHAUSTED`), `CounterpartyPolicy`, `FuseForensicEventV1`, `HumanZkCommitment`, `PendingApprovalRequest`.
-- **`crypto.ts`**: Deterministic `canonicalJson`, `sha256Hex`, Ed25519 key generation/derivation/signing/verification, base64url token helpers.
+- **`types.ts`**: Zod schemas for `FusePolicyV1`, `SignedFusePolicyV1`, `OperatorSignature` (`ed25519` | `concordium-account`), `VelocityWindowConfig`, `FuseRuntimeState` (`ACTIVE | TRIPPED | KILLED | EXPIRED | EXHAUSTED`), `CounterpartyPolicy`, `FuseForensicEventV1`, `HumanZkCommitment`, `PendingApprovalRequest`.
+- **`crypto.ts`**: Deterministic `canonicalJson`, `sha256Hex`, Ed25519 key generation/derivation/signing/verification, Concordium `AccountTransactionSignature` verification helper (`@concordium/web-sdk`), base64url token helpers.
 - **`policy.ts`**:
   - `issueFusePolicy(...)` / `verifyFusePolicySignature(...)`
-  - `evaluatePreRequest(policy, state, requestCtx)` -> checks active/tripped/killed status, expiry, origin/path/method allowlist.
+  - `evaluatePreRequest(policy, state, requestCtx)` -> checks active/tripped/killed status, expiry, origin/path/method allowlist (returns `BLOCKED` by default on scope violation, or `TRIPPED` when `policy.tripOnScopeViolation === true`).
   - `evaluatePaymentQuote(policy, state, quote, counterpartyCheck)` -> checks asset match, `amount <= maxPerTxAmount`, `spent + reserved + amount <= maxTotalBudget`, velocity window (`txCountInWindow + 1 <= maxTxPerWindow`, `amountInWindow + amount <= maxAmountPerWindow`), step-up threshold, and counterparty firewall verdict.
 - **`state-store.ts`**:
-  - `FuseStateStore` interface + `MemoryFuseStore` + `JsonFileFuseStore` (with atomic temp-file rename + in-process mutex queue).
+  - `FuseStateStore` interface + `MemoryFuseStore` + `JsonFileFuseStore` (with atomic temp-file rename + Windows-safe `EPERM`/`EBUSY` retry + in-process mutex queue).
   - **Persistent Rolling Velocity Log:** Stores settled/reserved timestamps + amounts inside persisted fuse state so velocity windows survive proxy restarts.
   - **Atomic `reserveBudgetAndVelocity()` + Crash-Safe Write-Ahead Settlement:** Synchronizes concurrent requests so parallel bursts cannot exceed `maxTotalBudget` or `velocityWindow` caps, records `PENDING_SETTLEMENT` before broadcast, and commits/rolls back deterministically.
-  - `commitSettlement()`, `rollbackReservation()`, `tripFuse(fuseId, reason, evidence)`, `killFuse(fuseId, humanSig)`, `resetFuse(fuseId, humanSig)`.
+  - `commitSettlement()`, `rollbackReservation()`, `tripFuse(fuseId, reason, evidence)`, `killFuse(fuseId, humanSig)`, `resetFuse(fuseId, humanSig)`, plus `createPendingApproval()`, `approvePendingApproval()`, `denyPendingApproval()`, `consumeApprovedApproval()`.
 - **`registry.ts`**:
-  - `ConcordiumRegistryClient`: calls `https://agent-registry-mcp.concordium.com/mcp` JSON-RPC 2.0.
+  - `ConcordiumRegistryClient`: calls `https://agent-registry-mcp.concordium.com/mcp` JSON-RPC 2.0 with exponential-backoff retry on transient `5xx`/timeouts and fail-closed behavior.
   - Supports both native Concordium `CIS-8004` token addresses and `CIS-8` external chain references (`agent_by_external_reference` for EVM/Solana agents).
-  - `verifyCounterparty({ payTo, agentTokenAddress?, externalReference?, expectedOrigin?, network })`:
-    1. Resolves counterparty via `agent_by_token_address` or `agents_by_owner` / `check_account_badges`.
-    2. Verifies `active === true`, `badgeValid === true`, and `verify_agent_card` (`match === true` when card URI exists).
-    3. Confirms `payTo` equals the agent's on-chain `agent_wallet` or `owner` (prevents prompt-injected `payTo` address substitution!).
-    4. Short TTL cache (e.g., 15s, bypassable with `fresh: true` on high-risk or step-up checks).
+  - `verifyCounterparty({ payTo, agentTokenAddress?, externalReference?, expectedOrigin?, network, bypassCache? })`:
+    1. Resolves counterparty deterministically: first via `agent_by_token_address` (when `X-Concordium-Agent` / `agentTokenAddress` is provided) or `agent_by_external_reference` (`CIS-8`), else falls back to looking up `payTo` via `agent_of` + `check_account_badges` (or explicit policy `allowedPayTo` allowlist).
+    2. Verifies `active === true`, `badgeValid === true`, and `verify_agent_card` (`match === true` when card URI exists); if `expectedOrigin` is provided and the Agent Card declares service/endpoint URLs, verifies origin alignment.
+    3. Confirms `payTo` equals the agent's on-chain `get_agent_wallet` or `owner` (prevents prompt-injected `payTo` address substitution!).
+    4. Short TTL cache (e.g., 15s, bypassable with `bypassCache: true` on high-risk or step-up checks).
 - **`zk-anchor.ts`**:
   - Manages `HumanZkCommitment`: integrates with `@concordium/web-sdk` / Concordium Verify & Access statement descriptors (`humanity`, `age_over_18`) and optional external Verifier Service (`CONCORDIUM_VERIFIER_URL`) so a policy carries cryptographic proof of a verified human without storing PII.
 - **`forensics.ts`**:

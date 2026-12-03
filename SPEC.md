@@ -44,8 +44,8 @@ In 2026, AI agents are shifting from read-only assistants to autonomous economic
    - Verifies counterparty `CIS-8004` registration, `active === true`, *Verified by Concordium* badge validity, `Agent Card` SHA-256 integrity (`verify_agent_card`), and that the `402` `payTo` address matches the on-chain `agent_wallet` or `owner_account` (or explicitly allowlisted seller).
    - Immediately **trips the fuse** if an attacker tries to redirect payment to an unverified address, revoked agent, or tampered Agent Card.
 4. **Prompt-Injection & Velocity Circuit Breakers:**
-   - **Auto-Trip Triggers:**
-     - Out-of-scope domain/path/method
+   - **Pre-Flight Scope Blocking (`BLOCKED`):** Out-of-scope domain/path/method or cross-origin `3xx` redirects are rejected before payment as `BLOCKED` by default (or immediately trip the fuse if `tripOnScopeViolation: true` is configured on the policy).
+   - **Auto-Trip Triggers (`TRIPPED`):**
      - Per-tx cap exceeded
      - Total budget exceeded (atomic reservation prevents concurrent race conditions)
      - Velocity burst exceeded (e.g., >N payments or >X amount in 60s)
@@ -54,12 +54,12 @@ In 2026, AI agents are shifting from read-only assistants to autonomous economic
    - **Fail-Closed Behavior:** When a fuse trips (`status: "TRIPPED"`), **all subsequent payments under that policy are frozen** until the human explicitly inspects the forensic alert and resets or replaces the fuse.
 5. **1-Click Emergency Kill Switch & Cryptographically Authenticated Human Override:**
    - Human operator can blow any active fuse in 1 click (Console UI or CLI), taking effect immediately across all in-flight and future proxy/MCP calls.
-   - **Operator Authentication Invariant:** `kill`, `reset`, and `approve` endpoints strictly require an Ed25519 / Concordium Wallet signature from the policy's human `principalPublicKey` (and never accept agent credentials), guaranteeing a prompt-injected agent can **never** un-trip its own fuse or self-approve a step-up request.
-   - Optional `stepUpThresholdAmount`: payments between `autoApproveLimit` and `maxPerTxAmount` pause in `PENDING_HUMAN_APPROVAL` until the human approves in the Console.
+   - **Operator Authentication Invariant:** `kill`, `reset`, `approve`, and `deny` endpoints strictly require a replay-protected human signature (`OperatorSignature` supporting both Concordium Browser Wallet `AccountTransactionSignature` verified against on-chain account credentials via `@concordium/web-sdk`, and Ed25519 operator keypairs for CLI/automated tests), and never accept agent credentials—guaranteeing a prompt-injected agent can **never** un-trip its own fuse or self-approve a step-up request. `apps/console` also provides a clearly labeled **Sandbox Operator Session** fallback so judges without the browser wallet extension can test the live UI.
+   - Optional `stepUpThresholdAmount`: payments between `autoApproveLimit` and `maxPerTxAmount` pause in `PENDING_HUMAN_APPROVAL` until the human approves or denies in the Console.
 6. **x402 Sponsored Settlement (`@fuse/facilitator`):**
-   - Full `@x402/concordium/exact/facilitator` implementation co-signing `SignableV1Transaction` as sponsor (`signatures.sponsor`), supporting both `USDR` (PLT) and `CCD` on Concordium Testnet (`ccd:4221332d34e1694168c2a0c0b3fd0f27`), returning live `testnet.ccdexplorer.io` links.
+   - Full `@x402/concordium/exact/facilitator` implementation co-signing `SignableV1Transaction` as sponsor (`signatures.sponsor`), supporting both `USDR` (PLT) and `CCD` on Concordium Testnet (`ccd:4221332d34e1694168c2a0c0b3fd0f27`), returning live `https://ccdexplorer.io/testnet/transaction/<txHash>` links.
 7. **Real Agent Integrations (`@fuse/mcp-server`, `@fuse/agent-sdk`, `@fuse/cli`):**
-   - **MCP Server (`@fuse/mcp-server`):** Drops into Claude Desktop / Cursor with tools `fuse_fetch`, `fuse_status`, `fuse_verify_counterparty`, `fuse_list_events`, `fuse_verify_audit_chain`.
+   - **MCP Server (`@fuse/mcp-server`):** Drops into Claude Desktop / Cursor with 6 tools: `fuse_fetch`, `fuse_status`, `fuse_verify_counterparty`, `fuse_list_events`, `fuse_verify_audit_chain`, `fuse_request_override`.
    - **Agent SDK (`@fuse/agent-sdk`):** `createFuseFetch()` drop-in wrapper for TypeScript/Node agents + Vercel AI / LangChain tool helpers.
    - **CLI (`@fuse/cli`):** Manage agents, issue/inspect/trip/reset fuses, probe endpoints, run live payment tests, and verify Article 12 forensic chains.
 8. **Live Operator Console & Real Protected Target Testbed (`apps/console`):**
