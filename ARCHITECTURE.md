@@ -93,17 +93,17 @@ Pure, deterministic policy engine, cryptography, state store, Concordium registr
 The **custody-separated Fuse Signing Proxy**—the heart of the system.
 - Holds the agent's Concordium `ClientConcordiumSigner` inside a protected boundary (never exposed to the LLM, prompt context, or MCP client).
 - Exposes both programmatic API (`FuseProxyEngine`) and HTTP proxy server:
-  - Agent plane: `POST /proxy/fetch`, `GET /fuses/:id/status`, `GET /fuses/:id/audit`
-  - **Human-signed Operator plane (strictly rejects unsigned or agent-signed calls):** `POST /fuses`, `POST /fuses/:id/kill`, `POST /fuses/:id/reset`, `POST /fuses/:id/approve/:approvalId` (verified against `policy.payload.principalPublicKey` / Concordium Wallet signature + nonce to prevent replay).
+  - **Agent plane** (protected by `Authorization: Bearer <agentToken>`): `POST /proxy/fetch`, `GET /fuses/:id/status`, `GET /fuses/:id/audit`, `GET /fuses/:id/approvals/:approvalId`.
+  - **Human-signed Operator plane** (strictly rejects unsigned or agent-signed calls): `GET /fuses`, `GET /fuses/:id`, `POST /fuses`, `POST /fuses/:id/kill`, `POST /fuses/:id/reset`, `POST /fuses/:id/approve/:approvalId`, `POST /fuses/:id/deny/:approvalId` (verified against `OperatorSignature`: tagged union `ed25519` | `concordium-account` verified against `policy.payload.principalPublicKey` or on-chain Concordium account credentials + replay-proof timestamp/nonce).
 - **Execution Pipeline for every outbound request:**
-  1. `Pre-Flight`: Verify `FusePolicyV1` signature + `ACTIVE` state + origin/path/method scope. If failed -> log forensic event, return `403`.
-  2. `Outbound Request`: Execute HTTP request to target server (stripping any internal Fuse secrets).
+  1. `Pre-Flight`: Verify `agentToken`, `FusePolicyV1` signature + `ACTIVE` state + origin/path/method scope. If scope fails -> log `BLOCKED` forensic event and return `403` (or trip the fuse `TRIPPED` if `policy.tripOnScopeViolation === true`).
+  2. `Outbound Request`: Execute HTTP request to target server with `redirect: "manual"` (stripping any internal Fuse secrets). Reject or re-validate any `3xx` cross-origin redirect so an allowed origin cannot `302`-redirect the proxy to an unverified origin.
   3. If target returns `200`/`2xx` (free endpoint) -> return response + log `ALLOWED_FREE` forensic event.
   4. If target returns `402 Payment Required`:
      - Parse x402 `PAYMENT-REQUIRED` header (`@x402/core`).
      - Select matching Concordium payment requirement (`ccd:4221332d34e1694168c2a0c0b3fd0f27`).
-     - **Counterparty Firewall Check**: verify `requirements.payTo` & optional `X-Concordium-Agent` header via `ConcordiumRegistryClient` (or explicit policy allowlist). **If unverified, revoked, card-tampered, or `payTo` mismatched -> TRIP THE FUSE immediately (`state = TRIPPED`), freeze policy, log `TRIPPED` forensic event, return `403 FUSE_TRIPPED_COUNTERPARTY`.**
-     - **Step-Up Check**: if `amount > stepUpThresholdAmount`, park in `PENDING_HUMAN_APPROVAL` and return `202` / `409` awaiting signed human approval.
+     - **Counterparty Firewall Check**: verify `requirements.payTo` & optional `X-Concordium-Agent` / `X-Concordium-External-Ref` header via `ConcordiumRegistryClient` (or explicit policy allowlist). **If unverified, revoked, card-tampered, origin-mismatched, or `payTo`-mismatched -> TRIP THE FUSE immediately (`state = TRIPPED`), freeze policy, log `TRIPPED` forensic event, return `403 FUSE_TRIPPED_COUNTERPARTY`.**
+     - **Step-Up Check**: if `amount > stepUpThresholdAmount` and no valid `X-Fuse-Approval-Id` header is present, park in `PENDING_HUMAN_APPROVAL` and return `202 Accepted` (`{ status: "PENDING_HUMAN_APPROVAL", approvalId, expiresAt }`). Once the human signs `POST /fuses/:id/approve/:approvalId`, the agent retries `POST /proxy/fetch` with `X-Fuse-Approval-Id: <approvalId>` to atomically consume the approval and proceed (or if human calls `POST /fuses/:id/deny/:approvalId`, record `STEP_UP_DENIED` and fail).
      - **Atomic Reserve**: atomically reserve `amount` in budget + velocity window. **If exceeded -> TRIP THE FUSE (`state = TRIPPED`), log event, return `403`.**
      - **Custody-Isolated Sign & Settle**: sign `ExactConcordiumPayloadV2` via `@x402/concordium/exact/client` (handling sender nonce serialization via per-account async mutex so concurrent requests never collide on Concordium sequence numbers), mark reservation `PENDING_SETTLEMENT`, retry target with `PAYMENT-SIGNATURE`, receive `PAYMENT-RESPONSE` + tx hash. On `402`/payment rejection before broadcast, rollback reservation; if settlement finalized on-chain, commit spend + append `SETTLED` Article 12 forensic event with `getExplorerTxUrl` link even if downstream delivery retries.
 
@@ -133,15 +133,16 @@ The **custody-separated Fuse Signing Proxy**—the heart of the system.
   - `fuse mcp config` — print ready-to-paste Claude Desktop / Cursor MCP JSON
 
 ### 3.7 `apps/console` (Next.js 15 App Router + Tailwind CSS)
-Combines the **Human Operator Control Plane** and a **Real Live x402 Protected Service + Adversarial Injection Testbed** (deployed on a real public URL):
+Combines the **Human Operator Control Plane** (stateless BFF proxying `/api/fuses/*`, `/api/registry/*`, `/api/zk/verify` to persistent `FUSE_PROXY_URL` / `FUSE_FACILITATOR_URL` — or unified in-process on a single persistent Node host so state & gRPC connections survive across requests) and a **Real Live x402 Protected Service + Adversarial Injection Testbed** (deployed on a real public URL):
 1. **Operator Control Plane (`/`)**:
-   - Connect Concordium Browser Wallet (`@concordium/browser-wallet-api-helpers`) & bind Concordium ID ZK commitment.
+   - Connect Concordium Browser Wallet (`@concordium/browser-wallet-api-helpers`) & bind Concordium ID ZK commitment, plus a clearly labeled **Sandbox Operator Session** fallback (using an ephemeral Ed25519 demo operator keypair) so judges without the browser extension can run every control flow.
    - Live CIS-8004 Testnet Agent Search & Selector (fetches real registered agents from `agent-registry-mcp.concordium.com`).
    - Issue / configure Fuse Policy (budget, per-tx cap, velocity cap, counterparty mode, step-up threshold) + 1-click **MCP Config Export**.
-   - Real-time Fuse State Monitor: remaining budget bar, velocity gauge, **1-CLICK KILL SWITCH (BLOW FUSE)**, pending step-up approval queue.
+   - Real-time Fuse State Monitor: remaining budget bar, velocity gauge, **1-CLICK KILL SWITCH (BLOW FUSE)**, pending step-up approval/deny queue.
    - **Live Attack & Settlement Console**: trigger real HTTP calls (or run an actual AI agent via MCP/SDK) against the live protected endpoints and watch legitimate calls settle on Testnet (`ccdexplorer.io` link) while prompt-injected/spoofed/burst calls visibly **trip the breaker**.
    - **Article 12 Forensic Ledger**: live hash-chained log, tamper-verify button, JSON export.
-2. **Real Live Protected API Endpoints (`/api/x402/*`)**:
+2. **Real Live Protected API Endpoints & Agent Card (`/api/x402/*`, `/api/well-known/*`)**:
+   - `GET /api/well-known/agent-card/[id]` — Serves the Seller Agent Card JSON with deterministic SHA-256 matching our on-chain CIS-8004 registration.
    - Guarded by `@x402/concordium/exact/server` + `@fuse/facilitator`:
      - `GET /api/x402/agent-intel/[tokenAddress]` — **Legitimate Verified Seller**: carries a real CIS-8004 Testnet identity & Agent Card, returns live Concordium Testnet agent security & card integrity intelligence for `0.01 USDR` (or `10000 microCCD`) via x402.
      - `POST /api/x402/injection-trap` — **Live Adversarial Injection Simulator**: returns `402 PAYMENT-REQUIRED` pointing to an **unverified attacker `payTo` address** (or tampered Agent Card), demonstrating Fuse's Counterparty Firewall tripping in real time against an actual HTTP `402` endpoint.
