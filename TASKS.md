@@ -1,164 +1,168 @@
 # Fuse — Ordered Implementation Tasks
 
-> **Rule:** Work strictly in milestone order unless a dependency explicitly unblocks parallel work. Never mark a task `[x]` until its **Done when** criteria and **Verification** command/check pass.
+> **Rule:** Work strictly in milestone order unless dependencies explicitly allow parallel work. Never mark a task `[x]` until its **Done when** criteria and **Verification** command/check pass.
 
 ---
 
-## Milestone 0: Workspace Cleanup & Environment Verification
+## Milestone 0: Workspace Pivot, Toolchain & Environment Verification
 
 - [x] **M0-T0: Clean premature `mandategate` scaffold, align workspace to `@fuse/*`, and initialize git repo**
-  - **What to do:** Remove premature `apps/web` and `packages/{core,facilitator,middleware,agent-sdk,mcp-server,cli}` manifests/partial files from the earlier naming pass; initialize clean `packages/{core,facilitator,proxy,agent-sdk,mcp-server,cli}` and `apps/console` manifests with `@fuse/*` naming and run `pnpm install`; initialize git (`main` branch), connect `origin` (`https://github.com/danielamodu/fuse.git`), commit the planning docs + clean `@fuse/*` workspace scaffold, and push to `origin/main`.
-  - **Done when:** All 7 workspace packages resolve cleanly with zero `@mandategate/*` references remaining in workspace/config files, and `origin/main` has the initial commit.
-  - **Verification:** `rg "mandategate" packages apps package.json .env.example` returns 0 matches; `pnpm install --no-frozen-lockfile` exits 0; `git status` is clean and `git log -1` is pushed to `origin/main`.
+  - **What to do:** Clean up earlier scaffold, initialize git (`main` branch), connect `origin` (`https://github.com/danielamodu/fuse.git`), commit planning docs + initial workspace, push to `origin/main`.
+  - **Done when:** `origin/main` has clean workspace initialized.
+  - **Verification:** `git status` clean and `origin/main` pushed.
 
 - [x] **M0-T1: Probe live Concordium Testnet endpoints & verify SDK assumptions**
-  - **What to do:** Write a small diagnostic check (or test script in M5) confirming live reachability of `https://agent-registry-mcp.concordium.com/mcp` (`contract_info`, `list_agents`), `grpc.testnet.concordium.com:20000`, and inspect `@concordium/web-sdk` V1 transaction & account info exports. Confirm whether test `USDR` PLT is active on testnet or if `CCD` should be primary with `USDR` supported.
-  - **Done when:** Exact testnet asset support (`USDR` PLT status and `CCD` microCCD config) and live `list_agents` sample output are confirmed and recorded in `DECISIONS.md`.
-  - **Verification:** Command querying `agent-registry-mcp.concordium.com/mcp` (`list_agents` on `testnet`) and gRPC `getConsensusInfo` exits 0 and prints live testnet block/registry data.
+  - **What to do:** Probe `https://agent-registry-mcp.concordium.com/mcp` (`list_agents` on `testnet`), `grpc.testnet.concordium.com:20000` (`getConsensusStatus`), and PLT `USDR`/`EURR` (`getTokenInfo`).
+  - **Done when:** Live Testnet connectivity, `1,716` registered agents, block `51640113`, and `USDR` (`decimals: 6`) verified and logged in `DECISIONS.md`.
+  - **Verification:** Live probe exited 0 with verified testnet data.
+
+- [ ] **M0-T3: Pivot workspace layout to 3-component Pure Counter-Plan & set up Concordium Rust/Wasm toolchain**
+  - **What to do:** Collapse unused 6-package manifests (`packages/{core,facilitator,proxy,agent-sdk,mcp-server,cli}`) into the unified `packages/fuse` (`fuse`) package manifest + `contracts/fuse-breaker` Rust crate + `apps/console` manifest; update `pnpm-workspace.yaml`, root `package.json`, `.env.example`, and `vitest.config.ts` (excluding `tests/live-testnet.test.ts` from default `pnpm test`); run `pnpm install`. Install `wasm32-unknown-unknown` target via `rustup` and install/verify `cargo-concordium` (note: `rustc 1.99.1` already detected).
+  - **Done when:** `pnpm install` exits 0 with `packages/fuse` + `apps/console` workspace packages, and `cargo concordium --version` + `rustup target list --installed` show `wasm32-unknown-unknown` ready.
+  - **Verification:** `pnpm install && cargo concordium --version && rustup target list --installed` exits 0.
 
 - [ ] **M0-T2: Verify Encode Club Checkpoint 2 submission eligibility & Concordium Testnet wallets**
-  - **What to do:** Confirm Encode Club portal accepts new project creation for Checkpoint 2 despite Checkpoint 1 deadline having passed; create/fund 3 Concordium Testnet accounts (Human Operator, Agent Custody Sender, Sponsor Fee-Payer) via Concordium Wallet / faucet; register at least 1 test agent + 1 seller agent on Testnet CIS-8004 (`<12802,0>`) with a Seller Agent Card JSON hosted at a stable public HTTPS URL (e.g., public repo raw GitHub URL, later mirrored at `apps/console` `/api/well-known/agent-card/[id]`); and create at least 1 CIS-8 external key binding example on `<12801,0>`.
-  - **Done when:** Testnet accounts have test CCD (and USDR if available), `.env` is populated locally (gitignored), `agent_by_token_address` + `check_badge` + `verify_agent_card` return `active: true`, `valid: true`, `match: true`, and `agent_by_external_reference` resolves the CIS-8 example.
-  - **Verification:** MCP calls to `check_badge`, `verify_agent_card` on our registered seller token address, and `agent_by_external_reference` on our CIS-8 binding return valid/matched results on `testnet`.
+  - **What to do:** Confirm Encode Club portal accepts new project creation for Checkpoint 2 despite Checkpoint 1 deadline having passed; create/fund 3 Concordium Testnet accounts (Human Operator, Agent Custody Sender, Sponsor Fee-Payer) via Concordium Wallet / faucet and register our protected Agent (plus a CIS-8 external key binding example on `<12801,0>`) and our live x402 Seller on Testnet CIS-8004 (`<12802,0>`).
+  - **Done when:** Testnet accounts have test CCD (and USDR if available), `.env` is populated locally (gitignored), and `agent_by_token_address` + `verify_agent_card` return valid active status for our Testnet agents.
+  - **Verification:** MCP `check_badge` and `verify_agent_card` on our registered Testnet agent token addresses return `valid: true` / `match: true`.
 
 ---
 
-## Milestone 1: `@fuse/core` — Policy, Velocity, Registry, ZK Anchor & Forensics
+## Milestone 1: `contracts/fuse-breaker` — On-Chain Concordium Circuit Breaker Contract
 
-- [ ] **M1-T1: Implement `@fuse/core` types & canonical Ed25519 / Concordium crypto (`src/types.ts`, `src/crypto.ts`)**
-  - **What to do:** Define Zod schemas (`FusePolicyV1` including `tripOnScopeViolation` defaulting to `false` and optional `vaultedCredentials`, `VaultedCredentialBinding`, `SignedFusePolicyV1`, `OperatorSignature` tagged union supporting `ed25519` and Concordium `concordium-account`, `FuseRuntimeState`, `FuseForensicEventV1`, `HumanZkCommitment`, `PendingApprovalRequest`) and deterministic `canonicalJson`, `sha256Hex`, Ed25519 keygen/seed-derivation/sign/verify, Concordium `AccountTransactionSignature` verification helper (`@concordium/web-sdk`), `generateFuseApiKey()` (`fuse_sk_...`) + `hashApiKey()`, AES-256-GCM `encryptSecret` / `decryptSecret` / `scrubSecretsFromText`, and base64url helpers.
-  - **Done when:** `packages/core/src/types.ts` and `crypto.ts` compile under `tsc --noEmit` with zero `any` types.
-  - **Verification:** `pnpm --filter @fuse/core typecheck` exits 0.
+- [ ] **M1-T1: Write `contracts/fuse-breaker` Rust smart contract & unit tests**
+  - **What to do:** Implement minimal, auditable `concordium-std` contract (`contracts/fuse-breaker/src/lib.rs`) holding zero CCD/PLT with state (`owner`, `proxy_account`, `cis8004_token_id`, `status: Active|Tripped|Killed`, `policy_hash`, `latest_audit_root`, `event_count`, `updated_at`) and entrypoints (`init`, `register_fuse`, `trip_fuse`, `kill_fuse`, `reset_fuse`, `anchor_audit_root`, `get_fuse_state`, `is_active`). Enforce strict authorization (only `owner` can `kill_fuse`/`reset_fuse`; `owner` or `proxy_account` can `trip_fuse`/`anchor_audit_root`). Write comprehensive `concordium-smart-contract-testing` tests covering happy paths and unauthorized caller rejections.
+  - **Done when:** All Rust unit/contract tests pass and Wasm module builds cleanly via `cargo concordium build`.
+  - **Verification:** `cargo test --manifest-path contracts/fuse-breaker/Cargo.toml && cargo concordium build --manifest-path contracts/fuse-breaker/Cargo.toml` exits 0.
 
-- [ ] **M1-T2: Implement Fuse Policy evaluator, Credential Vault & atomic budget/velocity store (`src/policy.ts`, `src/vault.ts`, `src/state-store.ts`)**
-  - **What to do:** Implement `issueFusePolicy`, `verifyFusePolicySignature`, `evaluatePreRequest` (`BLOCKED` default vs `TRIPPED` when `tripOnScopeViolation: true`), `evaluatePaymentQuote`, `CredentialVault` (AES-256-GCM encrypted upstream API key vault strictly bound to `targetOrigin` + `allowedMethods` with `resolveHeadersForRequest()` and `scrubResponse()`), and `FuseStateStore` (`MemoryFuseStore` + `JsonFileFuseStore` with Windows-safe `EPERM`/`EBUSY` rename retry) with mutex-serialized atomic `reserveBudgetAndVelocity()`, `markSettlementPending()`, `commitSettlement()`, `rollbackReservation()`, `tripFuse()`, `killFuse()`, `resetFuse()`, `authenticateAgentKey()`, and step-up approval state (`createPendingApproval`, `approvePendingApproval`, `denyPendingApproval`, `consumeApprovedApproval`). Persist rolling velocity history across restarts and enforce signed human operator authorization (`OperatorSignature` + replay-proof nonce/timestamp) on `kill`/`reset`/`approve`/`deny`. Configure `vitest.config.ts` so default `pnpm test` excludes `tests/live-testnet.test.ts` (run separately via `pnpm test:live`), and create initial unit, vault, & concurrency tests in `tests/core.test.ts`.
-  - **Done when:** Concurrent calls cannot exceed `maxTotalBudget` or `velocityWindow` caps, vaulted secrets only inject on exact origin+method match, velocity history persists to JSON cleanly, any tripped/killed state fails closed immediately, and `pnpm test` runs offline tests without requiring `.env` secrets.
-  - **Verification:** `pnpm vitest run tests/core.test.ts` passes all policy, vault, persistence, and concurrency race assertions.
-
-- [ ] **M1-T3: Implement CIS-8004 & CIS-8 Counterparty Firewall (`src/registry.ts`)**
-  - **What to do:** Probe exact input/output schemas on `https://agent-registry-mcp.concordium.com/mcp` for `agent_of`, `check_account_badges`, `get_agent_wallet`, `agent_by_token_address`, `verify_agent_card`, and `agent_by_external_reference`, then implement `ConcordiumRegistryClient` using those verified tools (`check_badge`, `agent_by_token_address`, `verify_agent_card`, `agent_by_external_reference`, `agent_of`, `check_account_badges`, `get_agent_wallet`, `list_agents`) with exponential-backoff retry and fail-closed error handling, plus `verifyCounterparty()` checking: active status, Verified by Concordium badge, Agent Card SHA-256 integrity (`match === true`), `expectedOrigin` alignment against Agent Card endpoints when present, CIS-8 external key binding when provided, and `payTo` address binding to `get_agent_wallet` or `owner`. Add short TTL cache with `bypassCache` option. Create `tests/registry.test.ts`.
-  - **Done when:** Unregistered, revoked, card-tampered, origin-mismatched, or `payTo`-mismatched counterparties deterministically return `{ allowed: false, reasonCode }`.
-  - **Verification:** `pnpm vitest run tests/registry.test.ts` passes all mocked negative counterparty cases and live registry lookup checks.
-
-- [ ] **M1-T4: Implement Concordium ZK Policy Anchor & EU AI Act Art. 12/14 Forensics (`src/zk-anchor.ts`, `src/forensics.ts`, `src/index.ts`)**
-  - **What to do:** Implement `HumanZkCommitment` creation/verification (integrating Concordium Browser Wallet / Verify & Access statement descriptors with optional `CONCORDIUM_VERIFIER_URL` verification, storing zero PII) and `ForensicLedger` with hash-chained Ed25519-signed events, `verifyChain()`, and `exportArticle12Bundle()`. Export everything cleanly from `src/index.ts` and add ZK zero-PII & forensic tamper tests to `tests/core.test.ts`.
-  - **Done when:** `@fuse/core` builds cleanly (`tsup`) and `verifyChain()` catches any single-byte mutation in an exported bundle.
-  - **Verification:** `pnpm --filter @fuse/core build && pnpm --filter @fuse/core typecheck && pnpm vitest run tests/core.test.ts` exits 0.
+- [ ] **M1-T2: Deploy `contracts/fuse-breaker` to Concordium Testnet & verify on-chain entrypoints**
+  - **What to do:** Deploy compiled Wasm module and initialize a `fuse-breaker` contract instance on Concordium Testnet (`M0-T2` dependency), record the deployed `<index, 0>` contract address in `.env.example`/docs/`DECISIONS.md`, and run a real `register_fuse` + `get_fuse_state` verification against Testnet.
+  - **Done when:** Contract `<index, 0>` is deployed and finalized on Concordium Testnet and verifiable on `ccdexplorer.io`.
+  - **Verification:** `cargo concordium` / `@concordium/web-sdk` view call `is_active` on `<index, 0>` returns live state from `grpc.testnet.concordium.com:20000`.
 
 ---
 
-## Milestone 2: `@fuse/facilitator` & `@fuse/proxy` — Settlement & Circuit Breaker
+## Milestone 2: `packages/fuse` — Core Policy, Atomic State, CIS-8004 Firewall, Contract Client & Forensics
 
-- [ ] **M2-T1: Implement `@fuse/facilitator` Concordium x402 V2 Server (`packages/facilitator`)**
-  - **What to do:** Wrap `@x402/concordium/exact/facilitator` and `toConcordiumFacilitatorSigner` in a Hono app exposing `GET /health`, `GET /supported`, `POST /verify`, and `POST /settle`, with a serialized sponsor nonce mutex queue and configurable IP rate-limiting + seller `payTo` allowlist for public demo abuse protection. Support both `testnet` mode (real `grpc.testnet.concordium.com:20000` submission + finalization wait + `https://ccdexplorer.io/testnet/transaction/<txHash>`) and `local-test` mode (explicitly labeled `mode: "local-test"` for CI tests). Create `tests/facilitator.test.ts`.
-  - **Done when:** `GET /supported` returns Concordium Testnet `exact` scheme metadata and `POST /verify` + `POST /settle` work end-to-end in `local-test` mode (and `testnet` mode when sponsor env vars are set).
-  - **Verification:** `pnpm --filter @fuse/facilitator build && pnpm --filter @fuse/facilitator typecheck && pnpm vitest run tests/facilitator.test.ts` exits 0.
+- [ ] **M2-T1: Implement `packages/fuse` core types, crypto & policy/state engine (`src/core/types.ts`, `crypto.ts`, `policy.ts`, `state-store.ts`)**
+  - **What to do:** Define strict Zod schemas (`FusePolicyV1` with `tripOnScopeViolation` default `false`, `SignedFusePolicyV1`, `OperatorSignature` tagged union `ed25519` | `concordium-account`, `FuseRuntimeState`, `FuseForensicEventV1`, `HumanZkCommitment`, `PendingApprovalRequest`), deterministic `canonicalJson`, `sha256Hex`, Ed25519 + Concordium `AccountTransactionSignature` verification helpers, `fuse_sk_...` API key generator & SHA-256 hash. Implement `issueFusePolicy`, `verifyFusePolicySignature`, `evaluatePreRequest`, `evaluatePaymentQuote`, and `MemoryFuseStore` + `JsonFileFuseStore` (Windows-safe rename retry + mutex) with persistent velocity history, atomic `reserveBudgetAndVelocity()`, `markSettlementPending()`, `commitSettlement()`, `rollbackReservation()`, `tripFuse()`, `killFuse()`, `resetFuse()`, and step-up approval lifecycle (`createPendingApproval`, `approvePendingApproval`, `denyPendingApproval`, `consumeApprovedApproval`). Write unit & concurrency race tests in `tests/core.test.ts`.
+  - **Done when:** Concurrent calls cannot exceed `maxTotalBudget` or `velocityWindow`, velocity persists to JSON cleanly, and `tests/core.test.ts` passes 100%.
+  - **Verification:** `pnpm --filter fuse typecheck && pnpm vitest run tests/core.test.ts` exits 0.
 
-- [ ] **M2-T2: Implement `@fuse/proxy` Custody-Isolated Signing, Credential Vault & Circuit-Breaker Engine (`packages/proxy`)**
-  - **What to do:** Implement `FuseProxyEngine` and Hono HTTP server:
-    - Agent plane (requiring `Authorization: Bearer fuse_sk_...`): `POST /proxy/fetch`, `GET /fuses/:id/status`, `GET /fuses/:id/audit`, `GET /fuses/:id/approvals/:approvalId`.
-    - Operator plane (requiring `OperatorSignature` + replay-proof nonce/timestamp): `GET /fuses`, `GET /fuses/:id`, `POST /fuses`, `POST /fuses/:id/kill`, `POST /fuses/:id/reset`, `POST /fuses/:id/approve/:approvalId`, `POST /fuses/:id/deny/:approvalId`.
-    - Enforce `CredentialVault` header injection only on exact `targetOrigin` + `allowedMethods` match (stripping secrets before any redirect check) + response secret scrubbing, `redirect: "manual"` on outbound `fetch` to block/re-validate `3xx` cross-origin redirects, `@x402/concordium/exact/client` (`ExactConcordiumScheme`) with an **account-level nonce/signing queue**, write-ahead settlement tracking, pre-flight scope (`BLOCKED` default, `TRIPPED` if `tripOnScopeViolation`), CIS-8004/CIS-8 counterparty firewall, `202 Accepted` step-up queue (`X-Fuse-Approval-Id` retry consume + `deny` logging `STEP_UP_DENIED`), atomic budget/velocity reservation, rollback on pre-broadcast error, and Article 12 forensic logging. Create `tests/proxy-smoke.test.ts`.
-  - **Done when:** Agent callers never see Concordium private keys or vaulted upstream API keys and cannot call `/proxy/fetch` without a valid `fuse_sk_...` key; any counterparty mismatch, over-cap, or velocity spike trips the fuse (`TRIPPED`), freezes subsequent calls, and records a signed forensic event.
-  - **Verification:** `pnpm --filter @fuse/proxy build && pnpm --filter @fuse/proxy typecheck && pnpm vitest run tests/proxy-smoke.test.ts` exits 0.
+- [ ] **M2-T2: Implement CIS-8004 / CIS-8 Counterparty Firewall & On-Chain `fuse-breaker` Client (`src/core/registry.ts`, `src/contract/fuse-contract.ts`)**
+  - **What to do:** Probe exact schemas on `https://agent-registry-mcp.concordium.com/mcp` (`agent_of`, `check_account_badges`, `get_agent_wallet`, `agent_by_token_address`, `verify_agent_card`, `agent_by_external_reference`) and implement `ConcordiumRegistryClient` with exponential-backoff retry, `15s` TTL cache (`bypassCache`), and fail-closed `verifyCounterparty()` (checks active status, badge, Agent Card SHA-256 `match === true`, origin alignment, CIS-8 external binding, and `payTo` bound to `agent_wallet` or `owner`). Implement `FuseContractClient` (`registerFuse`, `tripFuse`, `killFuse`, `resetFuse`, `anchorAuditRoot`, `getFuseState`, `isActive`) supporting both Testnet gRPC and `local-test` simulator. Add `tests/registry.test.ts` + contract client tests in `tests/core.test.ts`.
+  - **Done when:** Unregistered, revoked, card-tampered, origin-mismatched, or `payTo`-mismatched counterparties return `{ allowed: false, reasonCode }`, and `FuseContractClient` verifies/updates breaker state cleanly.
+  - **Verification:** `pnpm vitest run tests/registry.test.ts tests/core.test.ts` passes 100%.
 
----
-
-## Milestone 3: Agent Plugins — `@fuse/agent-sdk`, `@fuse/mcp-server`, `@fuse/cli`
-
-- [ ] **M3-T1: Implement `@fuse/agent-sdk` (`packages/agent-sdk`)**
-  - **What to do:** Build `createFuseFetch({ proxyUrl, fuseId, apiKey })`, `FuseClient` (status, counterparty check, audit verification, approval status polling + `X-Fuse-Approval-Id` retry), and ready-to-use plugin adapters for **Vercel AI SDK**, **LangChain**, and **OpenAI Agents / function-calling** schemas. Create `tests/agent-sdk.test.ts`.
-  - **Done when:** An agent script using `createFuseFetch` or a plugin adapter authenticates via `fuse_sk_...`, calls free/API-key-injected URLs (`200`), settles a verified x402 endpoint (`200` + receipt), handles `202` step-up overrides, and receives structured trip/block errors without holding any private key or upstream secret.
-  - **Verification:** `pnpm --filter @fuse/agent-sdk build && pnpm --filter @fuse/agent-sdk typecheck && pnpm vitest run tests/agent-sdk.test.ts` exits 0.
-
-- [ ] **M3-T2: Implement `@fuse/mcp-server` (`packages/mcp-server`)**
-  - **What to do:** Implement stdio MCP server (`@modelcontextprotocol/sdk`) exposing all 6 tools (`fuse_fetch`, `fuse_status`, `fuse_verify_counterparty`, `fuse_list_events`, `fuse_verify_audit_chain`, `fuse_request_override`), plus `claude_desktop_config.json` / Cursor config helper. Add initial stdio smoke test in `tests/mcp-smoke.test.ts`.
-  - **Done when:** Compiled `dist/bin.js` starts over stdio, responds to `tools/list` with all 6 tools, and executes `fuse_fetch` against a live Fuse Proxy.
-  - **Verification:** `pnpm --filter @fuse/mcp-server build && pnpm --filter @fuse/mcp-server typecheck && pnpm vitest run tests/mcp-smoke.test.ts` exits 0.
-
-- [ ] **M3-T3: Implement `@fuse/cli` (`packages/cli`)**
-  - **What to do:** Build `fuse` CLI commands: `agent verify`, `policy create`, `policy inspect`, `kill`, `reset`, `fetch`, `audit export`, `audit verify`, `mcp config`. Add CLI command smoke test in `tests/cli-smoke.test.ts`.
-  - **Done when:** Every CLI subcommand runs via `node packages/cli/dist/bin.js` and passes smoke checks against a local-test proxy/registry.
-  - **Verification:** `pnpm --filter @fuse/cli build && pnpm --filter @fuse/cli typecheck && node packages/cli/dist/bin.js mcp config && pnpm vitest run tests/cli-smoke.test.ts` exits 0.
+- [ ] **M2-T3: Implement ZK Policy Anchor & EU AI Act Art. 12/14 Forensics (`src/core/zk-anchor.ts`, `src/core/forensics.ts`)**
+  - **What to do:** Implement `HumanZkCommitment` creation/verification (Concordium Browser Wallet / Verify & Access statements `humanity` / `age_over_18`, optional `CONCORDIUM_VERIFIER_URL`, zero PII stored) and `ForensicLedger` with Ed25519-signed, SHA-256 hash-chained `FuseForensicEventV1` records, `verifyChain()`, and `exportArticle12Bundle()` (including on-chain anchored root metadata). Add ZK zero-PII and single-byte tamper tests to `tests/core.test.ts`.
+  - **Done when:** `verifyChain()` catches any single-byte mutation and ZK commitments store zero PII.
+  - **Verification:** `pnpm --filter fuse typecheck && pnpm vitest run tests/core.test.ts` exits 0.
 
 ---
 
-## Milestone 4: `apps/console` — Operator Console & Real Protected Target + Injection Testbed
+## Milestone 3: `packages/fuse` — Embedded Facilitator, Custody Proxy, `fuse wrap` MCP & CLI
 
-- [ ] **M4-T1: Implement real live x402 Protected API, Agent Card Endpoint & Adversarial Injection Trap in `apps/console`**
-  - **What to do:** Configure `serverExternalPackages` in `apps/console/next.config.*` for `@concordium/web-sdk` and `@x402/concordium`, and build real Next.js API routes:
-    - `GET /api/well-known/agent-card/[id]` (serves our Seller Agent Card JSON with deterministic SHA-256 matching our CIS-8004 registration)
-    - `GET /api/x402/agent-intel/[tokenAddress]` (legitimate CIS-8004 registered seller guarded by `@x402/concordium/exact/server` returning live Concordium Testnet agent & card integrity intel for micro-payment)
-    - `POST /api/x402/injection-trap` (real HTTP `402` endpoint simulating an indirect prompt-injection attack returning an unverified attacker `payTo` address / tampered Agent Card URI to prove Fuse's Counterparty Firewall trips on live HTTP traffic)
-    - Stateless BFF Control Plane API routes (`/api/fuses/*`, `/api/registry/*`, `/api/zk/verify`, `/api/facilitator/*`) forwarding to persistent `FUSE_PROXY_URL` / `FUSE_FACILITATOR_URL` (or running unified in-process on a persistent Node host).
-  - **Done when:** `curl -i` to `/api/x402/agent-intel/...` and `/api/x402/injection-trap` returns valid x402 v2 `402` responses with `PAYMENT-REQUIRED` headers, and `/api/well-known/agent-card/...` serves matching JSON.
-  - **Verification:** `pnpm --filter @fuse/console typecheck && pnpm --filter @fuse/console build` exits 0; `curl -i` smoke checks against running Next.js server confirm `402` + `PAYMENT-REQUIRED` and `200` Agent Card JSON.
+- [ ] **M3-T1: Implement Embedded `@x402/concordium` Facilitator & Custody-Isolated Proxy (`src/x402/*`, `src/proxy/*`)**
+  - **What to do:** Implement `FuseFacilitator` wrapping `@x402/concordium/exact/facilitator` + `toConcordiumFacilitatorSigner` with serialized sponsor nonce mutex, configurable IP rate-limiting, seller `payTo` allowlist, `testnet` mode (`https://ccdexplorer.io/testnet/transaction/<txHash>`), and `local-test` mode. Implement `FuseProxyEngine` & Hono routes:
+    - Agent plane (`Authorization: Bearer fuse_sk_...`): `POST /proxy/fetch`, `GET /fuses/:id/status`, `GET /fuses/:id/audit`, `GET /fuses/:id/approvals/:approvalId`.
+    - Operator plane (`OperatorSignature` + replay-proof nonce/timestamp): `GET /fuses`, `GET /fuses/:id`, `POST /fuses`, `POST /fuses/:id/kill`, `POST /fuses/:id/reset`, `POST /fuses/:id/approve/:approvalId`, `POST /fuses/:id/deny/:approvalId`.
+    - Pipeline enforces `redirect: "manual"` cross-origin redirect blocking, on-chain `FuseContractClient.isActive()` gate, CIS-8004/CIS-8 counterparty firewall, `202` step-up queue (`X-Fuse-Approval-Id`), atomic reserve, per-account nonce-serialized `@x402/concordium/exact/client` signing, write-ahead settlement tracking, and auto on-chain `tripFuse` + Article 12 logging on violation. Create `tests/proxy-smoke.test.ts`.
+  - **Done when:** Proxy enforces custody isolation, trips on counterparty/budget/velocity violations, respects on-chain `Killed` state, and passes `tests/proxy-smoke.test.ts`.
+  - **Verification:** `pnpm --filter fuse typecheck && pnpm vitest run tests/proxy-smoke.test.ts` exits 0.
+
+- [ ] **M3-T2: Implement Transparent MCP Wrapper (`fuse wrap`), Native MCP Server & Agent SDK (`src/mcp/*`, `src/sdk/*`)**
+  - **What to do:** Implement:
+    - `src/mcp/wrapper.ts`: Transparent stdio MCP-in-the-middle proxy (`fuse wrap -- <command> [args...]`) spawning any child MCP server, merging Fuse's 6 native tools (`fuse_fetch`, `fuse_status`, `fuse_verify_counterparty`, `fuse_list_events`, `fuse_verify_audit_chain`, `fuse_request_override`) with the wrapped server's tools, and gating every upstream `tools/call` against Fuse's active/on-chain kill state, tool allowlist/blocklist, and velocity limits before forwarding.
+    - `src/mcp/server.ts` & `src/mcp/bin.ts`: Standalone `fuse-mcp` stdio server exposing the 6 Fuse tools.
+    - `src/sdk/index.ts`: `createFuseFetch({ proxyUrl, fuseId, apiKey })`, `FuseClient`, and tool helpers for Vercel AI SDK / LangChain / OpenAI Agents.
+  - **Done when:** `fuse wrap` transparently wraps a dummy/real stdio MCP server and blocks `tools/call` immediately when Fuse is killed/tripped.
+  - **Verification:** `pnpm --filter fuse typecheck` exits 0; smoke test verifies `tools/list` merges upstream + Fuse tools.
+
+- [ ] **M3-T3: Implement `fuse` CLI & Export Unified `packages/fuse` (`src/cli/*`, `src/index.ts`)**
+  - **What to do:** Implement `fuse` CLI (`agent verify`, `contract status`, `policy create`, `kill`, `reset`, `anchor`, `fetch`, `wrap -- <cmd>`, `audit export`, `audit verify`, `mcp config`) and clean `src/index.ts` exports + `tsup` build for library + `fuse` & `fuse-mcp` bins. Create `tests/cli-smoke.test.ts`.
+  - **Done when:** `pnpm --filter fuse build` outputs clean ESM + `.d.ts` + executable binaries, and all CLI smoke tests pass.
+  - **Verification:** `pnpm --filter fuse build && pnpm --filter fuse typecheck && node packages/fuse/dist/cli.js --help && pnpm vitest run tests/cli-smoke.test.ts` exits 0.
+
+---
+
+## Milestone 4: `apps/console` — Unified Operator Console & Live x402 Seller + Injection Trap
+
+- [ ] **M4-T1: Implement Unified Backend Runtime, Live x402 Seller, Agent Card & Injection Trap (`apps/console`)**
+  - **What to do:** Configure `serverExternalPackages` in `apps/console/next.config.*` for `@concordium/web-sdk` and `@x402/concordium`. Create an in-process unified `FuseRuntime` singleton (embedding `FuseContractClient`, `FuseProxyEngine`, and `FuseFacilitator` inside the single Next.js/Node runtime) plus API routes:
+    - `GET /api/well-known/agent-card/[id]` (Seller Agent Card JSON matching our on-chain CIS-8004 SHA-256)
+    - `GET /api/x402/agent-intel/[tokenAddress]` (verified CIS-8004 seller guarded by `@x402/concordium/exact/server` returning live Testnet agent & card dossier)
+    - `POST /api/x402/injection-trap` (real HTTP `402` endpoint returning an unverified attacker `payTo` / tampered card to trigger live Counterparty Firewall tripping)
+    - `/api/fuses/*`, `/api/proxy/*`, `/api/facilitator/*`, `/api/registry/*`, `/api/zk/verify`
+  - **Done when:** Single Next.js/Node process serves Console APIs, Facilitator, Proxy, Agent Card, x402 Seller (`402 PAYMENT-REQUIRED`), and Injection Trap (`402`).
+  - **Verification:** `pnpm --filter @fuse/console typecheck && pnpm --filter @fuse/console build` exits 0; `curl -i` smoke checks confirm `402` + `PAYMENT-REQUIRED` and `200` Agent Card JSON.
 
 - [ ] **M4-T2: Build Operator Control Plane UI (`apps/console`)**
-  - **What to do:** Build crisp, technical Operator Console UI (dark telemetry aesthetic, zero generic template bloat):
-    - Concordium Browser Wallet connect + Verify & Access ZK commitment binding **plus** a clearly labeled **Sandbox Operator Session** fallback so judges without the wallet extension can test every control flow
-    - Live CIS-8004 Testnet Agent Inspector
-    - Fuse Policy Creator + 1-Click MCP Config (`claude_desktop_config.json` / Cursor)
-    - Live Budget & Velocity Telemetry + **1-Click Emergency Kill Switch** + Step-Up Approval/Deny Queue + Fuse Reset
-    - Interactive Live Agent Runner (executes real Fuse Proxy calls against legitimate x402 Seller, Injection Trap, Velocity Burst, and Over-Budget scenarios)
-    - EU AI Act Article 12/14 Forensic Ledger viewer + tamper verifier + JSON export + clickable `ccdexplorer.io` tx links
-  - **Done when:** `next build` succeeds cleanly and all interactive flows work in the browser against real backend routes under both Concordium Wallet and Sandbox Operator Session modes.
-  - **Verification:** `pnpm --filter @fuse/console build` exits 0; browser walkthrough of all console panels (using Sandbox Session + live API routes) shows zero console/500 errors.
+  - **What to do:** Build crisp technical Operator Console UI (dark telemetry aesthetic, zero generic template bloat):
+    - Concordium Browser Wallet connect + Verify & Access ZK commitment binding **plus** a clearly labeled **Sandbox Operator Session** fallback
+    - On-Chain `fuse-breaker` Contract Card (`<index, 0>`, live `is_active` badge, `ccdexplorer.io` link) + Live CIS-8004 Testnet Agent Inspector
+    - Fuse Policy Creator + 1-Click Export for `fuse wrap -- <mcp-server>` & `claude_desktop_config.json`
+    - Real-Time Budget & Velocity Telemetry + **1-Click ON-CHAIN KILL SWITCH (`kill_fuse`)** + **Anchor Audit Root On-Chain** + Step-Up Approve/Deny Queue + Reset
+    - Interactive Live Attack Runner (Legitimate x402 Seller, Prompt-Injection Trap, Velocity Burst, Over-Budget) + EU AI Act Art. 12/14 Forensic Ledger viewer & JSON export
+  - **Done when:** `next build` succeeds cleanly and all interactive flows work end-to-end in the browser under both Wallet and Sandbox modes.
+  - **Verification:** `pnpm --filter @fuse/console build` exits 0; browser walkthrough of every panel shows zero console/500 errors.
 
 ---
 
-## Milestone 5: Exhaustive Test Suite & Live Concordium Testnet Proofs
+## Milestone 5: Exhaustive Adversarial, Wrapper E2E & Live Testnet Proofs
 
-- [ ] **M5-T1: Audit & complete unit + forensic test suite (`tests/core.test.ts`, `tests/registry.test.ts`)**
-  - **What to do:** Audit and expand `tests/core.test.ts` and `tests/registry.test.ts` to ensure complete coverage of canonical JSON, Ed25519 + Concordium `AccountTransactionSignature` verification, origin/path/method globbing (`BLOCKED` vs `tripOnScopeViolation`), rolling velocity window eviction, atomic concurrent reservations, ZK commitment zero-PII guarantees, registry retry/fail-closed behavior, `expectedOrigin` checks, and Article 12 hash-chain tamper detection.
-  - **Done when:** All tests in `tests/core.test.ts` and `tests/registry.test.ts` pass with zero skipped assertions.
+- [ ] **M5-T1: Audit & finalize unit, registry & contract test suites (`tests/core.test.ts`, `tests/registry.test.ts`)**
+  - **What to do:** Verify complete coverage across policy rules, velocity eviction, persistent JSON writes, CIS-8004/CIS-8 negative cases, ZK zero-PII, `FuseContractClient`, and Article 12 hash-chain tamper detection.
+  - **Done when:** All unit/registry/contract tests pass with zero skipped assertions.
   - **Verification:** `pnpm vitest run tests/core.test.ts tests/registry.test.ts` passes 100%.
 
-- [ ] **M5-T2: Write & run 15-scenario adversarial suite (`tests/adversarial.test.ts`)**
-  - **What to do:** Test the full `@fuse/proxy` + `@fuse/facilitator` + `@fuse/agent-sdk` pipeline against adversarial scenarios:
-    1. Indirect prompt-injection -> unverified `payTo` wallet (`TRIPPED`, frozen)
+- [ ] **M5-T2: Write & run 14-scenario adversarial suite (`tests/adversarial.test.ts`)**
+  - **What to do:** Test full `FuseProxyEngine` + `FuseFacilitator` + `FuseContractClient` + `createFuseFetch` pipeline against all 14 adversarial scenarios:
+    1. Indirect prompt-injection -> unverified `payTo` wallet (`TRIPPED`, frozen locally + on-chain)
     2. Spoofed `CIS-8004` token or revoked counterparty (`TRIPPED`)
     3. Tampered `Agent Card` SHA-256 hash mismatch (`TRIPPED`)
-    4. Out-of-scope domain/path/method (`BLOCKED` by default; `TRIPPED` when `tripOnScopeViolation: true`)
+    4. Out-of-scope domain/path/method (`BLOCKED` default; `TRIPPED` when `tripOnScopeViolation: true`)
     5. Per-tx cap exceeded (`TRIPPED`)
     6. Total budget exceeded (`TRIPPED`)
     7. Velocity burst limit exceeded (`TRIPPED`)
     8. 10 parallel concurrent requests against 1-tx remaining budget (**strictly 1 settles, 9 rejected**, zero race condition)
     9. Step-up human approval pause (`202`), signed approve + `X-Fuse-Approval-Id` retry settlement, AND signed deny (`STEP_UP_DENIED`)
-    10. 1-click Emergency Kill Switch mid-session (`403 FUSE_TRIPPED_OR_KILLED`)
+    10. 1-click Emergency Kill Switch (local + contract `Killed`) freezes calls immediately (`403 FUSE_TRIPPED_OR_KILLED`)
     11. Agent tries calling `/reset`, `/approve`, or `/deny` without human `OperatorSignature` -> rejected (`401/403`)
-    12. Custody proof: agent SDK/MCP receives zero private keys & `/proxy/fetch` without valid `fuse_sk_...` key is rejected (`401`)
+    12. Custody proof: agent SDK/MCP receives zero private keys & `/proxy/fetch` without valid `fuse_sk_...` is rejected (`401`)
     13. Single-byte mutation in Article 12 audit log caught by verifier
-    14. Cross-origin `302` redirect from an allowed origin to an unverified origin blocked via `redirect: "manual"`
-    15. Vaulted upstream API key exfiltration & forbidden-method test: agent calls allowed origin with `GET` (key injected cleanly, echoed secret scrubbed from response), attempts `DELETE` (rejected), attempts redirect/wrong-origin secret exfiltration (never injected, blocked)
-  - **Done when:** All 15 adversarial scenarios pass deterministically.
+    14. Cross-origin `302` redirect from allowed origin to unverified origin blocked via `redirect: "manual"`
+  - **Done when:** All 14 adversarial scenarios pass deterministically.
   - **Verification:** `pnpm vitest run tests/adversarial.test.ts` passes 100%.
 
-- [ ] **M5-T3: Write & run spawned stdio MCP E2E test (`tests/mcp-e2e.test.ts`)**
-  - **What to do:** Spawn compiled `packages/mcp-server/dist/bin.js` over stdio, connect real MCP Client (`@modelcontextprotocol/sdk/client`), test `tools/list` (all 6 tools), `fuse_verify_counterparty`, `fuse_fetch` against free + legitimate x402 settlement, `fuse_request_override` on a `202` step-up flow, `fuse_fetch` against injection trap (trips fuse), `fuse_status`, `fuse_list_events`, and `fuse_verify_audit_chain`.
-  - **Done when:** Full MCP stdio session exercises all 6 tools end-to-end against real HTTP servers.
+- [ ] **M5-T3: Write & run Transparent MCP Wrapper + Native MCP E2E test (`tests/mcp-e2e.test.ts`)**
+  - **What to do:** Spawn a real dummy upstream stdio MCP server wrapped by `fuse wrap` (`packages/fuse/dist/cli.js wrap -- ...`) AND test standalone `fuse-mcp` over stdio with `@modelcontextprotocol/sdk/client`: verify `tools/list` merges upstream + Fuse tools, upstream `tools/call` succeeds while active and is **hard-blocked** after `kill_fuse`, `fuse_verify_counterparty`, `fuse_fetch` (x402 settlement + injection trap trip), `fuse_request_override`, `fuse_status`, `fuse_list_events`, and `fuse_verify_audit_chain`.
+  - **Done when:** Full spawned stdio wrapper & native MCP E2E suite passes 100%.
   - **Verification:** `pnpm vitest run tests/mcp-e2e.test.ts` passes 100%.
 
-- [ ] **M5-T4: Run live Concordium Testnet integration & capture real `ccdexplorer.io` proofs (`tests/live-testnet.test.ts`)**
-  - **What to do:** Execute live tests (`pnpm test:live`) against `agent-registry-mcp.concordium.com/mcp` (including CIS-8004 `verify_agent_card` + CIS-8 `agent_by_external_reference`), `grpc.testnet.concordium.com:20000`, and settle at least one real sponsored x402 transaction on Concordium Testnet via our Fuse Proxy + Facilitator. Record exact tx hash(es) and `https://ccdexplorer.io/testnet/transaction/<txHash>` URL(s).
-  - **Done when:** Live transaction is finalized on Concordium Testnet, CIS-8 external binding resolves, and tx is verifiable on `ccdexplorer.io`.
-  - **Verification:** `pnpm test:live` passes; opening the logged `ccdexplorer.io` URL shows a finalized sponsored transaction.
+- [ ] **M5-T4: Run live Concordium Testnet proofs & capture 3 `ccdexplorer.io` links (`tests/live-testnet.test.ts`)**
+  - **What to do:** Execute `pnpm test:live` against Testnet capturing real finalized transaction hashes & `https://ccdexplorer.io/testnet/transaction/<txHash>` URLs for:
+    1. Deployed `contracts/fuse-breaker` (`register_fuse` + `trip_fuse` / `kill_fuse` + `anchor_audit_root`)
+    2. Live `agent-registry-mcp.concordium.com/mcp` (`verify_agent_card` + CIS-8 `agent_by_external_reference`)
+    3. Finalized `@x402/concordium` sponsored settlement (`signatures.sender` + `signatures.sponsor`)
+  - **Done when:** All 3 proof categories are finalized on Concordium Testnet and publicly visible on `ccdexplorer.io`.
+  - **Verification:** `pnpm test:live` passes; every logged `ccdexplorer.io` URL resolves to a finalized transaction.
 
 ---
 
-## Milestone 6: Deployment & Hackathon Submission Package (Before Dec 9, 23:59 UTC)
+## Milestone 6: Single-Host Deployment & Hackathon Submission (Before Dec 9, 23:59 UTC)
 
-- [ ] **M6-T1: Deploy live Console, Facilitator & Protected Endpoints publicly**
-  - **What to do:** Deploy `apps/console` and persistent `@fuse/proxy` + `@fuse/facilitator` (either unified persistent Node host or Vercel BFF + Render/Railway/Fly persistent backend) to public HTTPS URLs with `agentToken` auth, facilitator rate-limiting/seller allowlist, and capped demo budgets enabled. Verify MCP server works against the public URL.
-  - **Done when:** Public HTTPS URL serves the Console, `/api/x402/agent-intel/...` returns live `402`, and a live settlement + trip both work against production URLs without exposing sponsor funds to abuse.
-  - **Verification:** Live `curl` + CLI `fuse fetch` against the deployed HTTPS URL succeeds and returns a finalized testnet tx hash; unauthenticated `/proxy/fetch` returns `401`.
+- [ ] **M6-T1: Deploy unified `apps/console` publicly on a single persistent Node host**
+  - **What to do:** Deploy unified `apps/console` (Next.js + embedded Proxy, Facilitator, Agent Card, x402 Seller & Injection Trap) to a single public HTTPS Node host (Render / Railway / Fly / VPS) with `fuse_sk_...` auth, facilitator rate-limiting/seller allowlist, and capped demo budgets. Verify `fuse wrap` / MCP works against the public HTTPS URL.
+  - **Done when:** Single public HTTPS URL serves Console, `/api/x402/agent-intel/...`, `/api/x402/injection-trap`, and Facilitator with zero split-deployment errors.
+  - **Verification:** Live `curl` + `fuse fetch` against the public URL succeeds with a finalized testnet tx hash; unauthenticated `/api/proxy/fetch` returns `401`.
 
 - [ ] **M6-T2: Write `README.md`, Architecture Diagram, Concordium Components List, Mainnet Path & Pitch Slides**
-  - **What to do:** Write crisp root `README.md` (10s problem, architecture diagram, quickstart, MCP setup, explicit Checkpoint 2 Concordium Components List, proof artifacts, GTM / Path to Mainnet for 75M CCD Grants) and concise pitch slides.
-  - **Done when:** Every claim in `README.md` matches verified repo tests and live URLs.
-  - **Verification:** Fresh clone with zero `.env` secrets passes `pnpm build && pnpm test` (offline/local-test suite), and every link in `README.md` resolves.
+  - **What to do:** Write crisp root `README.md` (10s problem, 3-component diagram, `fuse wrap` quickstart, Checkpoint 2 Concordium Components List, all 3 `ccdexplorer.io` proof links, GTM / Path to Mainnet for 75M CCD Grants) and concise pitch slides.
+  - **Done when:** Fresh clone with zero `.env` secrets passes `cargo test && pnpm build && pnpm test`, and every claim matches verified outputs.
+  - **Verification:** Clean build & offline test suite pass; all links in `README.md` resolve.
 
 - [ ] **M6-T3: Record <=3-minute Demo Video & Submit Checkpoint 2 on Encode Club**
-  - **What to do:** Record a tight <=3-min video showing: (1) 10s problem, (2) agent attempting prompt-injected payment -> Fuse Counterparty Firewall trips & freezes, (3) legitimate verified CIS-8004 call -> gasless x402 sponsored settlement -> live CCDExplorer tx, (4) 1-click Kill Switch + EU AI Act Art. 12 export. Submit all 8 Checkpoint 2 fields on Encode Club before **Wed Dec 9, 2026 @ 23:59 UTC**.
-  - **Done when:** Encode Club submission confirmation is visible in the portal with public GitHub repo, video, live URL, slides, and CCDExplorer link.
-  - **Verification:** Check Encode portal submission receipt & verify all submitted URLs in an incognito browser window.
+  - **What to do:** Record a tight <=3-min video showing: (1) 10s problem, (2) agent wrapped with `fuse` hitting indirect prompt injection -> Counterparty Firewall trips & anchors on-chain `trip_fuse`, (3) legitimate verified CIS-8004 call -> gasless x402 sponsored settlement -> live `ccdexplorer.io` tx, (4) 1-click **On-Chain Kill Switch** (`kill_fuse`) immediately freezing wrapped MCP tools + EU AI Act Art. 12 export. Submit all 8 Checkpoint 2 fields on Encode Club before **Wed Dec 9, 2026 @ 23:59 UTC**.
+  - **Done when:** Encode Club submission confirmation is visible with public GitHub repo, video, live URL, slides, and `ccdexplorer.io` links.
+  - **Verification:** Incognito verification of all submitted public URLs + Encode portal receipt.
