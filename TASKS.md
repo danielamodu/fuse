@@ -26,14 +26,14 @@
 ## Milestone 1: `@fuse/core` — Policy, Velocity, Registry, ZK Anchor & Forensics
 
 - [ ] **M1-T1: Implement `@fuse/core` types & canonical Ed25519 / Concordium crypto (`src/types.ts`, `src/crypto.ts`)**
-  - **What to do:** Define Zod schemas (`FusePolicyV1` including `tripOnScopeViolation` defaulting to `false`, `SignedFusePolicyV1`, `OperatorSignature` tagged union supporting `ed25519` and Concordium `concordium-account`, `FuseRuntimeState`, `FuseForensicEventV1`, `HumanZkCommitment`, `PendingApprovalRequest`) and deterministic `canonicalJson`, `sha256Hex`, Ed25519 keygen/seed-derivation/sign/verify, Concordium `AccountTransactionSignature` verification helper (`@concordium/web-sdk`), and base64url helpers.
+  - **What to do:** Define Zod schemas (`FusePolicyV1` including `tripOnScopeViolation` defaulting to `false` and optional `vaultedCredentials`, `VaultedCredentialBinding`, `SignedFusePolicyV1`, `OperatorSignature` tagged union supporting `ed25519` and Concordium `concordium-account`, `FuseRuntimeState`, `FuseForensicEventV1`, `HumanZkCommitment`, `PendingApprovalRequest`) and deterministic `canonicalJson`, `sha256Hex`, Ed25519 keygen/seed-derivation/sign/verify, Concordium `AccountTransactionSignature` verification helper (`@concordium/web-sdk`), `generateFuseApiKey()` (`fuse_sk_...`) + `hashApiKey()`, AES-256-GCM `encryptSecret` / `decryptSecret` / `scrubSecretsFromText`, and base64url helpers.
   - **Done when:** `packages/core/src/types.ts` and `crypto.ts` compile under `tsc --noEmit` with zero `any` types.
   - **Verification:** `pnpm --filter @fuse/core typecheck` exits 0.
 
-- [ ] **M1-T2: Implement Fuse Policy evaluator & atomic budget/velocity store (`src/policy.ts`, `src/state-store.ts`)**
-  - **What to do:** Implement `issueFusePolicy`, `verifyFusePolicySignature`, `evaluatePreRequest` (`BLOCKED` default vs `TRIPPED` when `tripOnScopeViolation: true`), `evaluatePaymentQuote`, and `FuseStateStore` (`MemoryFuseStore` + `JsonFileFuseStore` with Windows-safe `EPERM`/`EBUSY` rename retry) with mutex-serialized atomic `reserveBudgetAndVelocity()`, `markSettlementPending()`, `commitSettlement()`, `rollbackReservation()`, `tripFuse()`, `killFuse()`, `resetFuse()`, and step-up approval state (`createPendingApproval`, `approvePendingApproval`, `denyPendingApproval`, `consumeApprovedApproval`). Persist rolling velocity history across restarts and enforce signed human operator authorization (`OperatorSignature` + replay-proof nonce/timestamp) on `kill`/`reset`/`approve`/`deny`. Configure `vitest.config.ts` so default `pnpm test` excludes `tests/live-testnet.test.ts` (run separately via `pnpm test:live`), and create initial unit & concurrency tests in `tests/core.test.ts`.
-  - **Done when:** Concurrent calls cannot exceed `maxTotalBudget` or `velocityWindow` caps, velocity history persists to JSON cleanly, any tripped/killed state fails closed immediately, and `pnpm test` runs offline tests without requiring `.env` secrets.
-  - **Verification:** `pnpm vitest run tests/core.test.ts` passes all policy, persistence, and concurrency race assertions.
+- [ ] **M1-T2: Implement Fuse Policy evaluator, Credential Vault & atomic budget/velocity store (`src/policy.ts`, `src/vault.ts`, `src/state-store.ts`)**
+  - **What to do:** Implement `issueFusePolicy`, `verifyFusePolicySignature`, `evaluatePreRequest` (`BLOCKED` default vs `TRIPPED` when `tripOnScopeViolation: true`), `evaluatePaymentQuote`, `CredentialVault` (AES-256-GCM encrypted upstream API key vault strictly bound to `targetOrigin` + `allowedMethods` with `resolveHeadersForRequest()` and `scrubResponse()`), and `FuseStateStore` (`MemoryFuseStore` + `JsonFileFuseStore` with Windows-safe `EPERM`/`EBUSY` rename retry) with mutex-serialized atomic `reserveBudgetAndVelocity()`, `markSettlementPending()`, `commitSettlement()`, `rollbackReservation()`, `tripFuse()`, `killFuse()`, `resetFuse()`, `authenticateAgentKey()`, and step-up approval state (`createPendingApproval`, `approvePendingApproval`, `denyPendingApproval`, `consumeApprovedApproval`). Persist rolling velocity history across restarts and enforce signed human operator authorization (`OperatorSignature` + replay-proof nonce/timestamp) on `kill`/`reset`/`approve`/`deny`. Configure `vitest.config.ts` so default `pnpm test` excludes `tests/live-testnet.test.ts` (run separately via `pnpm test:live`), and create initial unit, vault, & concurrency tests in `tests/core.test.ts`.
+  - **Done when:** Concurrent calls cannot exceed `maxTotalBudget` or `velocityWindow` caps, vaulted secrets only inject on exact origin+method match, velocity history persists to JSON cleanly, any tripped/killed state fails closed immediately, and `pnpm test` runs offline tests without requiring `.env` secrets.
+  - **Verification:** `pnpm vitest run tests/core.test.ts` passes all policy, vault, persistence, and concurrency race assertions.
 
 - [ ] **M1-T3: Implement CIS-8004 & CIS-8 Counterparty Firewall (`src/registry.ts`)**
   - **What to do:** Probe exact input/output schemas on `https://agent-registry-mcp.concordium.com/mcp` for `agent_of`, `check_account_badges`, `get_agent_wallet`, `agent_by_token_address`, `verify_agent_card`, and `agent_by_external_reference`, then implement `ConcordiumRegistryClient` using those verified tools (`check_badge`, `agent_by_token_address`, `verify_agent_card`, `agent_by_external_reference`, `agent_of`, `check_account_badges`, `get_agent_wallet`, `list_agents`) with exponential-backoff retry and fail-closed error handling, plus `verifyCounterparty()` checking: active status, Verified by Concordium badge, Agent Card SHA-256 integrity (`match === true`), `expectedOrigin` alignment against Agent Card endpoints when present, CIS-8 external key binding when provided, and `payTo` address binding to `get_agent_wallet` or `owner`. Add short TTL cache with `bypassCache` option. Create `tests/registry.test.ts`.
@@ -54,12 +54,12 @@
   - **Done when:** `GET /supported` returns Concordium Testnet `exact` scheme metadata and `POST /verify` + `POST /settle` work end-to-end in `local-test` mode (and `testnet` mode when sponsor env vars are set).
   - **Verification:** `pnpm --filter @fuse/facilitator build && pnpm --filter @fuse/facilitator typecheck && pnpm vitest run tests/facilitator.test.ts` exits 0.
 
-- [ ] **M2-T2: Implement `@fuse/proxy` Custody-Isolated Signing & Circuit-Breaker Engine (`packages/proxy`)**
+- [ ] **M2-T2: Implement `@fuse/proxy` Custody-Isolated Signing, Credential Vault & Circuit-Breaker Engine (`packages/proxy`)**
   - **What to do:** Implement `FuseProxyEngine` and Hono HTTP server:
-    - Agent plane (requiring `Authorization: Bearer <agentToken>`): `POST /proxy/fetch`, `GET /fuses/:id/status`, `GET /fuses/:id/audit`, `GET /fuses/:id/approvals/:approvalId`.
+    - Agent plane (requiring `Authorization: Bearer fuse_sk_...`): `POST /proxy/fetch`, `GET /fuses/:id/status`, `GET /fuses/:id/audit`, `GET /fuses/:id/approvals/:approvalId`.
     - Operator plane (requiring `OperatorSignature` + replay-proof nonce/timestamp): `GET /fuses`, `GET /fuses/:id`, `POST /fuses`, `POST /fuses/:id/kill`, `POST /fuses/:id/reset`, `POST /fuses/:id/approve/:approvalId`, `POST /fuses/:id/deny/:approvalId`.
-    - Enforce `redirect: "manual"` on outbound `fetch` to block/re-validate `3xx` cross-origin redirects; integrate `@x402/concordium/exact/client` (`ExactConcordiumScheme`) with an **account-level nonce/signing queue**, write-ahead settlement tracking, pre-flight scope (`BLOCKED` default, `TRIPPED` if `tripOnScopeViolation`), CIS-8004/CIS-8 counterparty firewall, `202 Accepted` step-up queue (`X-Fuse-Approval-Id` retry consume + `deny` logging `STEP_UP_DENIED`), atomic budget/velocity reservation, rollback on pre-broadcast error, and Article 12 forensic logging. Create `tests/proxy-smoke.test.ts`.
-  - **Done when:** Agent callers never see private keys and cannot call `/proxy/fetch` without a valid `agentToken`; any counterparty mismatch, over-cap, or velocity spike trips the fuse (`TRIPPED`), freezes subsequent calls, and records a signed forensic event.
+    - Enforce `CredentialVault` header injection only on exact `targetOrigin` + `allowedMethods` match (stripping secrets before any redirect check) + response secret scrubbing, `redirect: "manual"` on outbound `fetch` to block/re-validate `3xx` cross-origin redirects, `@x402/concordium/exact/client` (`ExactConcordiumScheme`) with an **account-level nonce/signing queue**, write-ahead settlement tracking, pre-flight scope (`BLOCKED` default, `TRIPPED` if `tripOnScopeViolation`), CIS-8004/CIS-8 counterparty firewall, `202 Accepted` step-up queue (`X-Fuse-Approval-Id` retry consume + `deny` logging `STEP_UP_DENIED`), atomic budget/velocity reservation, rollback on pre-broadcast error, and Article 12 forensic logging. Create `tests/proxy-smoke.test.ts`.
+  - **Done when:** Agent callers never see Concordium private keys or vaulted upstream API keys and cannot call `/proxy/fetch` without a valid `fuse_sk_...` key; any counterparty mismatch, over-cap, or velocity spike trips the fuse (`TRIPPED`), freezes subsequent calls, and records a signed forensic event.
   - **Verification:** `pnpm --filter @fuse/proxy build && pnpm --filter @fuse/proxy typecheck && pnpm vitest run tests/proxy-smoke.test.ts` exits 0.
 
 ---
@@ -67,8 +67,8 @@
 ## Milestone 3: Agent Plugins — `@fuse/agent-sdk`, `@fuse/mcp-server`, `@fuse/cli`
 
 - [ ] **M3-T1: Implement `@fuse/agent-sdk` (`packages/agent-sdk`)**
-  - **What to do:** Build `createFuseFetch({ proxyUrl, fuseId, agentToken })`, `FuseClient` (status, counterparty check, audit verification, approval status polling + `X-Fuse-Approval-Id` retry), and Zod-typed tool wrappers compatible with Vercel AI SDK and LangChain. Create `tests/agent-sdk.test.ts`.
-  - **Done when:** An agent script using `createFuseFetch` can call a free URL (`200`), settle a verified x402 endpoint (`200` + receipt), handle `202` step-up overrides, and receive structured trip/block errors without holding any private key.
+  - **What to do:** Build `createFuseFetch({ proxyUrl, fuseId, apiKey })`, `FuseClient` (status, counterparty check, audit verification, approval status polling + `X-Fuse-Approval-Id` retry), and ready-to-use plugin adapters for **Vercel AI SDK**, **LangChain**, and **OpenAI Agents / function-calling** schemas. Create `tests/agent-sdk.test.ts`.
+  - **Done when:** An agent script using `createFuseFetch` or a plugin adapter authenticates via `fuse_sk_...`, calls free/API-key-injected URLs (`200`), settles a verified x402 endpoint (`200` + receipt), handles `202` step-up overrides, and receives structured trip/block errors without holding any private key or upstream secret.
   - **Verification:** `pnpm --filter @fuse/agent-sdk build && pnpm --filter @fuse/agent-sdk typecheck && pnpm vitest run tests/agent-sdk.test.ts` exits 0.
 
 - [ ] **M3-T2: Implement `@fuse/mcp-server` (`packages/mcp-server`)**
@@ -114,7 +114,7 @@
   - **Done when:** All tests in `tests/core.test.ts` and `tests/registry.test.ts` pass with zero skipped assertions.
   - **Verification:** `pnpm vitest run tests/core.test.ts tests/registry.test.ts` passes 100%.
 
-- [ ] **M5-T2: Write & run 14-scenario adversarial suite (`tests/adversarial.test.ts`)**
+- [ ] **M5-T2: Write & run 15-scenario adversarial suite (`tests/adversarial.test.ts`)**
   - **What to do:** Test the full `@fuse/proxy` + `@fuse/facilitator` + `@fuse/agent-sdk` pipeline against adversarial scenarios:
     1. Indirect prompt-injection -> unverified `payTo` wallet (`TRIPPED`, frozen)
     2. Spoofed `CIS-8004` token or revoked counterparty (`TRIPPED`)
@@ -127,10 +127,11 @@
     9. Step-up human approval pause (`202`), signed approve + `X-Fuse-Approval-Id` retry settlement, AND signed deny (`STEP_UP_DENIED`)
     10. 1-click Emergency Kill Switch mid-session (`403 FUSE_TRIPPED_OR_KILLED`)
     11. Agent tries calling `/reset`, `/approve`, or `/deny` without human `OperatorSignature` -> rejected (`401/403`)
-    12. Custody proof: agent SDK/MCP receives zero private keys & `/proxy/fetch` without valid `agentToken` is rejected (`401`)
+    12. Custody proof: agent SDK/MCP receives zero private keys & `/proxy/fetch` without valid `fuse_sk_...` key is rejected (`401`)
     13. Single-byte mutation in Article 12 audit log caught by verifier
     14. Cross-origin `302` redirect from an allowed origin to an unverified origin blocked via `redirect: "manual"`
-  - **Done when:** All 14 adversarial scenarios pass deterministically.
+    15. Vaulted upstream API key exfiltration & forbidden-method test: agent calls allowed origin with `GET` (key injected cleanly, echoed secret scrubbed from response), attempts `DELETE` (rejected), attempts redirect/wrong-origin secret exfiltration (never injected, blocked)
+  - **Done when:** All 15 adversarial scenarios pass deterministically.
   - **Verification:** `pnpm vitest run tests/adversarial.test.ts` passes 100%.
 
 - [ ] **M5-T3: Write & run spawned stdio MCP E2E test (`tests/mcp-e2e.test.ts`)**

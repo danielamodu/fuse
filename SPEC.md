@@ -33,8 +33,9 @@ In 2026, AI agents are shifting from read-only assistants to autonomous economic
 
 ## 3. Core Features
 
-1. **Custody-Separated Signing Proxy (`@fuse/proxy`):**
-   - The AI agent / LLM **never** possesses the Concordium private key.
+1. **Custody-Separated Signing & Secret Proxy (`@fuse/proxy`):**
+   - The AI agent / LLM **never** possesses the Concordium private key **or** raw upstream API keys (e.g. GitHub, OpenRouter, Stripe, Firecrawl). Instead, the human gives the agent a scoped `fuse_sk_...` API key (stored as a SHA-256 hash).
+   - **Vaulted Upstream API Key Injection:** Humans can bind encrypted upstream API keys (`AES-256-GCM`) to exact `targetOrigin` + `allowedMethods` inside Fuse's vault. When the agent calls a real external API, Fuse validates policy/scope, injects the real upstream key server-side (never across `3xx` redirects), and scrubs echoed secrets from responses.
    - All outbound HTTP/x402 calls pass through Fuse. Fuse only signs an `@x402/concordium` V1 transaction (`ExactConcordiumScheme`) after every deterministic circuit-breaker check passes.
 2. **Human-Bound Cryptographic Fuse Policies (`@fuse/core`):**
    - Humans create Ed25519-signed `FusePolicyV1` policies anchored to their Concordium account + Verify & Access ZK commitment (`humanity`, optional `age_over_18` / jurisdiction, zero PII stored).
@@ -58,10 +59,10 @@ In 2026, AI agents are shifting from read-only assistants to autonomous economic
    - Optional `stepUpThresholdAmount`: payments between `autoApproveLimit` and `maxPerTxAmount` pause in `PENDING_HUMAN_APPROVAL` until the human approves or denies in the Console.
 6. **x402 Sponsored Settlement (`@fuse/facilitator`):**
    - Full `@x402/concordium/exact/facilitator` implementation co-signing `SignableV1Transaction` as sponsor (`signatures.sponsor`), supporting both `USDR` (PLT) and `CCD` on Concordium Testnet (`ccd:4221332d34e1694168c2a0c0b3fd0f27`), returning live `https://ccdexplorer.io/testnet/transaction/<txHash>` links.
-7. **Real Agent Integrations (`@fuse/mcp-server`, `@fuse/agent-sdk`, `@fuse/cli`):**
-   - **MCP Server (`@fuse/mcp-server`):** Drops into Claude Desktop / Cursor with 6 tools: `fuse_fetch`, `fuse_status`, `fuse_verify_counterparty`, `fuse_list_events`, `fuse_verify_audit_chain`, `fuse_request_override`.
-   - **Agent SDK (`@fuse/agent-sdk`):** `createFuseFetch()` drop-in wrapper for TypeScript/Node agents + Vercel AI / LangChain tool helpers.
-   - **CLI (`@fuse/cli`):** Manage agents, issue/inspect/trip/reset fuses, probe endpoints, run live payment tests, and verify Article 12 forensic chains.
+7. **Real Agent Plugins & Integrations (`@fuse/mcp-server`, `@fuse/agent-sdk`, `@fuse/cli`):**
+   - **MCP Plugin (`@fuse/mcp-server`):** Drops into Claude Desktop / Cursor with 6 tools: `fuse_fetch`, `fuse_status`, `fuse_verify_counterparty`, `fuse_list_events`, `fuse_verify_audit_chain`, `fuse_request_override`.
+   - **Framework Plugins (`@fuse/agent-sdk`):** `createFuseFetch()` drop-in wrapper + native tool plugins for **Vercel AI SDK**, **LangChain**, and **OpenAI Agents / function-calling** schemas (authenticating solely via `fuse_sk_...`).
+   - **CLI (`@fuse/cli`):** Manage agents, vaulted API keys, issue/inspect/trip/reset fuses, probe endpoints, run live payment tests, and verify Article 12 forensic chains.
 8. **Live Operator Console & Real Protected Target Testbed (`apps/console`):**
    - **Operator Console:** Bind Concordium ID / Browser Wallet, inspect live CIS-8004 Testnet agents, issue Fuse Policies, watch real-time burn/velocity meters, hit the 1-click Kill Switch, approve step-up transactions, and export EU AI Act Art. 12/14 forensic logs.
    - **Real Live Test Target (Not Mocked):** Publicly reachable x402-enabled endpoints (e.g., live Concordium Threat & Agent Intelligence API backed by real chain/MCP data, PLUS a live adversarial injection target route that simulates an indirect prompt-injected `402` redirect / spoofed `payTo` wallet) so anyone—judges, CLI, or MCP clients—can test real Fuse trips and real Concordium Testnet settlements end-to-end.

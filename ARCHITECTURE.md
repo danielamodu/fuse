@@ -53,8 +53,9 @@ Inspected directly from installed `@x402/concordium@2.33.0` and live `agent-regi
 
 ### 3.1 `@fuse/core` (`packages/core`)
 Pure, deterministic policy engine, cryptography, state store, Concordium registry client, and forensic ledger.
-- **`types.ts`**: Zod schemas for `FusePolicyV1`, `SignedFusePolicyV1`, `OperatorSignature` (`ed25519` | `concordium-account`), `VelocityWindowConfig`, `FuseRuntimeState` (`ACTIVE | TRIPPED | KILLED | EXPIRED | EXHAUSTED`), `CounterpartyPolicy`, `FuseForensicEventV1`, `HumanZkCommitment`, `PendingApprovalRequest`.
-- **`crypto.ts`**: Deterministic `canonicalJson`, `sha256Hex`, Ed25519 key generation/derivation/signing/verification, Concordium `AccountTransactionSignature` verification helper (`@concordium/web-sdk`), base64url token helpers.
+- **`types.ts`**: Zod schemas for `FusePolicyV1`, `VaultedCredentialBinding`, `SignedFusePolicyV1`, `OperatorSignature` (`ed25519` | `concordium-account`), `VelocityWindowConfig`, `FuseRuntimeState` (`ACTIVE | TRIPPED | KILLED | EXPIRED | EXHAUSTED`), `CounterpartyPolicy`, `FuseForensicEventV1`, `HumanZkCommitment`, `PendingApprovalRequest`.
+- **`crypto.ts`**: Deterministic `canonicalJson`, `sha256Hex`, Ed25519 key generation/derivation/signing/verification, Concordium `AccountTransactionSignature` verification helper (`@concordium/web-sdk`), `fuse_sk_...` API key generator + SHA-256 hash, AES-256-GCM secret encryption/decryption & response secret scrubber, base64url token helpers.
+- **`vault.ts`**: `CredentialVault` — stores AES-256-GCM encrypted upstream API keys (`VaultedCredentialBinding`) bound to exact `targetOrigin` + `allowedMethods`; injects headers only on exact match and redacts raw secrets from downstream responses.
 - **`policy.ts`**:
   - `issueFusePolicy(...)` / `verifyFusePolicySignature(...)`
   - `evaluatePreRequest(policy, state, requestCtx)` -> checks active/tripped/killed status, expiry, origin/path/method allowlist (returns `BLOCKED` by default on scope violation, or `TRIPPED` when `policy.tripOnScopeViolation === true`).
@@ -96,9 +97,9 @@ The **custody-separated Fuse Signing Proxy**—the heart of the system.
   - **Agent plane** (protected by `Authorization: Bearer <agentToken>`): `POST /proxy/fetch`, `GET /fuses/:id/status`, `GET /fuses/:id/audit`, `GET /fuses/:id/approvals/:approvalId`.
   - **Human-signed Operator plane** (strictly rejects unsigned or agent-signed calls): `GET /fuses`, `GET /fuses/:id`, `POST /fuses`, `POST /fuses/:id/kill`, `POST /fuses/:id/reset`, `POST /fuses/:id/approve/:approvalId`, `POST /fuses/:id/deny/:approvalId` (verified against `OperatorSignature`: tagged union `ed25519` | `concordium-account` verified against `policy.payload.principalPublicKey` or on-chain Concordium account credentials + replay-proof timestamp/nonce).
 - **Execution Pipeline for every outbound request:**
-  1. `Pre-Flight`: Verify `agentToken`, `FusePolicyV1` signature + `ACTIVE` state + origin/path/method scope. If scope fails -> log `BLOCKED` forensic event and return `403` (or trip the fuse `TRIPPED` if `policy.tripOnScopeViolation === true`).
-  2. `Outbound Request`: Execute HTTP request to target server with `redirect: "manual"` (stripping any internal Fuse secrets). Reject or re-validate any `3xx` cross-origin redirect so an allowed origin cannot `302`-redirect the proxy to an unverified origin.
-  3. If target returns `200`/`2xx` (free endpoint) -> return response + log `ALLOWED_FREE` forensic event.
+  1. `Pre-Flight`: Verify `Authorization: Bearer fuse_sk_...` (SHA-256 matched against policy key hash), `FusePolicyV1` signature + `ACTIVE` state + origin/path/method scope. If scope fails -> log `BLOCKED` forensic event and return `403` (or trip the fuse `TRIPPED` if `policy.tripOnScopeViolation === true`).
+  2. `Vault Injection & Outbound Request`: Resolve any `CredentialVault` headers matching the exact `targetOrigin` + `method` (e.g. `Authorization` / `x-api-key` for external REST APIs). Execute HTTP request with `redirect: "manual"` (stripping all vaulted & internal Fuse secrets). Reject or re-validate any `3xx` cross-origin redirect so an allowed origin cannot `302`-redirect the proxy to an unverified origin or leak vaulted keys. Scrub any echoed secrets from response bodies.
+  3. If target returns `200`/`2xx` (free or API-key-injected endpoint) -> return response + log `ALLOWED_FREE` forensic event.
   4. If target returns `402 Payment Required`:
      - Parse x402 `PAYMENT-REQUIRED` header (`@x402/core`).
      - Select matching Concordium payment requirement (`ccd:4221332d34e1694168c2a0c0b3fd0f27`).
@@ -108,9 +109,9 @@ The **custody-separated Fuse Signing Proxy**—the heart of the system.
      - **Custody-Isolated Sign & Settle**: sign `ExactConcordiumPayloadV2` via `@x402/concordium/exact/client` (handling sender nonce serialization via per-account async mutex so concurrent requests never collide on Concordium sequence numbers), mark reservation `PENDING_SETTLEMENT`, retry target with `PAYMENT-SIGNATURE`, receive `PAYMENT-RESPONSE` + tx hash. On `402`/payment rejection before broadcast, rollback reservation; if settlement finalized on-chain, commit spend + append `SETTLED` Article 12 forensic event with `getExplorerTxUrl` link even if downstream delivery retries.
 
 ### 3.4 `@fuse/agent-sdk` (`packages/agent-sdk`)
-- Lightweight client library for agent frameworks (LangChain, Vercel AI SDK, OpenClaw, custom TypeScript agents).
-- `createFuseFetch({ proxyUrl, fuseId, agentToken })`: drop-in `fetch`-compatible function that routes all calls through Fuse Proxy (agent code has zero signing keys).
-- `createFuseTools(...)`: structured tool definitions with Zod schemas ready for Vercel AI SDK / LangChain.
+- Lightweight client library & plugin adapters for agent frameworks (Vercel AI SDK, LangChain, OpenAI Agents / function-calling, OpenClaw, custom TypeScript agents).
+- `createFuseFetch({ proxyUrl, fuseId, apiKey })`: drop-in `fetch`-compatible function authenticating with `fuse_sk_...` that routes all calls through Fuse Proxy (agent code has zero Concordium private keys and zero upstream API keys).
+- `createFuseVercelTools(...)`, `createFuseLangChainTools(...)`, and `createFuseOpenAITools(...)`: ready-to-plug tool adapters with strict Zod / JSON schemas.
 
 ### 3.5 `@fuse/mcp-server` (`packages/mcp-server`)
 - Real stdio/HTTP MCP server (`@modelcontextprotocol/sdk`) for Claude Desktop, Cursor, and MCP-native agents.
