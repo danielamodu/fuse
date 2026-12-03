@@ -11,7 +11,7 @@
   - **Done when:** All 7 workspace packages resolve cleanly with zero `@mandategate/*` references remaining in workspace/config files, and `origin/main` has the initial commit.
   - **Verification:** `rg "mandategate" packages apps package.json .env.example` returns 0 matches; `pnpm install --no-frozen-lockfile` exits 0; `git status` is clean and `git log -1` is pushed to `origin/main`.
 
-- [ ] **M0-T1: Probe live Concordium Testnet endpoints & verify SDK assumptions**
+- [x] **M0-T1: Probe live Concordium Testnet endpoints & verify SDK assumptions**
   - **What to do:** Write a small diagnostic check (or test script in M5) confirming live reachability of `https://agent-registry-mcp.concordium.com/mcp` (`contract_info`, `list_agents`), `grpc.testnet.concordium.com:20000`, and inspect `@concordium/web-sdk` V1 transaction & account info exports. Confirm whether test `USDR` PLT is active on testnet or if `CCD` should be primary with `USDR` supported.
   - **Done when:** Exact testnet asset support (`USDR` PLT status and `CCD` microCCD config) and live `list_agents` sample output are confirmed and recorded in `DECISIONS.md`.
   - **Verification:** Command querying `agent-registry-mcp.concordium.com/mcp` (`list_agents` on `testnet`) and gRPC `getConsensusInfo` exits 0 and prints live testnet block/registry data.
