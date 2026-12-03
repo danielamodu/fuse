@@ -1,0 +1,26 @@
+{
+  "name": "fuse-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.0.0",
+  "scripts": {
+    "build": "pnpm -r --sort build",
+    "typecheck": "pnpm -r --sort typecheck",
+    "test": "vitest run",
+    "test:core": "vitest run tests/core.test.ts",
+    "test:adversarial": "vitest run tests/adversarial.test.ts",
+    "test:mcp": "vitest run tests/mcp-e2e.test.ts",
+    "test:live": "vitest run tests/live-testnet.test.ts",
+    "dev:console": "pnpm --filter @fuse/console dev",
+    "dev:proxy": "pnpm --filter @fuse/proxy dev",
+    "dev:facilitator": "pnpm --filter @fuse/facilitator dev"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsup": "^8.3.5",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

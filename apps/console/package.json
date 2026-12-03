@@ -1,0 +1,34 @@
+{
+  "name": "@fuse/console",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "build": "next build",
+    "start": "next start --port 3000",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@concordium/browser-wallet-api-helpers": "^3.3.0",
+    "@concordium/verification-web-ui": "^0.2.1",
+    "@concordium/web-sdk": "^12.1.0",
+    "@fuse/agent-sdk": "workspace:*",
+    "@fuse/core": "workspace:*",
+    "@fuse/facilitator": "workspace:*",
+    "@fuse/proxy": "workspace:*",
+    "@x402/concordium": "^2.33.0",
+    "@x402/core": "^2.33.0",
+    "lucide-react": "^0.468.0",
+    "next": "^15.1.6",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "tailwindcss": "^4.0.0",
+    "typescript": "^5.7.2"
+  }
+}

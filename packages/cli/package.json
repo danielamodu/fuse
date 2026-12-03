@@ -1,0 +1,19 @@
+{
+  "name": "@fuse/cli",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "fuse": "./dist/bin.js"
+  },
+  "scripts": {
+    "build": "tsup src/index.ts src/bin.ts --format esm --dts --clean",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fuse/agent-sdk": "workspace:*",
+    "@fuse/core": "workspace:*",
+    "zod": "^3.24.1"
+  }
+}
