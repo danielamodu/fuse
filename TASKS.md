@@ -63,7 +63,7 @@
 
 ## Milestone 3: `packages/fuse` — Embedded Facilitator, Custody Proxy, `fuse wrap` MCP & CLI
 
-- [ ] **M3-T1: Implement Embedded `@x402/concordium` Facilitator & Custody-Isolated Proxy (`src/x402/*`, `src/proxy/*`)**
+- [x] **M3-T1: Implement Embedded `@x402/concordium` Facilitator & Custody-Isolated Proxy (`src/x402/*`, `src/proxy/*`)**
   - **What to do:** Implement `FuseFacilitator` wrapping `@x402/concordium/exact/facilitator` + `toConcordiumFacilitatorSigner` with serialized sponsor nonce mutex, configurable IP rate-limiting, seller `payTo` allowlist, `testnet` mode (`https://ccdexplorer.io/testnet/transaction/<txHash>`), and `local-test` mode. Implement `FuseProxyEngine` & Hono routes:
     - Agent plane (`Authorization: Bearer fuse_sk_...`): `POST /proxy/fetch`, `GET /fuses/:id/status`, `GET /fuses/:id/audit`, `GET /fuses/:id/approvals/:approvalId`.
     - Operator plane (`OperatorSignature` + replay-proof nonce/timestamp): `GET /fuses`, `GET /fuses/:id`, `POST /fuses`, `POST /fuses/:id/kill`, `POST /fuses/:id/reset`, `POST /fuses/:id/approve/:approvalId`, `POST /fuses/:id/deny/:approvalId`.
@@ -71,7 +71,7 @@
   - **Done when:** Proxy enforces custody isolation, trips on counterparty/budget/velocity violations, respects on-chain `Killed` state, and passes `tests/proxy-smoke.test.ts`.
   - **Verification:** `pnpm --filter fuse typecheck && pnpm vitest run tests/proxy-smoke.test.ts` exits 0.
 
-- [ ] **M3-T2: Implement Transparent MCP Wrapper (`fuse wrap`), Native MCP Server & Agent SDK (`src/mcp/*`, `src/sdk/*`)**
+- [x] **M3-T2: Implement Transparent MCP Wrapper (`fuse wrap`), Native MCP Server & Agent SDK (`src/mcp/*`, `src/sdk/*`)**
   - **What to do:** Implement:
     - `src/mcp/wrapper.ts`: Transparent stdio MCP-in-the-middle proxy (`fuse wrap -- <command> [args...]`) spawning any child MCP server, merging Fuse's 6 native tools (`fuse_fetch`, `fuse_status`, `fuse_verify_counterparty`, `fuse_list_events`, `fuse_verify_audit_chain`, `fuse_request_override`) with the wrapped server's tools, and gating every upstream `tools/call` against Fuse's active/on-chain kill state, tool allowlist/blocklist, and velocity limits before forwarding.
     - `src/mcp/server.ts` & `src/mcp/bin.ts`: Standalone `fuse-mcp` stdio server exposing the 6 Fuse tools.
