@@ -44,6 +44,7 @@ body {
   color: var(--graphite-900);
   font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  overflow-x: clip;
 }
 
 .font-display {
@@ -54,13 +55,28 @@ body {
   font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
-/* Continuous vertical architectural rails */
+/* Continuous vertical architectural rails: full-bleed on phones, framed rails on tablet+ */
 .rail-frame {
-  max-width: 1320px;
+  width: 100%;
   margin-left: auto;
   margin-right: auto;
-  border-left: 1px solid var(--stone-200);
-  border-right: 1px solid var(--stone-200);
+  border-left: 0;
+  border-right: 0;
+}
+
+@media (min-width: 640px) {
+  .rail-frame {
+    width: calc(100% - 2rem);
+    max-width: 1320px;
+    border-left: 1px solid var(--stone-200);
+    border-right: 1px solid var(--stone-200);
+  }
+}
+
+@media (min-width: 1024px) {
+  .rail-frame {
+    width: calc(100% - 4rem);
+  }
 }
 
 /* Technical blueprint hairline grid */

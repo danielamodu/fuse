@@ -1,13 +1,20 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Menu, X } from 'lucide-react';
 
 export function SiteNav() {
+  const [mobileOpen, setMobileOpen] = useState(false);
+
   return (
-    <header className="sticky top-0 z-50 h-14 border-b border-[#DAD6CD] bg-[#F3F1EC]/95 backdrop-blur-sm">
-      <div className="mx-auto flex h-full max-w-[1320px] items-center justify-between border-x border-[#DAD6CD] px-6 sm:px-10">
-        <Link href="/" className="group flex items-center gap-2.5">
+    <header className="sticky top-0 z-50 border-b border-[#DAD6CD] bg-[#F3F1EC]/95 backdrop-blur-sm">
+      <div className="rail-frame flex h-14 items-center justify-between px-4 sm:px-8 lg:px-10">
+        <Link
+          href="/"
+          onClick={() => setMobileOpen(false)}
+          className="group flex items-center gap-2.5"
+        >
           <span className="flex h-6 w-6 items-center justify-center bg-[#3A4FD1] font-display text-sm font-bold tracking-tight text-white transition-colors group-hover:bg-[#3245AC]">
             F
           </span>
@@ -16,7 +23,7 @@ export function SiteNav() {
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-8 text-sm font-medium text-[#1F1E1C] md:flex">
+        <nav className="hidden items-center gap-7 text-sm font-medium text-[#1F1E1C] md:flex lg:gap-8">
           <Link href="/#how-it-works" className="transition-colors hover:text-[#3A4FD1]">
             How it works
           </Link>
@@ -39,22 +46,71 @@ export function SiteNav() {
           </a>
         </nav>
 
-        <div className="flex items-center gap-4 sm:gap-5">
-          <Link
-            href="/docs"
-            className="text-xs font-medium text-[#1F1E1C] transition-colors hover:text-[#3A4FD1] md:hidden"
-          >
-            Docs
-          </Link>
+        <div className="flex items-center gap-2.5">
           <Link
             href="/console"
-            className="inline-flex h-9 items-center gap-1 rounded-full bg-[#1F1E1C] px-4 text-xs font-medium text-[#F3F1EC] transition-colors hover:bg-[#3A4FD1] sm:text-sm"
+            className="inline-flex h-9 items-center gap-1 rounded-full bg-[#1F1E1C] px-3.5 text-xs font-medium text-[#F3F1EC] transition-colors hover:bg-[#3A4FD1] sm:px-4 sm:text-sm"
           >
-            Launch Console
+            <span>Launch Console</span>
             <ChevronRight className="h-3.5 w-3.5" />
           </Link>
+
+          <button
+            type="button"
+            aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={mobileOpen}
+            onClick={() => setMobileOpen((v) => !v)}
+            className="inline-flex h-9 w-9 items-center justify-center border border-[#DAD6CD] bg-[#FFFFFF] text-[#1F1E1C] md:hidden"
+          >
+            {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          </button>
         </div>
       </div>
+
+      {/* Responsive Mobile Drawer */}
+      {mobileOpen && (
+        <nav className="border-t border-[#DAD6CD] bg-[#FBF6ED] px-4 py-4 md:hidden">
+          <div className="flex flex-col divide-y divide-[#DAD6CD] border border-[#DAD6CD] bg-[#FFFFFF]">
+            <Link
+              href="/#how-it-works"
+              onClick={() => setMobileOpen(false)}
+              className="px-4 py-3 text-sm font-medium text-[#1F1E1C]"
+            >
+              How it works
+            </Link>
+            <Link
+              href="/#scenarios"
+              onClick={() => setMobileOpen(false)}
+              className="px-4 py-3 text-sm font-medium text-[#1F1E1C]"
+            >
+              Live examples
+            </Link>
+            <Link
+              href="/#proofs"
+              onClick={() => setMobileOpen(false)}
+              className="px-4 py-3 text-sm font-medium text-[#1F1E1C]"
+            >
+              Proofs
+            </Link>
+            <Link
+              href="/docs"
+              onClick={() => setMobileOpen(false)}
+              className="px-4 py-3 text-sm font-medium text-[#1F1E1C]"
+            >
+              Docs
+            </Link>
+            <a
+              href="https://github.com/danielamodu/fuse"
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => setMobileOpen(false)}
+              className="px-4 py-3 text-sm font-medium text-[#1F1E1C]"
+            >
+              GitHub
+            </a>
+          </div>
+        </nav>
+      )}
     </header>
   );
 }
