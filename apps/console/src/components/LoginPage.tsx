@@ -14,8 +14,12 @@ export function LoginPage() {
   const [busy, setBusy] = useState<'wallet' | 'sandbox' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [connected, setConnected] = useState<string | null>(null);
+  const [homeHref, setHomeHref] = useState('/');
 
   useEffect(() => {
+    if (window.location.hostname === 'app.fuse.rest') {
+      setHomeHref('https://fuse.rest');
+    }
     if (readSession()) router.replace('/console');
   }, [router]);
 
@@ -48,7 +52,7 @@ export function LoginPage() {
       {/* Sign-in panel */}
       <div className="flex min-h-screen flex-col px-6 py-8 sm:px-12 lg:px-16">
         <Link
-          href="/"
+          href={homeHref}
           className="mono inline-flex w-fit items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-[#6B6F76] transition-colors hover:text-[#3A4FD1]"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
