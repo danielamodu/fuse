@@ -3,6 +3,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
+  ArrowDown,
   ArrowRight,
   Check,
   ChevronRight,
@@ -430,16 +431,33 @@ export function LandingPage() {
     <div className="min-h-screen overflow-x-clip bg-[#F3F1EC] text-[#1F1E1C]">
       <SiteNav />
 
-      {/* HERO BAND */}
-      <section className="border-b border-[#DAD6CD]">
-        <div className="rail-frame blueprint-grid relative bg-gradient-to-b from-[#EFEBE2]/85 via-[#F4F7FF]/65 to-[#EFEBE2]/95 px-4 pt-20 pb-20 sm:px-10 sm:pt-32 sm:pb-28 lg:px-14 lg:pt-36 lg:pb-32">
-          <div className="mx-auto max-w-3xl text-center">
-            <div className="mono animate-hero-rise mb-8 inline-flex items-center gap-2 border border-[#DAD6CD] bg-[#FBF6ED] px-3.5 py-1.5 text-[10px] font-medium uppercase tracking-widest text-[#1F1E1C] sm:mb-10 sm:text-[11px]">
+      {/* FULL-SCREEN HERO BAND */}
+      <section className="relative border-b border-[#DAD6CD]">
+        <div className="rail-frame relative flex min-h-[calc(100svh-3.5rem)] flex-col justify-between overflow-hidden bg-[#F3F1EC] px-5 py-14 sm:px-12 sm:py-20 lg:px-16 lg:py-24">
+          {/* Full-bleed Halftone Temple Hero Artwork */}
+          <img
+            src="/art/hero-parthenon.jpg"
+            alt="Classical halftone temple artwork representing Fuse on-chain protection"
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-right"
+          />
+          {/* Layered Atmospheric Paper Scrims for AAA readability on the left while spotlighting the Parthenon on the right */}
+          <div
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#F3F1EC]/95 via-[#F3F1EC]/88 to-[#F3F1EC]/55 sm:via-[#F3F1EC]/78 sm:to-[#F3F1EC]/15"
+            aria-hidden="true"
+          />
+          <div
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#F3F1EC]/75 via-transparent to-transparent"
+            aria-hidden="true"
+          />
+
+          {/* Vertically Centered Hero Copy */}
+          <div className="relative z-10 my-auto max-w-2xl text-left">
+            <div className="mono animate-hero-rise mb-8 inline-flex items-center gap-2 border border-[#DAD6CD] bg-[#FBF6ED]/95 px-3.5 py-1.5 text-[10px] font-medium uppercase tracking-widest text-[#1F1E1C] sm:mb-10 sm:text-[11px]">
               <span className="h-2 w-2 shrink-0 animate-pulse bg-[#6E8A6A]" />
               <span>LIVE ON CONCORDIUM TESTNET · &lt;13230, 0&gt;</span>
             </div>
 
-            <h1 className="font-display text-[2.1rem] leading-[1.12] font-medium tracking-[-0.035em] text-[#1F1E1C] sm:text-5xl lg:text-6xl">
+            <h1 className="font-display text-[2.35rem] leading-[1.08] font-medium tracking-[-0.035em] text-[#1F1E1C] sm:text-5xl lg:text-[4rem]">
               Spending limits &amp; a kill switch{' '}
               <span className="animate-slab-wipe mt-2 inline-block bg-[#3A4FD1] px-3 py-0.5 text-white sm:px-4 sm:py-1">
                 for any AI agent.
@@ -447,7 +465,7 @@ export function LandingPage() {
             </h1>
 
             <p
-              className="animate-hero-rise mx-auto mt-8 max-w-xl text-base leading-relaxed text-[#54524E] sm:mt-10 sm:text-lg"
+              className="animate-hero-rise mt-8 max-w-xl text-base leading-relaxed text-[#3F3E3B] sm:mt-10 sm:text-lg"
               style={{ animationDelay: '120ms' }}
             >
               Stop your AI from overspending, paying scammers, or going rogue. Set your rules once
@@ -455,7 +473,7 @@ export function LandingPage() {
             </p>
 
             <div
-              className="animate-hero-rise mt-10 flex flex-col items-stretch justify-center gap-3 sm:mt-12 sm:flex-row sm:items-center sm:gap-4"
+              className="animate-hero-rise mt-10 flex flex-col items-stretch gap-3 sm:mt-12 sm:flex-row sm:items-center sm:gap-4"
               style={{ animationDelay: '220ms' }}
             >
               <Link
@@ -485,204 +503,186 @@ export function LandingPage() {
             </div>
           </div>
 
-          {/* FRAMED HERO ARTWORK CANVAS + INTERACTIVE CIRCUIT BREAKER */}
-          <div className="animate-hero-rise mx-auto mt-16 max-w-5xl sm:mt-24" style={{ animationDelay: '300ms' }}>
-            <div className="corner-ticks border border-[#1F1E1C] bg-[#FBF6ED]">
-              <div className="corner-ticks-bottom">
-                {/* Halftone Temple Hero Artwork */}
-                <div className="group relative overflow-hidden border-b border-[#1F1E1C] bg-[#E4EBFE]">
-                  <img
-                    src="/art/hero-parthenon.jpg"
-                    alt="Classical halftone temple artwork representing Fuse on-chain protection"
-                    className="h-[240px] w-full object-cover object-right transition-transform duration-700 ease-out group-hover:scale-[1.02] sm:h-[340px] lg:h-[400px]"
-                  />
-                  {/* Atmospheric gradient scrim */}
-                  <div
-                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#F3F1EC]/70 via-transparent to-[#1F1E1C]/20"
-                    aria-hidden="true"
-                  />
-                  {/* Dynamic state tint overlay */}
-                  <div
-                    className={`pointer-events-none absolute inset-0 transition-colors duration-500 ${
-                      heroDemo === 'tripped' || heroDemo === 'killed'
-                        ? 'bg-[#C23B3B]/20'
-                        : heroDemo === 'paid'
-                          ? 'bg-[#6E8A6A]/15'
-                          : 'bg-transparent'
-                    }`}
-                    aria-hidden="true"
-                  />
-                  {/* Top-left floating caption badge */}
-                  <div className="mono absolute top-4 left-4 inline-flex items-center gap-2 border border-[#1F1E1C] bg-[#FBF6ED]/95 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-widest text-[#1F1E1C] sm:top-6 sm:left-6">
-                    <span
-                      className={`h-2 w-2 ${
-                        heroDemo === 'tripped' || heroDemo === 'killed'
-                          ? 'bg-[#C23B3B]'
-                          : heroDemo === 'paid'
-                            ? 'bg-[#6E8A6A]'
-                            : 'bg-[#3A4FD1]'
-                      }`}
-                    />
-                    CONCORDIUM TESTNET · ZERO-KEY GUARD
-                  </div>
-                </div>
+          {/* Bottom Anchor Row with Scroll Cue */}
+          <div className="relative z-10 mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-[#1F1E1C]/15 pt-5">
+            <span className="mono text-[11px] font-semibold uppercase tracking-widest text-[#1F1E1C]/75">
+              ZERO-KEY CUSTODY · CONCORDIUM SMART CONTRACT
+            </span>
+            <a
+              href="#breaker-demo"
+              className="mono group inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-[#1F1E1C] transition-colors hover:text-[#3A4FD1]"
+            >
+              <span>Scroll to explore</span>
+              <ArrowDown className="h-3.5 w-3.5 animate-bounce text-[#3A4FD1]" />
+            </a>
+          </div>
+        </div>
+      </section>
 
-                {/* Control Top Bar */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DAD6CD] bg-[#FBF6ED] px-4 py-3.5 sm:px-6">
-                  <div className="mono flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#1F1E1C]">
-                    <Sparkles className="h-3.5 w-3.5 text-[#3A4FD1]" />
-                    TRY THE CIRCUIT BREAKER LIVE
-                  </div>
-
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setHeroDemo('paid')}
-                      className="mono inline-flex items-center gap-1 rounded-full border border-[#6E8A6A] bg-[#DEF2DB] px-3 py-1 text-[10px] font-bold uppercase text-[#2E402C] transition-transform active:scale-95"
-                    >
-                      <Zap className="h-3 w-3" /> Safe Payment
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setHeroDemo('tripped')}
-                      className="mono inline-flex items-center gap-1 rounded-full border border-[#C23B3B] bg-[#FFE4E1] px-3 py-1 text-[10px] font-bold uppercase text-[#C23B3B] transition-transform active:scale-95"
-                    >
-                      <OctagonAlert className="h-3 w-3" /> Scam Attack
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setHeroDemo(heroDemo === 'killed' ? 'armed' : 'killed')}
-                      className="mono inline-flex items-center gap-1 rounded-full border border-[#1F1E1C] bg-[#1F1E1C] px-3 py-1 text-[10px] font-bold uppercase text-white transition-colors hover:bg-[#C23B3B]"
-                    >
-                      {heroDemo === 'killed' ? (
-                        <>
-                          <RotateCcw className="h-3 w-3" /> Reset Switch
-                        </>
-                      ) : (
-                        'Flip Kill Switch'
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Live Wire + Physical Switch Visual */}
-                <div
-                  key={heroDemo}
-                  className={`grid grid-cols-1 items-center gap-6 bg-[#FFFFFF] px-5 py-8 sm:grid-cols-12 sm:px-8 sm:py-10 ${
-                    heroDemo === 'tripped' || heroDemo === 'killed' ? 'animate-breaker-snap' : ''
-                  }`}
-                >
-                  {/* Left: Agent */}
-                  <div className="border border-[#DAD6CD] bg-[#F3F1EC] p-4 text-center sm:col-span-3">
-                    <div className="mono text-[10px] font-bold uppercase text-[#6B6F76]">
-                      YOUR AI AGENT
+      {/* DEDICATED INTERACTIVE CIRCUIT BREAKER SECTION */}
+      <section id="breaker-demo" className="border-b border-[#DAD6CD]">
+        <div className="rail-frame blueprint-grid px-5 py-24 sm:px-12 sm:py-32 lg:px-16">
+          <Reveal>
+            <div className="mx-auto max-w-4xl">
+              <div className="corner-ticks border border-[#1F1E1C] bg-[#FFFFFF]">
+                <div className="corner-ticks-bottom">
+                  {/* Control Top Bar */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DAD6CD] bg-[#FBF6ED] px-4 py-3.5 sm:px-6">
+                    <div className="mono flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#1F1E1C]">
+                      <Sparkles className="h-3.5 w-3.5 text-[#3A4FD1]" />
+                      TRY THE CIRCUIT BREAKER LIVE
                     </div>
-                    <div className="font-display mt-1 text-base font-semibold text-[#1F1E1C]">
-                      {heroDemo === 'paid'
-                        ? 'Asks: Pay 0.01 CCD'
-                        : heroDemo === 'tripped'
-                          ? 'Hacked: Pay Scammer'
-                          : heroDemo === 'killed'
-                            ? 'Blocked Globally'
-                            : 'Ready & Guarded'}
-                    </div>
-                  </div>
 
-                  {/* Center: Breaker Switch & Animated Wire */}
-                  <div className="flex flex-col items-center gap-3 sm:col-span-6">
-                    <div className="relative flex w-full items-center">
-                      {/* Left Wire */}
-                      <div className="relative h-1 flex-1 overflow-hidden bg-[#DAD6CD]">
-                        {isBreakerClosed && (
-                          <div
-                            className={`animate-packet absolute top-0 left-0 h-1 w-8 ${
-                              heroDemo === 'paid' ? 'bg-[#6E8A6A]' : 'bg-[#3A4FD1]'
-                            }`}
-                          />
-                        )}
-                      </div>
-
-                      {/* Tactile Breaker Core Box */}
+                    <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
-                        onClick={() => setHeroDemo(isBreakerClosed ? 'killed' : 'armed')}
-                        title="Click to flip breaker"
-                        className={`mx-2 flex items-center gap-2.5 border-2 px-4 py-2 transition-all duration-300 ${
-                          heroDemo === 'paid'
-                            ? 'border-[#6E8A6A] bg-[#DEF2DB] text-[#2E402C]'
-                            : isBreakerClosed
-                              ? 'border-[#3A4FD1] bg-[#E4EBFE] text-[#3A4FD1]'
-                              : 'border-[#C23B3B] bg-[#FFE4E1] text-[#C23B3B]'
-                        }`}
+                        onClick={() => setHeroDemo('paid')}
+                        className="mono inline-flex items-center gap-1 rounded-full border border-[#6E8A6A] bg-[#DEF2DB] px-3 py-1 text-[10px] font-bold uppercase text-[#2E402C] transition-transform active:scale-95"
                       >
-                        <span
-                          className={`h-3 w-3 ${
+                        <Zap className="h-3 w-3" /> Safe Payment
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setHeroDemo('tripped')}
+                        className="mono inline-flex items-center gap-1 rounded-full border border-[#C23B3B] bg-[#FFE4E1] px-3 py-1 text-[10px] font-bold uppercase text-[#C23B3B] transition-transform active:scale-95"
+                      >
+                        <OctagonAlert className="h-3 w-3" /> Scam Attack
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setHeroDemo(heroDemo === 'killed' ? 'armed' : 'killed')}
+                        className="mono inline-flex items-center gap-1 rounded-full border border-[#1F1E1C] bg-[#1F1E1C] px-3 py-1 text-[10px] font-bold uppercase text-white transition-colors hover:bg-[#C23B3B]"
+                      >
+                        {heroDemo === 'killed' ? (
+                          <>
+                            <RotateCcw className="h-3 w-3" /> Reset Switch
+                          </>
+                        ) : (
+                          'Flip Kill Switch'
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Live Wire + Physical Switch Visual */}
+                  <div
+                    key={heroDemo}
+                    className={`grid grid-cols-1 items-center gap-6 bg-[#FFFFFF] px-5 py-8 sm:grid-cols-12 sm:px-8 sm:py-10 ${
+                      heroDemo === 'tripped' || heroDemo === 'killed' ? 'animate-breaker-snap' : ''
+                    }`}
+                  >
+                    {/* Left: Agent */}
+                    <div className="border border-[#DAD6CD] bg-[#F3F1EC] p-4 text-center sm:col-span-3">
+                      <div className="mono text-[10px] font-bold uppercase text-[#6B6F76]">
+                        YOUR AI AGENT
+                      </div>
+                      <div className="font-display mt-1 text-base font-semibold text-[#1F1E1C]">
+                        {heroDemo === 'paid'
+                          ? 'Asks: Pay 0.01 CCD'
+                          : heroDemo === 'tripped'
+                            ? 'Hacked: Pay Scammer'
+                            : heroDemo === 'killed'
+                              ? 'Blocked Globally'
+                              : 'Ready & Guarded'}
+                      </div>
+                    </div>
+
+                    {/* Center: Breaker Switch & Animated Wire */}
+                    <div className="flex flex-col items-center gap-3 sm:col-span-6">
+                      <div className="relative flex w-full items-center">
+                        {/* Left Wire */}
+                        <div className="relative h-1 flex-1 overflow-hidden bg-[#DAD6CD]">
+                          {isBreakerClosed && (
+                            <div
+                              className={`animate-packet absolute top-0 left-0 h-1 w-8 ${
+                                heroDemo === 'paid' ? 'bg-[#6E8A6A]' : 'bg-[#3A4FD1]'
+                              }`}
+                            />
+                          )}
+                        </div>
+
+                        {/* Tactile Breaker Core Box */}
+                        <button
+                          type="button"
+                          onClick={() => setHeroDemo(isBreakerClosed ? 'killed' : 'armed')}
+                          title="Click to flip breaker"
+                          className={`mx-2 flex items-center gap-2.5 border-2 px-4 py-2 transition-all duration-300 ${
+                            heroDemo === 'paid'
+                              ? 'border-[#6E8A6A] bg-[#DEF2DB] text-[#2E402C]'
+                              : isBreakerClosed
+                                ? 'border-[#3A4FD1] bg-[#E4EBFE] text-[#3A4FD1]'
+                                : 'border-[#C23B3B] bg-[#FFE4E1] text-[#C23B3B]'
+                          }`}
+                        >
+                          <span
+                            className={`h-3 w-3 ${
+                              heroDemo === 'paid'
+                                ? 'bg-[#6E8A6A]'
+                                : isBreakerClosed
+                                  ? 'bg-[#3A4FD1]'
+                                  : 'bg-[#C23B3B]'
+                            }`}
+                          />
+                          <span className="mono text-xs font-bold uppercase tracking-wider">
+                            {heroDemo === 'paid'
+                              ? 'CLEARED'
+                              : heroDemo === 'tripped'
+                                ? 'TRIPPED!'
+                                : heroDemo === 'killed'
+                                  ? 'KILLED!'
+                                  : 'FUSE ARMED'}
+                          </span>
+                        </button>
+
+                        {/* Right Wire */}
+                        <div
+                          className={`h-1 flex-1 transition-colors duration-300 ${
                             heroDemo === 'paid'
                               ? 'bg-[#6E8A6A]'
                               : isBreakerClosed
-                                ? 'bg-[#3A4FD1]'
-                                : 'bg-[#C23B3B]'
+                                ? 'bg-[#DAD6CD]'
+                                : 'bg-[#FFE4E1]'
                           }`}
                         />
-                        <span className="mono text-xs font-bold uppercase tracking-wider">
-                          {heroDemo === 'paid'
-                            ? 'CLEARED'
-                            : heroDemo === 'tripped'
-                              ? 'TRIPPED!'
-                              : heroDemo === 'killed'
-                                ? 'KILLED!'
-                                : 'FUSE ARMED'}
-                        </span>
-                      </button>
+                      </div>
 
-                      {/* Right Wire */}
-                      <div
-                        className={`h-1 flex-1 transition-colors duration-300 ${
-                          heroDemo === 'paid'
-                            ? 'bg-[#6E8A6A]'
-                            : isBreakerClosed
-                              ? 'bg-[#DAD6CD]'
-                              : 'bg-[#FFE4E1]'
-                        }`}
-                      />
+                      <p className="mono text-center text-[11px] text-[#6B6F76]">
+                        {heroDemo === 'paid' && 'Verified seller & under budget → Paid 0.01 CCD safely.'}
+                        {heroDemo === 'tripped' &&
+                          'Unknown address spotted → Fuse snapped shut. 0.00 CCD lost.'}
+                        {heroDemo === 'killed' &&
+                          'Emergency Stop flipped → All tools & payments frozen until you reset.'}
+                        {heroDemo === 'armed' &&
+                          'Click Safe Payment, Scam Attack, or flip the breaker switch.'}
+                      </p>
                     </div>
 
-                    <p className="mono text-center text-[11px] text-[#6B6F76]">
-                      {heroDemo === 'paid' && 'Verified seller & under budget → Paid 0.01 CCD safely.'}
-                      {heroDemo === 'tripped' &&
-                        'Unknown address spotted → Fuse snapped shut. 0.00 CCD lost.'}
-                      {heroDemo === 'killed' &&
-                        'Emergency Stop flipped → All tools & payments frozen until you reset.'}
-                      {heroDemo === 'armed' &&
-                        'Click Safe Payment, Scam Attack, or flip the breaker switch.'}
-                    </p>
-                  </div>
-
-                  {/* Right: Wallet */}
-                  <div
-                    className={`border p-4 text-center transition-colors duration-300 sm:col-span-3 ${
-                      heroDemo === 'paid'
-                        ? 'border-[#6E8A6A] bg-[#DEF2DB]'
-                        : heroDemo === 'tripped' || heroDemo === 'killed'
-                          ? 'border-[#C23B3B] bg-[#FFE4E1]'
-                          : 'border-[#DAD6CD] bg-[#FBF6ED]'
-                    }`}
-                  >
-                    <div className="mono text-[10px] font-bold uppercase text-[#6B6F76]">
-                      YOUR WALLET
-                    </div>
-                    <div className="font-display mt-1 text-base font-semibold text-[#1F1E1C]">
-                      {heroDemo === 'paid'
-                        ? 'Receipt Saved'
-                        : heroDemo === 'tripped' || heroDemo === 'killed'
-                          ? '100% Protected'
-                          : 'Keys Sealed'}
+                    {/* Right: Wallet */}
+                    <div
+                      className={`border p-4 text-center transition-colors duration-300 sm:col-span-3 ${
+                        heroDemo === 'paid'
+                          ? 'border-[#6E8A6A] bg-[#DEF2DB]'
+                          : heroDemo === 'tripped' || heroDemo === 'killed'
+                            ? 'border-[#C23B3B] bg-[#FFE4E1]'
+                            : 'border-[#DAD6CD] bg-[#FBF6ED]'
+                      }`}
+                    >
+                      <div className="mono text-[10px] font-bold uppercase text-[#6B6F76]">
+                        YOUR WALLET
+                      </div>
+                      <div className="font-display mt-1 text-base font-semibold text-[#1F1E1C]">
+                        {heroDemo === 'paid'
+                          ? 'Receipt Saved'
+                          : heroDemo === 'tripped' || heroDemo === 'killed'
+                            ? '100% Protected'
+                            : 'Keys Sealed'}
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
             </div>
-          </div>
+          </Reveal>
         </div>
       </section>
 

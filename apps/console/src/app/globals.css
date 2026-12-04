@@ -38,6 +38,10 @@
   --crimson-600: #C23B3B;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 html,
 body {
   background-color: var(--paper-50);
