@@ -79,6 +79,37 @@ export function createFuseProxyApp(
     return c.body(result.body, result.status as 200);
   });
 
+  app.post('/proxy/task', async (c) => {
+    const apiKey = extractBearer(c.req.header('authorization'));
+    const body = (await c.req.json()) as {
+      fuseId: string;
+      taskId: string;
+      url: string;
+      method?: string;
+      headers?: Record<string, string>;
+      body?: string;
+      toolName?: string;
+    };
+
+    const result = await engine.executeTask({
+      fuseId: body.fuseId,
+      apiKey,
+      url: body.url,
+      method: body.method,
+      headers: body.headers,
+      body: body.body,
+      toolName: body.toolName,
+      taskId: body.taskId,
+    });
+
+    for (const [k, v] of Object.entries(result.headers)) {
+      if (k.toLowerCase() !== 'content-length' && k.toLowerCase() !== 'transfer-encoding') {
+        c.header(k, v);
+      }
+    }
+    return c.body(result.body, result.status as 200);
+  });
+
   app.get('/fuses/:id/status', async (c) => {
     const fuseId = c.req.param('id');
     const apiKey = extractBearer(c.req.header('authorization'));

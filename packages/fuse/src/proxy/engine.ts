@@ -53,6 +53,10 @@ export interface ProxiedFetchInput {
   toolName?: string;
 }
 
+export interface TaskExecutionInput extends ProxiedFetchInput {
+  taskId: string;
+}
+
 export interface ProxiedFetchOutput {
   status: number;
   headers: Record<string, string>;
@@ -71,6 +75,7 @@ export interface ProxiedFetchOutput {
   explorerUrl?: string | null;
   approvalId?: string;
   eventHash?: string;
+  taskId?: string;
   counterparty?: CounterpartyVerificationResult;
 }
 
@@ -195,6 +200,14 @@ export class FuseProxyEngine {
       auditRoot: evt.eventHash,
       onChainTxHash,
     });
+
+    const activeTasks = await this.store.listTasks(fuseId);
+    for (const task of activeTasks) {
+      if (task.status === 'EXECUTING' || task.status === 'PENDING') {
+        await this.store.updateTask(task.taskId, { status: 'CANCELLED' });
+      }
+    }
+
     return { state: updated, onChainTxHash };
   }
 
@@ -365,6 +378,15 @@ export class FuseProxyEngine {
   }
 
   async executeProxiedFetch(input: ProxiedFetchInput): Promise<ProxiedFetchOutput> {
+    return this.executeCore(input, undefined);
+  }
+
+  async executeTask(input: TaskExecutionInput): Promise<ProxiedFetchOutput> {
+    const result = await this.executeCore(input, input.taskId);
+    return { ...result, taskId: input.taskId };
+  }
+
+  private async executeCore(input: ProxiedFetchInput, taskId?: string): Promise<ProxiedFetchOutput> {
     const method = (input.method ?? 'GET').toUpperCase();
     const keyOk = await this.store.authenticateApiKey(input.fuseId, input.apiKey);
     if (!keyOk) {
@@ -418,6 +440,17 @@ export class FuseProxyEngine {
       }
     }
 
+    if (taskId) {
+      await this.store.createTask({
+        taskId,
+        fuseId: state.fuseId,
+        principalAccount: policy.principalAccount,
+        principalZkCommitment: policy.principalZkCommitment,
+        agentTokenAddress: policy.agentTokenAddress,
+      });
+      await this.store.updateTask(taskId, { status: 'EXECUTING' });
+    }
+
     const preCheck = await evaluatePreRequest(
       state,
       { url: input.url, method, toolName: input.toolName },
@@ -428,11 +461,12 @@ export class FuseProxyEngine {
       const code = preCheck.reasonCode ?? 'SCOPE_ORIGIN_DENIED';
       const reason = preCheck.reason ?? 'Request denied by Fuse policy';
       if (preCheck.action === 'TRIP') {
-        const evt = await this.tripWithContractAndLog(state, code, reason, input);
+        const evt = await this.tripWithContractAndLog(state, code, reason, input, undefined, taskId);
         return this.blockResponse(403, 'TRIPPED', code, reason, evt.eventHash);
       }
       const evt = await this.ledger.append({
         fuseId: state.fuseId,
+        taskId,
         kind: 'BLOCKED',
         principalAccount: policy.principalAccount,
         principalZkCommitment: policy.principalZkCommitment,
@@ -446,6 +480,9 @@ export class FuseProxyEngine {
         reasonCode: code,
         reason,
       });
+      if (taskId) {
+        await this.store.updateTask(taskId, { status: 'BLOCKED' });
+      }
       return this.blockResponse(403, 'BLOCKED', code, reason, evt.eventHash);
     }
 
@@ -469,6 +506,7 @@ export class FuseProxyEngine {
         const reason = `Blocked cross-origin 3xx redirect to ${resolvedRedirect}`;
         const evt = await this.ledger.append({
           fuseId: state.fuseId,
+          taskId,
           kind: 'BLOCKED',
           principalAccount: policy.principalAccount,
           principalZkCommitment: policy.principalZkCommitment,
@@ -494,6 +532,7 @@ export class FuseProxyEngine {
       const bodyText = await firstRes.text();
       const evt = await this.ledger.append({
         fuseId: state.fuseId,
+        taskId,
         kind: 'ALLOWED_FREE',
         principalAccount: policy.principalAccount,
         principalZkCommitment: policy.principalZkCommitment,
@@ -543,8 +582,11 @@ export class FuseProxyEngine {
     const reqOpt = selectPaymentRequirement(paymentRequired, policy.network, policy.asset);
     if (!reqOpt) {
       const reason = `No accepted Concordium ${policy.network} payment option in 402 response`;
-      const evt = await this.tripWithContractAndLog(state, 'ASSET_MISMATCH', reason, input);
+      const evt = await this.tripWithContractAndLog(state, 'ASSET_MISMATCH', reason, input, undefined, taskId);
       return this.blockResponse(403, 'TRIPPED', 'ASSET_MISMATCH', reason, evt.eventHash);
+    }
+    if (taskId) {
+      await this.store.updateTask(taskId, { amount: reqOpt.amount });
     }
 
     const counterpartyTokenHeader =
@@ -592,6 +634,7 @@ export class FuseProxyEngine {
       });
       const evt = await this.ledger.append({
         fuseId: state.fuseId,
+        taskId,
         kind: 'STEP_UP_REQUESTED',
         principalAccount: policy.principalAccount,
         principalZkCommitment: policy.principalZkCommitment,
@@ -638,6 +681,7 @@ export class FuseProxyEngine {
       const reason = quoteEval.reason ?? 'Payment quote blocked by human override policy';
       const evt = await this.ledger.append({
         fuseId: state.fuseId,
+        taskId,
         kind: 'BLOCKED',
         principalAccount: policy.principalAccount,
         principalZkCommitment: policy.principalZkCommitment,
@@ -671,6 +715,7 @@ export class FuseProxyEngine {
           asset: reqOpt.asset,
           counterparty,
         },
+        taskId,
       );
       return this.blockResponse(403, 'TRIPPED', code, reason, evt.eventHash, counterparty);
     }
@@ -696,7 +741,7 @@ export class FuseProxyEngine {
         amount: reqOpt.amount,
         asset: reqOpt.asset,
         counterparty,
-      });
+      }, taskId);
       return this.blockResponse(403, 'TRIPPED', code, reason, evt.eventHash, counterparty);
     }
 
@@ -768,6 +813,7 @@ export class FuseProxyEngine {
 
       const evt = await this.ledger.append({
         fuseId: state.fuseId,
+        taskId,
         kind: 'SETTLED',
         principalAccount: policy.principalAccount,
         principalZkCommitment: policy.principalZkCommitment,
@@ -791,6 +837,14 @@ export class FuseProxyEngine {
       });
 
       await this.store.commitSettlement(state.fuseId, reservationId, txHash, evt.eventHash);
+
+      if (taskId) {
+        await this.store.updateTask(taskId, {
+          status: 'SETTLED',
+          settledTxHash: txHash,
+          amount: reqOpt.amount,
+        });
+      }
 
       return {
         status: paidRes.status,
@@ -830,10 +884,12 @@ export class FuseProxyEngine {
       asset?: string;
       counterparty?: CounterpartyVerificationResult;
     },
+    taskId?: string,
   ) {
     const policy = state.signedPolicy.payload;
     const evt = await this.ledger.append({
       fuseId: state.fuseId,
+      taskId,
       kind: 'TRIPPED',
       principalAccount: policy.principalAccount,
       principalZkCommitment: policy.principalZkCommitment,
@@ -874,6 +930,9 @@ export class FuseProxyEngine {
       auditRoot: evt.eventHash,
       onChainTxHash,
     });
+    if (taskId) {
+      await this.store.updateTask(taskId, { status: 'TRIPPED', tripCode: code, reason, amount: quoteInfo?.amount });
+    }
     return evt;
   }
 
