@@ -1,9 +1,5 @@
-import { FuseConsole } from '@/components/FuseConsole';
+import { LandingPage } from '@/components/LandingPage';
 
 export default function HomePage() {
-  return (
-    <main className="min-h-screen bg-[#080b10]">
-      <FuseConsole />
-    </main>
-  );
+  return <LandingPage />;
 }
