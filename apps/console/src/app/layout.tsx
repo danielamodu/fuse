@@ -1,16 +1,38 @@
 import type { Metadata } from 'next';
+import { Inter, JetBrains_Mono, Space_Grotesk } from 'next/font/google';
 import './globals.css';
 
+const spaceGrotesk = Space_Grotesk({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-display',
+});
+
+const inter = Inter({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-sans',
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-mono',
+});
+
 export const metadata: Metadata = {
-  title: 'FUSE // On-Chain Circuit Breaker & CIS-8004 Firewall',
+  title: 'Fuse — On-Chain Cryptographic Circuit Breaker for AI Agents',
   description:
-    'On-chain cryptographic circuit breaker, spend-policy proxy, CIS-8004/CIS-8 counterparty firewall, and EU AI Act Art. 12/14 forensics for autonomous AI agents on Concordium.',
+    'Hardware-grade spend policies, CIS-8004/CIS-8 counterparty firewalling, transparent MCP wrapping, and a 1-click on-chain Kill Switch on Concordium.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="dark">
-      <body className="min-h-screen bg-[#080b10] text-slate-200 antialiased selection:bg-cyan-500/30 selection:text-cyan-100">
+    <html
+      lang="en"
+      className={`${spaceGrotesk.variable} ${inter.variable} ${jetbrainsMono.variable}`}
+    >
+      <body className="min-h-screen bg-[#F3F1EC] font-sans text-[#1F1E1C] antialiased selection:bg-[#3A4FD1]/15 selection:text-[#1F1E1C]">
         {children}
       </body>
     </html>
