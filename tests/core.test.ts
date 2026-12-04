@@ -23,6 +23,15 @@ import {
   JsonFileFuseStore,
   MemoryFuseStore,
 } from '../packages/fuse/src/core/state-store.js';
+import { LocalFuseContractSimulator } from '../packages/fuse/src/contract/fuse-contract.js';
+import {
+  assertContainsZeroPii,
+  ZkAnchorManager,
+} from '../packages/fuse/src/core/zk-anchor.js';
+import {
+  ForensicLedger,
+  verifyForensicChain,
+} from '../packages/fuse/src/core/forensics.js';
 import {
   CONCORDIUM_TESTNET_CAIP2,
   type CounterpartyVerificationResult,
@@ -297,5 +306,133 @@ describe('M2-T1: Core crypto, policy, and atomic state store', () => {
 
     expect(await store.consumeApprovedApproval(state.fuseId, pending.approvalId)).toBe(true);
     expect(await store.consumeApprovedApproval(state.fuseId, pending.approvalId)).toBe(false);
+  });
+
+  it('LocalFuseContractSimulator enforces owner-only kill/reset and proxy trip invariants', async () => {
+    const owner = '3dt3UMPzRASZndjmKpSWgCP2HhmoxZrgs8FDPtZjNHZzj13hhB';
+    const proxy = '3whdieGHx43KKRwQYbC5pAUdmWZ61B7yreNRU9i36MtdCvajR8';
+    const attacker = '4attackerAccountAddress123456789012345678901234';
+    const fuseIdHex = sha256Hex('sim-fuse-1');
+    const policyHash = sha256Hex('policy-1');
+    const sim = new LocalFuseContractSimulator(owner);
+
+    expect(await sim.isActive(fuseIdHex)).toBe(false);
+    await sim.registerFuse({
+      fuseIdHex,
+      cis8004TokenId: 'JyP9TtQC3HCNrTYR3sc2T',
+      policyHashHex: policyHash,
+      proxyAccount: proxy,
+    });
+    expect(await sim.isActive(fuseIdHex)).toBe(true);
+
+    // Proxy cannot kill
+    await expect(
+      sim.killFuse({ fuseIdHex, auditRootHex: '1'.repeat(64), callerAccount: proxy }),
+    ).rejects.toThrow('UnauthorizedOwnerOnly');
+
+    // Attacker cannot trip
+    await expect(
+      sim.tripFuse({
+        fuseIdHex,
+        reasonCode: 'SPOOF',
+        auditRootHex: '2'.repeat(64),
+        callerAccount: attacker,
+      }),
+    ).rejects.toThrow('UnauthorizedOwnerOrProxy');
+
+    // Proxy trips, then owner kills, then proxy cannot overwrite Killed
+    await sim.tripFuse({
+      fuseIdHex,
+      reasonCode: 'COUNTERPARTY_UNVERIFIED',
+      auditRootHex: '2'.repeat(64),
+      callerAccount: proxy,
+    });
+    expect(await sim.isActive(fuseIdHex)).toBe(false);
+
+    await sim.killFuse({ fuseIdHex, auditRootHex: '3'.repeat(64), callerAccount: owner });
+    await expect(
+      sim.tripFuse({
+        fuseIdHex,
+        reasonCode: 'RETRY',
+        auditRootHex: '4'.repeat(64),
+        callerAccount: proxy,
+      }),
+    ).rejects.toThrow('FuseAlreadyKilled');
+
+    await sim.resetFuse({
+      fuseIdHex,
+      newPolicyHashHex: sha256Hex('policy-2'),
+      auditRootHex: '5'.repeat(64),
+      callerAccount: owner,
+    });
+    expect(await sim.isActive(fuseIdHex)).toBe(true);
+  });
+
+  it('M2-T3: ZkAnchorManager creates Zero-PII commitments and rejects PII fields', async () => {
+    const zk = new ZkAnchorManager();
+    const commitment = await zk.createHumanZkCommitment({
+      statements: ['humanity', 'age_over_18'],
+      verifiablePresentation: {
+        type: ['VerifiablePresentation', 'ConcordiumWeb3Id'],
+        proof: { created: '2026-12-04T00:00:00Z' },
+      },
+    });
+    expect(commitment.verifierMode).toBe('concordium-wallet-vp');
+    expect(zk.verifyCommitment(commitment).valid).toBe(true);
+    expect(() => assertContainsZeroPii({ ...commitment, firstName: 'Alice' })).toThrow(
+      'PII field "firstName"',
+    );
+  });
+
+  it('M2-T3: ForensicLedger hash chain verifies cleanly and catches single-byte mutation', async () => {
+    const issuerKeys = generateEd25519KeyPair();
+    const ledger = new ForensicLedger(issuerKeys);
+    const fuseId = sha256Hex('forensic-fuse-1');
+
+    await ledger.append({
+      fuseId,
+      kind: 'FUSE_CREATED',
+      principalAccount: '3dt3UMPzRASZndjmKpSWgCP2HhmoxZrgs8FDPtZjNHZzj13hhB',
+      principalZkCommitment: sha256Hex('zk-commit'),
+      agentTokenAddress: 'JyP9TtQC3HCNrTYR3sc2T',
+      network: CONCORDIUM_TESTNET_CAIP2,
+      reason: 'Fuse registered',
+    });
+
+    await ledger.append({
+      fuseId,
+      kind: 'SETTLED',
+      principalAccount: '3dt3UMPzRASZndjmKpSWgCP2HhmoxZrgs8FDPtZjNHZzj13hhB',
+      principalZkCommitment: sha256Hex('zk-commit'),
+      agentTokenAddress: 'JyP9TtQC3HCNrTYR3sc2T',
+      network: CONCORDIUM_TESTNET_CAIP2,
+      amount: '10000',
+      asset: 'CCD',
+      settlementMode: 'local-test',
+      paymentTxHash: 'local_tx_1',
+    });
+
+    await ledger.append({
+      fuseId,
+      kind: 'TRIPPED',
+      principalAccount: '3dt3UMPzRASZndjmKpSWgCP2HhmoxZrgs8FDPtZjNHZzj13hhB',
+      principalZkCommitment: sha256Hex('zk-commit'),
+      agentTokenAddress: 'JyP9TtQC3HCNrTYR3sc2T',
+      network: CONCORDIUM_TESTNET_CAIP2,
+      reasonCode: 'COUNTERPARTY_UNVERIFIED',
+      reason: 'Blocked spoofed payTo',
+    });
+
+    const bundle = await ledger.exportArticle12Bundle(fuseId);
+    expect(bundle.standard).toBe('EU_AI_ACT_ARTICLE_12_AND_14');
+    expect(bundle.chainVerification.valid).toBe(true);
+    expect(bundle.chainVerification.totalEvents).toBe(3);
+
+    // Mutate 1 byte in event #1 amount
+    const tampered = structuredClone(bundle.events);
+    tampered[1]!.payload.amount = '10001';
+    const badCheck = verifyForensicChain(tampered, issuerKeys.publicKeyHex);
+    expect(badCheck.valid).toBe(false);
+    expect(badCheck.brokenIndex).toBe(1);
   });
 });

@@ -49,12 +49,12 @@
   - **Done when:** Concurrent calls cannot exceed `maxTotalBudget` or `velocityWindow`, velocity persists to JSON cleanly, and `tests/core.test.ts` passes 100%.
   - **Verification:** `pnpm --filter fuse typecheck && pnpm vitest run tests/core.test.ts` exits 0.
 
-- [ ] **M2-T2: Implement CIS-8004 / CIS-8 Counterparty Firewall & On-Chain `fuse-breaker` Client (`src/core/registry.ts`, `src/contract/fuse-contract.ts`)**
+- [x] **M2-T2: Implement CIS-8004 / CIS-8 Counterparty Firewall & On-Chain `fuse-breaker` Client (`src/core/registry.ts`, `src/contract/fuse-contract.ts`)**
   - **What to do:** Probe exact schemas on `https://agent-registry-mcp.concordium.com/mcp` (`agent_of`, `check_account_badges`, `get_agent_wallet`, `agent_by_token_address`, `verify_agent_card`, `agent_by_external_reference`) and implement `ConcordiumRegistryClient` with exponential-backoff retry, `15s` TTL cache (`bypassCache`), and fail-closed `verifyCounterparty()` (checks active status, badge, Agent Card SHA-256 `match === true`, origin alignment, CIS-8 external binding, and `payTo` bound to `agent_wallet` or `owner`). Implement `FuseContractClient` (`registerFuse`, `tripFuse`, `killFuse`, `resetFuse`, `anchorAuditRoot`, `getFuseState`, `isActive`) supporting both Testnet gRPC and `local-test` simulator. Add `tests/registry.test.ts` + contract client tests in `tests/core.test.ts`.
   - **Done when:** Unregistered, revoked, card-tampered, origin-mismatched, or `payTo`-mismatched counterparties return `{ allowed: false, reasonCode }`, and `FuseContractClient` verifies/updates breaker state cleanly.
   - **Verification:** `pnpm vitest run tests/registry.test.ts tests/core.test.ts` passes 100%.
 
-- [ ] **M2-T3: Implement ZK Policy Anchor & EU AI Act Art. 12/14 Forensics (`src/core/zk-anchor.ts`, `src/core/forensics.ts`)**
+- [x] **M2-T3: Implement ZK Policy Anchor & EU AI Act Art. 12/14 Forensics (`src/core/zk-anchor.ts`, `src/core/forensics.ts`)**
   - **What to do:** Implement `HumanZkCommitment` creation/verification (Concordium Browser Wallet / Verify & Access statements `humanity` / `age_over_18`, optional `CONCORDIUM_VERIFIER_URL`, zero PII stored) and `ForensicLedger` with Ed25519-signed, SHA-256 hash-chained `FuseForensicEventV1` records, `verifyChain()`, and `exportArticle12Bundle()` (including on-chain anchored root metadata). Add ZK zero-PII and single-byte tamper tests to `tests/core.test.ts`.
   - **Done when:** `verifyChain()` catches any single-byte mutation and ZK commitments store zero PII.
   - **Verification:** `pnpm --filter fuse typecheck && pnpm vitest run tests/core.test.ts` exits 0.
