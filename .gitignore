@@ -9,3 +9,5 @@ target
 .DS_Store
 .fuse-data
 coverage
+*.tsbuildinfo
+next-env.d.ts
