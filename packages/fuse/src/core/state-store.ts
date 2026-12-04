@@ -17,6 +17,7 @@ import {
   type BudgetReservation,
   type FuseErrorCode,
   type FuseRuntimeState,
+  type FuseTaskRecord,
   type OperatorAuthEnvelope,
   type PendingApprovalRequest,
   type SignedFusePolicyV1,
@@ -125,14 +126,23 @@ export interface FuseStateStore {
     expectedPayload: unknown,
     accountResolver?: ConcordiumAccountResolver,
   ): Promise<{ ok: boolean; reasonCode?: FuseErrorCode; reason?: string }>;
+
+  createTask(
+    input: Omit<FuseTaskRecord, 'taskId' | 'status' | 'createdAt' | 'updatedAt'> & { taskId: string },
+  ): Promise<FuseTaskRecord>;
+  getTask(taskId: string): Promise<FuseTaskRecord | undefined>;
+  updateTask(taskId: string, patch: Partial<Omit<FuseTaskRecord, 'taskId'>>): Promise<FuseTaskRecord | undefined>;
+  listTasks(fuseId?: string): Promise<FuseTaskRecord[]>;
 }
 
 interface PersistedDb {
   fuses: Record<string, FuseRuntimeState>;
+  tasks: Record<string, FuseTaskRecord>;
 }
 
 export class MemoryFuseStore implements FuseStateStore {
-  protected db: PersistedDb = { fuses: {} };
+  protected db: PersistedDb = { fuses: {}, tasks: {} };
+  protected readonly tasks = new Map<string, FuseTaskRecord>();
   protected readonly mutex = new AsyncMutex();
 
   protected async persist(): Promise<void> {
@@ -197,6 +207,55 @@ export class MemoryFuseStore implements FuseStateStore {
       const rec = this.db.fuses[fuseId];
       if (!rec) return false;
       return timingSafeEqualHex(hashApiKey(bearerApiKey), rec.apiKeyHash);
+    });
+  }
+
+  async createTask(
+    input: Omit<FuseTaskRecord, 'taskId' | 'status' | 'createdAt' | 'updatedAt'> & { taskId: string },
+  ): Promise<FuseTaskRecord> {
+    return this.mutex.runExclusive(async () => {
+      const task: FuseTaskRecord = {
+        taskId: input.taskId,
+        fuseId: input.fuseId,
+        principalAccount: input.principalAccount,
+        principalZkCommitment: input.principalZkCommitment,
+        agentTokenAddress: input.agentTokenAddress,
+        counterpartyPayTo: input.counterpartyPayTo,
+        amount: input.amount,
+        asset: input.asset,
+        status: 'PENDING',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+      this.tasks.set(task.taskId, task);
+      await this.persist();
+      return this.clone(task);
+    });
+  }
+
+  async getTask(taskId: string): Promise<FuseTaskRecord | undefined> {
+    return this.mutex.runExclusive(async () => {
+      const rec = this.tasks.get(taskId);
+      return rec ? this.clone(rec) : undefined;
+    });
+  }
+
+  async updateTask(taskId: string, patch: Partial<Omit<FuseTaskRecord, 'taskId'>>): Promise<FuseTaskRecord | undefined> {
+    return this.mutex.runExclusive(async () => {
+      const rec = this.tasks.get(taskId);
+      if (!rec) return undefined;
+      const updated: FuseTaskRecord = { ...rec, ...patch, taskId: rec.taskId };
+      this.tasks.set(taskId, updated);
+      await this.persist();
+      return this.clone(updated);
+    });
+  }
+
+  async listTasks(fuseId?: string): Promise<FuseTaskRecord[]> {
+    return this.mutex.runExclusive(async () => {
+      const all = Array.from(this.tasks.values());
+      const filtered = fuseId ? all.filter((t) => t.fuseId === fuseId) : all;
+      return filtered.map((t) => this.clone(t));
     });
   }
 

@@ -173,6 +173,25 @@ export interface FuseRuntimeState {
   updatedAt: string;
 }
 
+export type FuseTaskStatus = 'PENDING' | 'EXECUTING' | 'SETTLED' | 'BLOCKED' | 'TRIPPED' | 'CANCELLED';
+
+export interface FuseTaskRecord {
+  taskId: string;
+  fuseId: string;
+  principalAccount: string;
+  principalZkCommitment: string;
+  agentTokenAddress: string;
+  counterpartyPayTo?: string;
+  amount?: string;
+  asset?: string;
+  status: FuseTaskStatus;
+  createdAt: string;
+  updatedAt: string;
+  settledTxHash?: string;
+  tripCode?: FuseErrorCode;
+  reason?: string;
+}
+
 export type FuseErrorCode =
   | 'UNAUTHORIZED_AGENT_KEY'
   | 'UNAUTHORIZED_OPERATOR'
@@ -243,6 +262,7 @@ export const FuseForensicEventPayloadV1Schema = z.object({
   sequence: z.number().int().nonnegative(),
   prevEventHash: z.string().length(64),
   fuseId: z.string().min(16),
+  taskId: z.string().min(1).optional(),
   kind: FuseForensicEventKindSchema,
   principalAccount: z.string().min(10),
   principalZkCommitment: z.string().min(16),
