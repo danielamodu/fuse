@@ -116,12 +116,12 @@
 
 ## Milestone 5: Exhaustive Adversarial, Wrapper E2E & Live Testnet Proofs
 
-- [ ] **M5-T1: Audit & finalize unit, registry & contract test suites (`tests/core.test.ts`, `tests/registry.test.ts`)**
+- [x] **M5-T1: Audit & finalize unit, registry & contract test suites (`tests/core.test.ts`, `tests/registry.test.ts`)**
   - **What to do:** Verify complete coverage across policy rules, velocity eviction, persistent JSON writes, CIS-8004/CIS-8 negative cases, ZK zero-PII, `FuseContractClient`, and Article 12 hash-chain tamper detection.
   - **Done when:** All unit/registry/contract tests pass with zero skipped assertions.
   - **Verification:** `pnpm vitest run tests/core.test.ts tests/registry.test.ts` passes 100%.
 
-- [ ] **M5-T2: Write & run 14-scenario adversarial suite (`tests/adversarial.test.ts`)**
+- [x] **M5-T2: Write & run 14-scenario adversarial suite (`tests/adversarial.test.ts`)**
   - **What to do:** Test full `FuseProxyEngine` + `FuseFacilitator` + `FuseContractClient` + `createFuseFetch` pipeline against all 14 adversarial scenarios:
     1. Indirect prompt-injection -> unverified `payTo` wallet (`TRIPPED`, frozen locally + on-chain)
     2. Spoofed `CIS-8004` token or revoked counterparty (`TRIPPED`)
@@ -140,7 +140,12 @@
   - **Done when:** All 14 adversarial scenarios pass deterministically.
   - **Verification:** `pnpm vitest run tests/adversarial.test.ts` passes 100%.
 
-- [ ] **M5-T3: Write & run Transparent MCP Wrapper + Native MCP E2E test (`tests/mcp-e2e.test.ts`)**
+- [x] **M5-T2b: Reject denied/consumed step-up approval retries with `403 BLOCKED` (`packages/fuse`)**
+  - **What to do:** Add `'BLOCK'` action to `PaymentQuoteEvaluation`, return `{ allowed: false, action: 'BLOCK', reasonCode: 'STEP_UP_APPROVAL_DENIED' }` when `approval.status` is `'DENIED'` or `'CONSUMED'`, log a `'BLOCKED'` forensic event in `FuseProxyEngine`, and return `403` without tripping the fuse.
+  - **Done when:** Retrying with a denied or consumed `approvalId` returns `403` `STEP_UP_APPROVAL_DENIED` deterministically.
+  - **Verification:** `pnpm --filter fuse build && pnpm --filter fuse typecheck && pnpm vitest run tests/adversarial.test.ts` exits 0.
+
+- [x] **M5-T3: Write & run Transparent MCP Wrapper + Native MCP E2E test (`tests/mcp-e2e.test.ts`)**
   - **What to do:** Spawn a real dummy upstream stdio MCP server wrapped by `fuse wrap` (`packages/fuse/dist/cli.js wrap -- ...`) AND test standalone `fuse-mcp` over stdio with `@modelcontextprotocol/sdk/client`: verify `tools/list` merges upstream + Fuse tools, upstream `tools/call` succeeds while active and is **hard-blocked** after `kill_fuse`, `fuse_verify_counterparty`, `fuse_fetch` (x402 settlement + injection trap trip), `fuse_request_override`, `fuse_status`, `fuse_list_events`, and `fuse_verify_audit_chain`.
   - **Done when:** Full spawned stdio wrapper & native MCP E2E suite passes 100%.
   - **Verification:** `pnpm vitest run tests/mcp-e2e.test.ts` passes 100%.
