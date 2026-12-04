@@ -35,10 +35,10 @@
   - **Done when:** All Rust unit/contract tests pass and Wasm module builds cleanly via `cargo concordium build`.
   - **Verification:** `cargo test --manifest-path contracts/fuse-breaker/Cargo.toml && cargo concordium build --manifest-path contracts/fuse-breaker/Cargo.toml` exits 0.
 
-- [ ] **M1-T2: Deploy `contracts/fuse-breaker` to Concordium Testnet & verify on-chain entrypoints**
+- [x] **M1-T2: Deploy `contracts/fuse-breaker` to Concordium Testnet & verify on-chain entrypoints**
   - **What to do:** Deploy compiled Wasm module and initialize a `fuse-breaker` contract instance on Concordium Testnet (`M0-T2` dependency), record the deployed `<index, 0>` contract address in `.env.example`/docs/`DECISIONS.md`, and run a real `register_fuse` + `get_fuse_state` verification against Testnet.
   - **Done when:** Contract `<index, 0>` is deployed and finalized on Concordium Testnet and verifiable on `ccdexplorer.io`.
-  - **Verification:** `cargo concordium` / `@concordium/web-sdk` view call `is_active` on `<index, 0>` returns live state from `grpc.testnet.concordium.com:20000`.
+  - **Verification:** `cargo concordium` / `@concordium/web-sdk` view call `is_active` on `<13230, 0>` returns live state from `grpc.testnet.concordium.com:20000` (Init tx `ea425061...`, register `e74f92d9...`).
 
 ---
 
@@ -150,7 +150,7 @@
   - **Done when:** Full spawned stdio wrapper & native MCP E2E suite passes 100%.
   - **Verification:** `pnpm vitest run tests/mcp-e2e.test.ts` passes 100%.
 
-- [ ] **M5-T4: Run live Concordium Testnet proofs & capture 3 `ccdexplorer.io` links (`tests/live-testnet.test.ts`)**
+- [x] **M5-T4: Run live Concordium Testnet proofs & capture 3 `ccdexplorer.io` links (`tests/live-testnet.test.ts`)**
   - **What to do:** Execute `pnpm test:live` against Testnet capturing real finalized transaction hashes & `https://ccdexplorer.io/testnet/transaction/<txHash>` URLs for:
     1. Deployed `contracts/fuse-breaker` (`register_fuse` + `trip_fuse` / `kill_fuse` + `anchor_audit_root`)
     2. Live `agent-registry-mcp.concordium.com/mcp` (`verify_agent_card` + CIS-8 `agent_by_external_reference`)
