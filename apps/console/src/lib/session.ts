@@ -11,7 +11,7 @@ const KEY = 'fuse.session';
 export function readSession(): FuseSession | null {
   if (typeof window === 'undefined') return null;
   try {
-    const raw = window.sessionStorage.getItem(KEY);
+    const raw = window.localStorage.getItem(KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as FuseSession;
     return parsed.mode === 'wallet' || parsed.mode === 'sandbox' ? parsed : null;
@@ -21,12 +21,12 @@ export function readSession(): FuseSession | null {
 }
 
 export function writeSession(mode: FuseSessionMode, account?: string): void {
-  window.sessionStorage.setItem(
+  window.localStorage.setItem(
     KEY,
     JSON.stringify({ mode, account, startedAt: new Date().toISOString() } satisfies FuseSession),
   );
 }
 
 export function clearSession(): void {
-  window.sessionStorage.removeItem(KEY);
+  window.localStorage.removeItem(KEY);
 }

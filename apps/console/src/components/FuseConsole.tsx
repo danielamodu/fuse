@@ -121,14 +121,10 @@ export function FuseConsole() {
     }
   }, [selectedFuseId, loadActiveFuse]);
 
-  // First-time visitors pick a mode on /login; wallet sessions reconnect silently.
+  // Wallet sessions saved on /login reconnect silently (AuthGate handles first-timers).
   useEffect(() => {
     const session = readSession();
-    if (!session) {
-      window.location.replace('/login');
-      return;
-    }
-    if (session.mode === 'wallet') {
+    if (session?.mode === 'wallet') {
       void handleConnectWallet();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
