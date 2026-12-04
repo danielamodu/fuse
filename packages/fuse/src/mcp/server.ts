@@ -32,6 +32,26 @@ export const FUSE_NATIVE_TOOLS: Tool[] = [
     },
   },
   {
+    name: 'fuse_task',
+    description:
+      'Execute an agent task through Fuse task-scoped circuit breaker (spend caps, velocity limits, CIS-8004 counterparty firewall, on-chain kill switch, Article 12 audit trail).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskId: { type: 'string', description: 'Agent task identifier to execute under Fuse task scope' },
+        url: { type: 'string', description: 'Target HTTP(S) URL for the task action' },
+        method: {
+          type: 'string',
+          enum: ['GET', 'POST', 'PUT', 'DELETE'],
+          default: 'GET',
+        },
+        body: { type: 'string' },
+        toolName: { type: 'string' },
+      },
+      required: ['taskId', 'url'],
+    },
+  },
+  {
     name: 'fuse_status',
     description:
       'Return live Fuse breaker state (ACTIVE/TRIPPED/KILLED), on-chain contract status, remaining budget, and latest audit root.',
@@ -123,6 +143,38 @@ export async function handleFuseNativeTool(
                 approvalId: res.headers.get('x-fuse-approval-id'),
                 eventHash: res.headers.get('x-fuse-event-hash'),
                 body: safeJsonOrRaw(text),
+              },
+              null,
+              2,
+            ),
+          },
+        ],
+      };
+    }
+
+    case 'fuse_task': {
+      const taskId = String(args.taskId ?? '');
+      const url = String(args.url ?? '');
+      const method = typeof args.method === 'string' ? args.method : 'GET';
+      const body = typeof args.body === 'string' ? args.body : undefined;
+      const toolName = typeof args.toolName === 'string' ? args.toolName : undefined;
+      const taskRes = await client.executeTask({ taskId, url, method, body, toolName });
+      const taskText = await taskRes.text();
+      return {
+        isError: taskRes.status >= 400,
+        content: [
+          {
+            type: 'text' as const,
+            text: JSON.stringify(
+              {
+                status: taskRes.status,
+                taskId,
+                outcome: taskRes.headers.get('x-fuse-outcome'),
+                reasonCode: taskRes.headers.get('x-fuse-reason-code'),
+                txHash: taskRes.headers.get('x-fuse-tx-hash'),
+                explorerUrl: taskRes.headers.get('x-fuse-explorer-url'),
+                eventHash: taskRes.headers.get('x-fuse-event-hash'),
+                body: safeJsonOrRaw(taskText),
               },
               null,
               2,

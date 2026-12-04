@@ -83,6 +83,33 @@ export class FuseClient {
     });
   }
 
+  async executeTask(input: {
+    taskId: string;
+    url: string;
+    method?: string;
+    body?: string;
+    toolName?: string;
+  }): Promise<Response> {
+    const headersRecord: Record<string, string> = {};
+    const bodyText = typeof input.body === 'string' ? input.body : undefined;
+    return this.fetchImpl(`${this.proxyUrl}/proxy/task`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${this.apiKey}`,
+      },
+      body: JSON.stringify({
+        fuseId: this.fuseId,
+        taskId: input.taskId,
+        url: input.url,
+        method: input.method ?? 'GET',
+        headers: headersRecord,
+        body: bodyText,
+        toolName: input.toolName,
+      }),
+    });
+  }
+
   async getStatus(): Promise<FuseStatusSnapshot> {
     const res = await this.fetchImpl(`${this.proxyUrl}/fuses/${this.fuseId}/status`, {
       headers: { authorization: `Bearer ${this.apiKey}` },
@@ -159,6 +186,14 @@ export const FuseFetchParamsSchema = z.object({
   approvalId: z.string().optional(),
 });
 
+export const FuseTaskParamsSchema = z.object({
+  taskId: z.string().min(1),
+  url: z.string().url(),
+  method: z.enum(['GET', 'POST', 'PUT', 'DELETE']).default('GET'),
+  body: z.string().optional(),
+  toolName: z.string().optional(),
+});
+
 export const FuseVerifyCounterpartyParamsSchema = z.object({
   payTo: z.string().min(10),
   agentTokenAddress: z.string().optional(),
@@ -190,6 +225,32 @@ export function createFuseToolDefinitions(client: FuseClient) {
           txHash: res.headers.get('x-fuse-tx-hash'),
           explorerUrl: res.headers.get('x-fuse-explorer-url'),
           approvalId: res.headers.get('x-fuse-approval-id'),
+          body: await res.text(),
+        };
+      },
+    },
+    fuse_task: {
+      name: 'fuse_task',
+      description:
+        'Execute an agent task through Fuse task-scoped circuit breaker (spend caps, velocity limits, CIS-8004 counterparty firewall, on-chain kill switch, Article 12 audit trail).',
+      parameters: FuseTaskParamsSchema,
+      execute: async (args: z.infer<typeof FuseTaskParamsSchema>) => {
+        const res = await client.executeTask({
+          taskId: args.taskId,
+          url: args.url,
+          method: args.method,
+          body: args.body,
+          toolName: args.toolName,
+        });
+        const text = await res.text();
+        return {
+          status: res.status,
+          outcome: res.headers.get('x-fuse-outcome'),
+          reasonCode: res.headers.get('x-fuse-reason-code'),
+          txHash: res.headers.get('x-fuse-tx-hash'),
+          explorerUrl: res.headers.get('x-fuse-explorer-url'),
+          approvalId: res.headers.get('x-fuse-approval-id'),
+          eventHash: res.headers.get('x-fuse-event-hash'),
           body: await res.text(),
         };
       },
