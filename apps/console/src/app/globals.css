@@ -301,6 +301,55 @@ body {
   }
 }
 
+@keyframes art-wipe {
+  0% {
+    clip-path: inset(0 0 100% 0);
+  }
+  100% {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes art-zoom {
+  0% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes row-in {
+  0% {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-art-wipe {
+  animation: art-wipe 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-art-zoom {
+  animation: art-zoom 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-row-in {
+  animation: row-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-art-wipe,
+  .animate-art-zoom,
+  .animate-row-in {
+    animation: none !important;
+  }
+}
+
 .pixel-rise {
   transform-box: fill-box;
   animation: pixel-rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;

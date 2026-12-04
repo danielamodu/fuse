@@ -567,11 +567,6 @@ export function LandingPage() {
 
           {/* Vertically Centered Hero Copy */}
           <div className="relative z-10 my-auto max-w-2xl text-left">
-            <div className="mono animate-hero-rise mb-8 inline-flex items-center gap-2 border border-[#DAD6CD] bg-[#FBF6ED]/95 px-3.5 py-1.5 text-[10px] font-medium uppercase tracking-widest text-[#1F1E1C] sm:mb-10 sm:text-[11px]">
-              <span className="h-2 w-2 shrink-0 animate-pulse bg-[#6E8A6A]" />
-              <span>LIVE ON CONCORDIUM TESTNET · &lt;13230, 0&gt;</span>
-            </div>
-
             <h1 className="font-display text-[2.35rem] leading-[1.08] font-medium tracking-[-0.035em] text-[#1F1E1C] sm:text-5xl lg:text-[4rem]">
               Spending limits &amp; a kill switch{' '}
               <span className="animate-slab-wipe mt-2 inline-block bg-[#3A4FD1] px-3 py-0.5 text-white sm:px-4 sm:py-1">
@@ -618,25 +613,8 @@ export function LandingPage() {
             </div>
           </div>
 
-          {/* Floating pixel chips over the artwork (desktop) */}
-          <div className="pointer-events-none absolute top-24 right-10 z-10 hidden lg:block" aria-hidden="true">
-            <div className="animate-cursor-float mono border border-[#1F1E1C] bg-[#FBF6ED] px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-[#1F1E1C] shadow-[3px_3px_0px_#3A4FD1]">
-              AI AGENT · NO KEY
-            </div>
-          </div>
-          <div className="pointer-events-none absolute right-32 bottom-44 z-10 hidden lg:block" aria-hidden="true">
-            <div className="animate-chip-pop mono border border-[#C23B3B] bg-[#FFE4E1] px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-[#C23B3B] shadow-[3px_3px_0px_#C23B3B]">
-              SCAM BLOCKED · 0.00 CCD
-            </div>
-          </div>
-
-          {/* Animated Pixel Horizon */}
-          <div className="relative z-10 mt-12">
-            <PixelHorizonArt />
-          </div>
-
           {/* Bottom Anchor Row with Scroll Cue */}
-          <div className="relative z-10 mt-0 flex flex-wrap items-center justify-between gap-4 border-t border-[#1F1E1C]/15 pt-5">
+          <div className="relative z-10 mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-[#1F1E1C]/15 pt-5">
             <span className="mono text-[11px] font-semibold uppercase tracking-widest text-[#1F1E1C]/75">
               ZERO-KEY CUSTODY · CONCORDIUM SMART CONTRACT
             </span>
@@ -653,6 +631,10 @@ export function LandingPage() {
 
       {/* DEDICATED INTERACTIVE CIRCUIT BREAKER SECTION */}
       <section id="breaker-demo" className="border-b border-[#DAD6CD]">
+        {/* Pixel horizon opens this section so it never collides with the hero */}
+        <div className="rail-frame bg-[#F3F1EC] pt-10 sm:pt-14">
+          <PixelHorizonArt />
+        </div>
         <div className="rail-frame blueprint-grid px-5 py-24 sm:px-12 sm:py-32 lg:px-16">
           <Reveal>
             <div className="mx-auto max-w-4xl">
@@ -916,10 +898,16 @@ export function LandingPage() {
                       key={key}
                       type="button"
                       onClick={() => setActiveFeature(key)}
-                      className={`w-full p-8 text-left transition-colors duration-300 sm:p-11 lg:p-12 ${
+                      className={`relative w-full overflow-hidden p-8 text-left transition-colors duration-500 sm:p-11 lg:p-12 ${
                         isSelected ? 'bg-[#FFFFFF]' : 'bg-[#F3F1EC] hover:bg-[#FBF6ED]'
                       }`}
                     >
+                      <span
+                        className={`pointer-events-none absolute top-0 left-0 h-full w-[3px] origin-top bg-[#3A4FD1] transition-transform duration-500 ease-out ${
+                          isSelected ? 'scale-y-100' : 'scale-y-0'
+                        }`}
+                        aria-hidden="true"
+                      />
                       <span
                         className={`mono inline-block px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${item.badgeBg} ${item.badgeText}`}
                       >
@@ -941,11 +929,11 @@ export function LandingPage() {
                 <div className="corner-ticks border border-[#1F1E1C] bg-[#FFFFFF]">
                   <div key={activeFeature} className="corner-ticks-bottom animate-panel-enter">
                     {/* Framed halftone art strip */}
-                    <div className="relative h-24 overflow-hidden border-b border-[#DAD6CD] sm:h-28">
+                    <div className="animate-art-wipe relative h-24 overflow-hidden border-b border-[#DAD6CD] sm:h-28">
                       <img
                         src={feature.art}
                         alt={feature.title}
-                        className="h-full w-full object-cover object-center"
+                        className="animate-art-zoom h-full w-full object-cover object-center"
                       />
                       <div
                         className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#1F1E1C]/20 via-transparent to-[#1F1E1C]/20"
@@ -971,10 +959,11 @@ export function LandingPage() {
                     </div>
 
                     <div className="divide-y divide-[#DAD6CD] px-5 sm:px-7">
-                      {feature.rows.map((row) => (
+                      {feature.rows.map((row, rowIdx) => (
                         <div
                           key={row.label}
-                          className="flex flex-col gap-1 py-5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:py-6"
+                          className="animate-row-in flex flex-col gap-1 py-5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:py-6"
+                          style={{ animationDelay: `${180 + rowIdx * 90}ms` }}
                         >
                           <span className="text-xs text-[#6B6F76] sm:text-sm">{row.label}</span>
                           <span
