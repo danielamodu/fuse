@@ -25,8 +25,10 @@ export function writeSession(mode: FuseSessionMode, account?: string): void {
     KEY,
     JSON.stringify({ mode, account, startedAt: new Date().toISOString() } satisfies FuseSession),
   );
+  document.cookie = 'fuse_logged_in=1; path=/; max-age=31536000; SameSite=Lax';
 }
 
 export function clearSession(): void {
   window.localStorage.removeItem(KEY);
+  document.cookie = 'fuse_logged_in=; path=/; max-age=0; SameSite=Lax';
 }

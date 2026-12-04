@@ -17,7 +17,9 @@ export function LoginPage() {
   const [homeHref, setHomeHref] = useState('/');
 
   useEffect(() => {
-    if (window.location.hostname === 'app.fuse.rest') {
+    if (window.location.hostname === 'app.fuse.rent') {
+      setHomeHref('https://fuse.rent');
+    } else if (window.location.hostname === 'app.fuse.rest') {
       setHomeHref('https://fuse.rest');
     }
     if (readSession()) router.replace('/console');
