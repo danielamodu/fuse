@@ -1,34 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { ChevronRight, Menu, X } from 'lucide-react';
 
 export function SiteNav() {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const barRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    let raf = 0;
-    const update = () => {
-      raf = 0;
-      const doc = document.documentElement;
-      const max = doc.scrollHeight - window.innerHeight;
-      const p = max > 0 ? Math.min(1, window.scrollY / max) : 0;
-      if (barRef.current) barRef.current.style.transform = `scaleX(${p})`;
-    };
-    const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll);
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
-      if (raf) cancelAnimationFrame(raf);
-    };
-  }, []);
 
   return (
     <header className="sticky top-0 z-50 border-b border-[#DAD6CD] bg-[#F3F1EC]/95 backdrop-blur-sm">
@@ -87,14 +64,6 @@ export function SiteNav() {
           </button>
         </div>
       </div>
-
-      {/* Scroll progress hairline */}
-      <div
-        ref={barRef}
-        className="absolute inset-x-0 bottom-[-1px] h-[2px] origin-left bg-[#3A4FD1]"
-        style={{ transform: 'scaleX(0)' }}
-        aria-hidden="true"
-      />
 
       {/* Responsive Mobile Drawer */}
       {mobileOpen && (
