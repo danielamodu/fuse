@@ -192,24 +192,6 @@ export function LoginPage() {
           className="absolute inset-0 bg-gradient-to-t from-[#1F1E1C]/55 via-transparent to-transparent"
           aria-hidden="true"
         />
-        <div className="absolute inset-x-0 bottom-0 p-12">
-          <div className="max-w-md border border-[#1F1E1C] bg-[#FBF6ED] p-7 shadow-[4px_4px_0px_#3A4FD1]">
-            <p className="font-display text-2xl leading-[1.2] font-medium tracking-[-0.03em]">
-              Your agent spends.
-              <span className="mt-1 block">You stay in control.</span>
-            </p>
-            <ul className="mt-5 space-y-2.5 text-sm text-[#54524E]">
-              {['Spending limits it cannot break', 'A kill switch on the blockchain', 'A receipt for every action'].map(
-                (line) => (
-                  <li key={line} className="flex items-center gap-2.5">
-                    <span className="h-2 w-2 shrink-0 bg-[#E2664B]" />
-                    {line}
-                  </li>
-                ),
-              )}
-            </ul>
-          </div>
-        </div>
       </div>
     </div>
   );
