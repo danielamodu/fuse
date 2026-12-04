@@ -79,7 +79,7 @@
   - **Done when:** `fuse wrap` transparently wraps a dummy/real stdio MCP server and blocks `tools/call` immediately when Fuse is killed/tripped.
   - **Verification:** `pnpm --filter fuse typecheck` exits 0; smoke test verifies `tools/list` merges upstream + Fuse tools.
 
-- [ ] **M3-T3: Implement `fuse` CLI & Export Unified `packages/fuse` (`src/cli/*`, `src/index.ts`)**
+- [x] **M3-T3: Implement `fuse` CLI & Export Unified `packages/fuse` (`src/cli/*`, `src/index.ts`)**
   - **What to do:** Implement `fuse` CLI (`agent verify`, `contract status`, `policy create`, `kill`, `reset`, `anchor`, `fetch`, `wrap -- <cmd>`, `audit export`, `audit verify`, `mcp config`) and clean `src/index.ts` exports + `tsup` build for library + `fuse` & `fuse-mcp` bins. Create `tests/cli-smoke.test.ts`.
   - **Done when:** `pnpm --filter fuse build` outputs clean ESM + `.d.ts` + executable binaries, and all CLI smoke tests pass.
   - **Verification:** `pnpm --filter fuse build && pnpm --filter fuse typecheck && node packages/fuse/dist/cli.js --help && pnpm vitest run tests/cli-smoke.test.ts` exits 0.
