@@ -221,6 +221,22 @@ export interface ConcordiumContractClientConfig {
 
 const CONTRACT_NAME = ContractName.fromStringUnchecked('fuse_breaker');
 
+function hexToBytes32(hex: string): number[] {
+  const clean = hex.trim().replace(/^0x/i, '');
+  const buf = Buffer.from(clean, 'hex');
+  if (buf.length !== 32) {
+    throw new Error(`Expected 32-byte (64-hex) value, got ${buf.length} bytes (${hex})`);
+  }
+  return Array.from(buf);
+}
+
+function bytes32ToHex(val: unknown): string {
+  if (Array.isArray(val)) {
+    return Buffer.from(val.map((n) => Number(n) & 0xff)).toString('hex');
+  }
+  return String(val ?? '');
+}
+
 export class ConcordiumFuseContractClient implements FuseContractClient {
   readonly mode = 'testnet' as const;
   private readonly grpc: ConcordiumGRPCNodeClient;
@@ -281,7 +297,7 @@ export class ConcordiumFuseContractClient implements FuseContractClient {
 
   async isActive(fuseIdHex: string): Promise<boolean> {
     const schema = await this.getModuleSchema();
-    const param = this.serializeParam('is_active', { fuse_id: fuseIdHex }, schema);
+    const param = this.serializeParam('is_active', { fuse_id: hexToBytes32(fuseIdHex) }, schema);
     const res = await this.grpc.invokeContract({
       contract: this.contractAddress,
       method: ReceiveName.create(CONTRACT_NAME, EntrypointName.fromStringUnchecked('is_active')),
@@ -302,7 +318,7 @@ export class ConcordiumFuseContractClient implements FuseContractClient {
 
   async getFuseState(fuseIdHex: string): Promise<OnChainFuseRecord | null> {
     const schema = await this.getModuleSchema();
-    const param = this.serializeParam('get_fuse_state', { fuse_id: fuseIdHex }, schema);
+    const param = this.serializeParam('get_fuse_state', { fuse_id: hexToBytes32(fuseIdHex) }, schema);
     const res = await this.grpc.invokeContract({
       contract: this.contractAddress,
       method: ReceiveName.create(
@@ -324,10 +340,13 @@ export class ConcordiumFuseContractClient implements FuseContractClient {
 
     const raw = parsed?.Some?.[0];
     if (!raw) return null;
-    const statusObj = raw.status as Record<string, unknown>;
-    const status: OnChainFuseStatus = statusObj?.Killed
+    const statusVal: unknown = raw.status;
+    const isVariant = (name: string): boolean =>
+      statusVal === name ||
+      (typeof statusVal === 'object' && statusVal !== null && name in statusVal);
+    const status: OnChainFuseStatus = isVariant('Killed')
       ? 'Killed'
-      : statusObj?.Tripped
+      : isVariant('Tripped')
         ? 'Tripped'
         : 'Active';
     return {
@@ -335,8 +354,8 @@ export class ConcordiumFuseContractClient implements FuseContractClient {
       proxyAccount: String(raw.proxy_account),
       cis8004TokenId: String(raw.cis8004_token_id),
       status,
-      policyHash: String(raw.policy_hash),
-      latestAuditRoot: String(raw.latest_audit_root),
+      policyHash: bytes32ToHex(raw.policy_hash),
+      latestAuditRoot: bytes32ToHex(raw.latest_audit_root),
       lastTripReason: String(raw.last_trip_reason ?? ''),
       eventCount: Number(raw.event_count ?? 0),
       updatedAt: String(raw.updated_at ?? ''),
@@ -378,8 +397,15 @@ export class ConcordiumFuseContractClient implements FuseContractClient {
       const signer = buildAccountSigner(this.signerPrivateKey!);
       const sig = await signTransaction(tx, signer);
       const txHashObj = await this.grpc.sendAccountTransaction(tx, sig);
-      await this.grpc.waitForTransactionFinalization(txHashObj);
       const txHash = txHashObj.toString();
+      const summaryRes = await this.grpc.waitForTransactionFinalization(txHashObj);
+      const rawSummary = summaryRes.summary as unknown as { rejectReason?: unknown };
+      if (rawSummary?.rejectReason) {
+        const msg = JSON.stringify(rawSummary.rejectReason, (_, v) =>
+          typeof v === 'bigint' ? v.toString() : v,
+        );
+        throw new Error(`Contract update ${entrypoint} rejected (${txHash}): ${msg}`);
+      }
       return {
         txHash,
         explorerUrl: `${this.explorerBaseUrl}/${txHash}`,
@@ -390,40 +416,40 @@ export class ConcordiumFuseContractClient implements FuseContractClient {
 
   async registerFuse(input: RegisterOnChainFuseInput): Promise<ContractTxReceipt> {
     return this.sendContractUpdate('register_fuse', {
-      fuse_id: input.fuseIdHex,
+      fuse_id: hexToBytes32(input.fuseIdHex),
       cis8004_token_id: input.cis8004TokenId,
-      policy_hash: input.policyHashHex,
+      policy_hash: hexToBytes32(input.policyHashHex),
       proxy_account: input.proxyAccount,
     });
   }
 
   async tripFuse(input: TripOnChainFuseInput): Promise<ContractTxReceipt> {
     return this.sendContractUpdate('trip_fuse', {
-      fuse_id: input.fuseIdHex,
+      fuse_id: hexToBytes32(input.fuseIdHex),
       reason_code: input.reasonCode,
-      audit_root: input.auditRootHex,
+      audit_root: hexToBytes32(input.auditRootHex),
     });
   }
 
   async killFuse(input: KillOnChainFuseInput): Promise<ContractTxReceipt> {
     return this.sendContractUpdate('kill_fuse', {
-      fuse_id: input.fuseIdHex,
-      audit_root: input.auditRootHex,
+      fuse_id: hexToBytes32(input.fuseIdHex),
+      audit_root: hexToBytes32(input.auditRootHex),
     });
   }
 
   async resetFuse(input: ResetOnChainFuseInput): Promise<ContractTxReceipt> {
     return this.sendContractUpdate('reset_fuse', {
-      fuse_id: input.fuseIdHex,
-      new_policy_hash: input.newPolicyHashHex,
-      audit_root: input.auditRootHex,
+      fuse_id: hexToBytes32(input.fuseIdHex),
+      new_policy_hash: hexToBytes32(input.newPolicyHashHex),
+      audit_root: hexToBytes32(input.auditRootHex),
     });
   }
 
   async anchorAuditRoot(input: AnchorAuditRootInput): Promise<ContractTxReceipt> {
     return this.sendContractUpdate('anchor_audit_root', {
-      fuse_id: input.fuseIdHex,
-      audit_root: input.auditRootHex,
+      fuse_id: hexToBytes32(input.fuseIdHex),
+      audit_root: hexToBytes32(input.auditRootHex),
       event_count: input.eventCount,
     });
   }
@@ -436,6 +462,7 @@ export async function deployAndInitFuseBreaker(options: {
   wasmPath: string;
   ownerAddress: string;
   ownerPrivateKey: string;
+  existingModuleRef?: string;
   grpcHost?: string;
   grpcPort?: number;
 }): Promise<{
@@ -452,33 +479,62 @@ export async function deployAndInitFuseBreaker(options: {
   );
   const sender = AccountAddress.fromBase58(options.ownerAddress);
   const signer = buildAccountSigner(options.ownerPrivateKey);
-  const wasmBytes = await readFile(options.wasmPath);
+  const safeJson = (v: unknown) =>
+    JSON.stringify(v, (_, val) => (typeof val === 'bigint' ? val.toString() : val));
 
-  const { nonce: nonce1 } = await grpc.getNextAccountNonce(sender);
-  const deployTx: AccountTransaction<AccountTransactionType.DeployModule, DeployModulePayload> = {
-    type: AccountTransactionType.DeployModule,
-    header: {
-      sender,
-      nonce: nonce1,
-      expiry: TransactionExpiry.futureMinutes(5),
-    },
-    payload: {
-      version: 1,
-      source: new Uint8Array(wasmBytes),
-    },
-  };
-  const deploySig = await signTransaction(deployTx, signer);
-  const deployHash = await grpc.sendAccountTransaction(deployTx, deploySig);
-  const deploySummary = await grpc.waitForTransactionFinalization(deployHash);
-  const moduleDeployedEvent = (deploySummary.summary as unknown as {
-    events?: Array<{ tag?: string; contents?: string }>;
-    moduleDeployed?: ModuleReference.Type;
-  });
-  const modRefStr =
-    moduleDeployedEvent?.moduleDeployed?.toString() ??
-    moduleDeployedEvent?.events?.find((e) => e.tag === 'ModuleDeployed')?.contents;
+  let modRefStr = options.existingModuleRef;
+  let deployTxHash = '';
+
   if (!modRefStr) {
-    throw new Error(`DeployModule finalized (${deployHash.toString()}) but moduleRef missing`);
+    const wasmBytes = await readFile(options.wasmPath);
+    const isRawWasm =
+      wasmBytes.length >= 4 &&
+      wasmBytes[0] === 0x00 &&
+      wasmBytes[1] === 0x61 &&
+      wasmBytes[2] === 0x73 &&
+      wasmBytes[3] === 0x6d;
+
+    const { nonce: nonce1 } = await grpc.getNextAccountNonce(sender);
+    const deployTx: AccountTransaction<AccountTransactionType.DeployModule, DeployModulePayload> = {
+      type: AccountTransactionType.DeployModule,
+      header: {
+        sender,
+        nonce: nonce1,
+        expiry: TransactionExpiry.futureMinutes(5),
+      },
+      payload: isRawWasm
+        ? {
+            version: 1,
+            source: new Uint8Array(wasmBytes),
+          }
+        : {
+            source: new Uint8Array(wasmBytes),
+          },
+    };
+    const deploySig = await signTransaction(deployTx, signer);
+    const deployHash = await grpc.sendAccountTransaction(deployTx, deploySig);
+    deployTxHash = deployHash.toString();
+    const deploySummary = await grpc.waitForTransactionFinalization(deployHash);
+    const deployRaw = deploySummary.summary as unknown as {
+      rejectReason?: unknown;
+      moduleDeployed?: { contents?: unknown } | unknown;
+    };
+    if (deployRaw?.rejectReason) {
+      throw new Error(`DeployModule rejected (${deployTxHash}): ${safeJson(deployRaw.rejectReason)}`);
+    }
+    const modEvent = deployRaw?.moduleDeployed as { contents?: unknown } | undefined;
+    const rawModRef = modEvent?.contents ?? deployRaw?.moduleDeployed;
+    modRefStr =
+      typeof rawModRef === 'string'
+        ? rawModRef
+        : rawModRef && typeof (rawModRef as { toString?: () => string }).toString === 'function'
+          ? (rawModRef as { toString: () => string }).toString()
+          : undefined;
+    if (!modRefStr || modRefStr === '[object Object]') {
+      throw new Error(
+        `DeployModule finalized (${deployTxHash}) but moduleRef missing: ${safeJson(deployRaw)}`,
+      );
+    }
   }
 
   const { nonce: nonce2 } = await grpc.getNextAccountNonce(sender);
@@ -500,9 +556,16 @@ export async function deployAndInitFuseBreaker(options: {
   const initSig = await signTransaction(initTx, signer);
   const initHash = await grpc.sendAccountTransaction(initTx, initSig);
   const initSummary = await grpc.waitForTransactionFinalization(initHash);
-  const initContractAddr = (initSummary.summary as unknown as {
+  const initRaw = initSummary.summary as unknown as {
+    rejectReason?: unknown;
     contractInitialized?: { address: ContractAddress.Type };
-  })?.contractInitialized?.address;
+  };
+  if (initRaw?.rejectReason) {
+    throw new Error(
+      `InitContract rejected (${initHash.toString()}): ${safeJson(initRaw.rejectReason)}`,
+    );
+  }
+  const initContractAddr = initRaw?.contractInitialized?.address;
   if (!initContractAddr) {
     throw new Error(`InitContract finalized (${initHash.toString()}) but address missing`);
   }
@@ -511,7 +574,7 @@ export async function deployAndInitFuseBreaker(options: {
     moduleRef: modRefStr,
     contractIndex: initContractAddr.index,
     contractSubindex: initContractAddr.subindex,
-    deployTxHash: deployHash.toString(),
+    deployTxHash,
     initTxHash: initHash.toString(),
   };
 }
