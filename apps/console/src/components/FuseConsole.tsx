@@ -19,6 +19,7 @@ import {
   shortenHash,
   signWithConcordiumWallet,
 } from '@/lib/wallet';
+import { readSession } from '@/lib/session';
 import { ActiveFusePanel } from './ActiveFusePanel';
 import { AttackRunnerPanel } from './AttackRunnerPanel';
 import { ContractRegistryPanel } from './ContractRegistryPanel';
@@ -119,6 +120,19 @@ export function FuseConsole() {
       loadActiveFuse(selectedFuseId);
     }
   }, [selectedFuseId, loadActiveFuse]);
+
+  // First-time visitors pick a mode on /login; wallet sessions reconnect silently.
+  useEffect(() => {
+    const session = readSession();
+    if (!session) {
+      window.location.replace('/login');
+      return;
+    }
+    if (session.mode === 'wallet') {
+      void handleConnectWallet();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function handleConnectWallet() {
     setWalletError(null);

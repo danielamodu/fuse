@@ -112,6 +112,14 @@
   - **Done when:** `next build` succeeds cleanly and all interactive flows work end-to-end in the browser under both Wallet and Sandbox modes.
   - **Verification:** `pnpm --filter @fuse/console build` exits 0; browser walkthrough of every panel shows zero console/500 errors.
 
+- [ ] **M4-T3: Restructure `apps/console` into `/` Landing, `/console` (Connect -> Agent/Human Setup -> Breaker Deck) & `/docs` per User Design Direction**
+  - **What to do:** Replace direct dashboard root with a 3-route product architecture shaped to the user's explicit design direction:
+    - `/` — Landing page (10s problem, breaker schematic, live `<13230, 0>` & x402 Testnet proof links, navigation to `/console` and `/docs`)
+    - `/console` — Guided Login/Connect (Concordium Browser Wallet + Verify & Access ZK or Sandbox Operator) -> Fuse Setup (Agent vs. Human-Supervised Spend Policy) -> Live Breaker Control Deck, Attack Runner & Art. 12 Forensics
+    - `/docs` — Clear, extensive in-app documentation (quickstart, `fuse wrap`, `fuse-mcp`, SDK, CLI, Concordium architecture, REST/x402 API, EU AI Act Art. 12/14 audit, Testnet contract & transaction proofs)
+  - **Done when:** All three routes (`/`, `/console`, `/docs`) match user design direction, `pnpm --filter @fuse/console typecheck && pnpm --filter @fuse/console build` pass, and live walkthrough confirms zero errors.
+  - **Verification:** `pnpm --filter @fuse/console typecheck && pnpm --filter @fuse/console build` exits 0; curl/browser check confirms `200` on `/`, `/console`, and `/docs`.
+
 ---
 
 ## Milestone 5: Exhaustive Adversarial, Wrapper E2E & Live Testnet Proofs
@@ -176,3 +184,12 @@
   - **What to do:** Record a tight <=3-min video showing: (1) 10s problem, (2) agent wrapped with `fuse` hitting indirect prompt injection -> Counterparty Firewall trips & anchors on-chain `trip_fuse`, (3) legitimate verified CIS-8004 call -> gasless x402 sponsored settlement -> live `ccdexplorer.io` tx, (4) 1-click **On-Chain Kill Switch** (`kill_fuse`) immediately freezing wrapped MCP tools + EU AI Act Art. 12 export. Submit all 8 Checkpoint 2 fields on Encode Club before **Wed Dec 9, 2026 @ 23:59 UTC**.
   - **Done when:** Encode Club submission confirmation is visible with public GitHub repo, video, live URL, slides, and `ccdexplorer.io` links.
   - **Verification:** Incognito verification of all submitted public URLs + Encode portal receipt.
+
+---
+
+## Milestone 4 addendum
+
+- [ ] **M4-T4: Add clean first-time `/login` page (`apps/console`)**
+  - **What to do:** Add `/login` (split layout: clean sign-in panel + halftone artwork). Two honest paths: **Continue with Concordium Wallet** (real `connectConcordiumWallet()`; shows a clear error + install link if the extension is missing) and **Try the sandbox** (demo operator, no wallet). Persist the choice in `sessionStorage` (`fuse.session`) via `src/lib/session.ts`; `/console` redirects to `/login` when no session exists and auto-reconnects the wallet when `mode === 'wallet'`. No passwords/emails (Concordium has no such auth).
+  - **Done when:** `/login` renders on all screen sizes, both paths land on `/console`, and `/console` without a session redirects to `/login`.
+  - **Verification:** `pnpm --filter @fuse/console typecheck` + `build` exit 0; `200` on `/login`; browser walkthrough of both paths.
