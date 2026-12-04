@@ -88,7 +88,7 @@
 
 ## Milestone 4: `apps/console` — Unified Operator Console & Live x402 Seller + Injection Trap
 
-- [ ] **M4-T1: Implement Unified Backend Runtime, Live x402 Seller, Agent Card & Injection Trap (`apps/console`)**
+- [x] **M4-T1: Implement Unified Backend Runtime, Live x402 Seller, Agent Card & Injection Trap (`apps/console`)**
   - **What to do:** Configure `serverExternalPackages` in `apps/console/next.config.*` for `@concordium/web-sdk` and `@x402/concordium`. Create an in-process unified `FuseRuntime` singleton (embedding `FuseContractClient`, `FuseProxyEngine`, and `FuseFacilitator` inside the single Next.js/Node runtime) plus API routes:
     - `GET /api/well-known/agent-card/[id]` (Seller Agent Card JSON matching our on-chain CIS-8004 SHA-256)
     - `GET /api/x402/agent-intel/[tokenAddress]` (verified CIS-8004 seller guarded by `@x402/concordium/exact/server` returning live Testnet agent & card dossier)
@@ -97,7 +97,12 @@
   - **Done when:** Single Next.js/Node process serves Console APIs, Facilitator, Proxy, Agent Card, x402 Seller (`402 PAYMENT-REQUIRED`), and Injection Trap (`402`).
   - **Verification:** `pnpm --filter @fuse/console typecheck && pnpm --filter @fuse/console build` exits 0; `curl -i` smoke checks confirm `402` + `PAYMENT-REQUIRED` and `200` Agent Card JSON.
 
-- [ ] **M4-T2: Build Operator Control Plane UI (`apps/console`)**
+- [x] **M4-T1b: Align `FusePolicyV1Schema` & `FuseForensicEventPayloadV1Schema` bounds + console ZK commitment binding (`packages/fuse`, `apps/console`)**
+  - **What to do:** Lower `agentTokenAddress` minimum length from `10` to `5` (supporting 9-char CIS-8004 tokens like `12802,0:1`) and `principalZkCommitment` minimum length to `16` in both `FusePolicyV1Schema` and `FuseForensicEventPayloadV1Schema`, and store `commitment.proofCommitment` in `FuseConsole.tsx`.
+  - **Done when:** Sandbox E2E `/api/zk/verify` -> `/api/sandbox` -> `POST /api/fuses` accepts `12802,0:1` and settles + trips cleanly.
+  - **Verification:** `pnpm --filter fuse build && pnpm --filter @fuse/console build` + live HTTP E2E script exits 0.
+
+- [x] **M4-T2: Build Operator Control Plane UI (`apps/console`)**
   - **What to do:** Build crisp technical Operator Console UI (dark telemetry aesthetic, zero generic template bloat):
     - Concordium Browser Wallet connect + Verify & Access ZK commitment binding **plus** a clearly labeled **Sandbox Operator Session** fallback
     - On-Chain `fuse-breaker` Contract Card (`<index, 0>`, live `is_active` badge, `ccdexplorer.io` link) + Live CIS-8004 Testnet Agent Inspector
