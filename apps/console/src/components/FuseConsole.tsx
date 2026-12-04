@@ -5,6 +5,7 @@ import Link from 'next/link';
 import type { WalletApi } from '@concordium/browser-wallet-api-helpers';
 import {
   Anchor,
+  ArrowRight,
   BellRing,
   BookOpen,
   Check,
@@ -705,6 +706,13 @@ export function FuseConsole() {
 
   return (
     <div className="blueprint-grid relative min-h-screen bg-[#F3F1EC] pb-24 text-[#1F1E1C] md:pb-12">
+      {/* Dim classical architectural backdrop */}
+      <img
+        src="/art/console-arch.jpg"
+        alt=""
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 h-full w-full object-cover object-center opacity-[0.16] mix-blend-multiply"
+      />
       {/* EXPANDABLE LEFT DOCK (Desktop) */}
       <aside
         className={`fixed top-5 bottom-5 left-5 z-40 hidden flex-col justify-between border border-[#1F1E1C] bg-[#FFFFFF] py-3.5 shadow-[3px_3px_0px_#DAD6CD] transition-all duration-300 ease-out md:flex ${
@@ -845,7 +853,7 @@ export function FuseConsole() {
 
       {/* MAIN CONTENT SHELL */}
       <div
-        className={`relative z-10 mx-auto max-w-[1320px] px-4 pt-5 transition-[padding] duration-300 ease-out sm:px-8 ${
+        className={`relative z-10 mx-auto max-w-[1440px] px-4 pt-5 transition-[padding] duration-300 ease-out sm:px-8 ${
           sidebarOpen ? 'md:pl-68' : 'md:pl-24'
         }`}
       >
@@ -968,27 +976,83 @@ export function FuseConsole() {
             <>
               {!state || !policy ? (
                 <div className="corner-ticks border border-[#1F1E1C] bg-[#FFFFFF] shadow-[3px_3px_0px_#3A4FD1]">
-                  <div className="corner-ticks-bottom p-10 text-center sm:p-16">
-                    <div className="mx-auto flex h-12 w-12 items-center justify-center border border-[#3A4FD1] bg-[#E4EBFE] text-[#3A4FD1]">
-                      <PlusCircle className="h-6 w-6" />
+                  <div className="corner-ticks-bottom grid grid-cols-1 lg:grid-cols-12">
+                    <div className="flex flex-col justify-between p-8 sm:p-12 lg:col-span-7 lg:border-r lg:border-[#DAD6CD]">
+                      <div>
+                        <span className="mono inline-block bg-[#E4EBFE] px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-[#3A4FD1]">
+                          ZERO-KEY AGENT GUARD
+                        </span>
+                        <h2 className="font-display mt-5 text-3xl leading-[1.12] font-medium tracking-[-0.035em] sm:text-4xl">
+                          Guard your first AI agent in 10 seconds.
+                        </h2>
+                        <p className="mt-4 max-w-xl text-sm leading-relaxed text-[#6B6F76] sm:text-base">
+                          Lock down spend limits, verify every seller against CIS-8004, and wire a
+                          1-click on-chain kill switch without ever handing private keys to the AI.
+                        </p>
+
+                        <div className="mt-8 grid grid-cols-1 gap-px border border-[#DAD6CD] bg-[#DAD6CD] sm:grid-cols-3">
+                          {[
+                            ['01', 'Set Caps', 'Max per payment, total budget & speed limits'],
+                            ['02', 'Wrap MCP', 'Pre-filled fuse_sk_... & fuse wrap command'],
+                            ['03', '1-Click Kill', 'Instant freeze recorded on Concordium'],
+                          ].map(([num, title, desc]) => (
+                            <div key={num} className="bg-[#FBF6ED] p-4">
+                              <div className="mono text-[10px] font-bold text-[#3A4FD1]">{num}</div>
+                              <div className="font-display mt-1 text-sm font-semibold text-[#1F1E1C]">
+                                {title}
+                              </div>
+                              <p className="mt-1 text-xs leading-relaxed text-[#6B6F76]">{desc}</p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="mt-8 flex flex-wrap items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('create')}
+                          className="inline-flex h-11 items-center gap-2 rounded-full bg-[#1F1E1C] px-7 text-sm font-medium text-white transition-colors hover:bg-[#3A4FD1]"
+                        >
+                          <Plus className="h-4 w-4" />
+                          Create your first Fuse
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('receipts')}
+                          className="inline-flex h-11 items-center gap-2 rounded-full border border-[#DAD6CD] bg-[#FBF6ED] px-5 text-xs font-semibold text-[#1F1E1C] transition-colors hover:border-[#1F1E1C]"
+                        >
+                          Browse CIS-8004 Directory
+                        </button>
+                      </div>
                     </div>
-                    <h2 className="font-display mt-5 text-2xl font-medium tracking-[-0.03em] sm:text-3xl">
-                      Guard your first AI agent
-                    </h2>
-                    <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-[#6B6F76]">
-                      Create a spend policy in 10 seconds. You&apos;ll get an isolated{' '}
-                      <span className="mono font-semibold text-[#1F1E1C]">fuse_sk_...</span> key and
-                      a 1-line <span className="mono font-semibold text-[#1F1E1C]">fuse wrap</span>{' '}
-                      command so your wallet keys stay out of the AI.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('create')}
-                      className="mt-7 inline-flex h-11 items-center gap-2 rounded-full bg-[#1F1E1C] px-7 text-sm font-medium text-white transition-colors hover:bg-[#3A4FD1]"
-                    >
-                      <Plus className="h-4 w-4" />
-                      Create your first Fuse
-                    </button>
+
+                    <div className="relative flex min-h-[260px] flex-col justify-between overflow-hidden bg-[#1F1E1C] p-8 text-[#F3F1EC] lg:col-span-5">
+                      <img
+                        src="/art/athena-guard.jpg"
+                        alt="Classical halftone guard artwork"
+                        className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-45"
+                      />
+                      <div
+                        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#1F1E1C]/90 via-[#1F1E1C]/35 to-[#1F1E1C]/20"
+                        aria-hidden="true"
+                      />
+                      <div className="relative z-10 flex items-center justify-between">
+                        <span className="mono border border-white/25 bg-[#1F1E1C]/85 px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-white">
+                          CONCORDIUM TESTNET
+                        </span>
+                        <span className="mono text-xs font-semibold text-[#C9D6FE]">
+                          &lt;{sandboxInfo?.contractAddress?.index ?? '13230'}, {sandboxInfo?.contractAddress?.subindex ?? '0'}&gt;
+                        </span>
+                      </div>
+                      <div className="relative z-10 mt-16 border border-white/20 bg-[#1F1E1C]/90 p-5">
+                        <div className="mono text-[10px] font-bold uppercase tracking-wider text-[#DEF2DB]">
+                          HARDWARE VAULT READY
+                        </div>
+                        <div className="font-display mt-1.5 text-lg font-medium text-white">
+                          Keys never enter the prompt or MCP context.
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
               ) : (
@@ -1321,47 +1385,65 @@ export function FuseConsole() {
             </>
           )}
 
-          {/* ================= NEW FUSE CREATOR ================= */}
+          {/* ================= NEW FUSE CREATOR (12-COL POLICY STUDIO) ================= */}
           {activeTab === 'create' && (
-            <div className="mx-auto max-w-3xl border border-[#1F1E1C] bg-[#FFFFFF] p-6 shadow-[3px_3px_0px_#3A4FD1] sm:p-10">
-              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#DAD6CD] pb-6">
-                <div>
-                  <h2 className="font-display text-2xl font-medium tracking-[-0.03em]">
+            <form onSubmit={handleCreateFuse} className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+              {/* Left 7 cols: Controls & Quick-Pick Presets */}
+              <div className="space-y-6 border border-[#1F1E1C] bg-[#FFFFFF] p-6 sm:p-8 lg:col-span-7">
+                <div className="border-b border-[#DAD6CD] pb-5">
+                  <span className="mono text-[10px] font-bold uppercase tracking-widest text-[#3A4FD1]">
+                    POLICY STUDIO
+                  </span>
+                  <h2 className="font-display mt-1.5 text-2xl font-medium tracking-[-0.03em] sm:text-3xl">
                     Set up a new Fuse
                   </h2>
                   <p className="mt-1.5 text-sm text-[#6B6F76]">
-                    Pick a preset, tweak your caps, and sign once. You&apos;ll get your{' '}
-                    <span className="mono font-semibold text-[#1F1E1C]">fuse_sk_...</span> API key right after.
+                    Choose a guardrail profile and spend caps. You&apos;ll get your{' '}
+                    <span className="mono font-semibold text-[#1F1E1C]">fuse_sk_...</span> key right after signing.
                   </p>
                 </div>
 
-                {/* Tactile Segmented Toggle */}
-                <div className="inline-flex rounded-full border border-[#DAD6CD] bg-[#F3F1EC] p-1">
+                {/* 2 Mode Cards */}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <button
                     type="button"
                     onClick={() => applyPreset('agent')}
-                    className={`rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${
-                      preset === 'agent' ? 'bg-[#1F1E1C] text-white' : 'text-[#54524E]'
+                    className={`border p-4 text-left transition-all ${
+                      preset === 'agent'
+                        ? 'border-[#1F1E1C] bg-[#FBF6ED] shadow-[3px_3px_0px_#3A4FD1]'
+                        : 'border-[#DAD6CD] bg-[#FFFFFF] hover:border-[#1F1E1C]'
                     }`}
                   >
-                    AI Agent
+                    <div className="mono flex items-center justify-between text-[10px] font-bold uppercase tracking-wider">
+                      <span className="text-[#3A4FD1]">AI Agent</span>
+                      {preset === 'agent' && <span className="bg-[#3A4FD1] px-1.5 py-0.5 text-white">SELECTED</span>}
+                    </div>
+                    <div className="font-display mt-1.5 text-base font-semibold">Autonomous within caps</div>
+                    <p className="mt-1 text-xs text-[#6B6F76]">0.05 max/tx · 0.25 total · 5 tx / 60s</p>
                   </button>
+
                   <button
                     type="button"
                     onClick={() => applyPreset('human')}
-                    className={`rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${
-                      preset === 'human' ? 'bg-[#3A4FD1] text-white' : 'text-[#54524E]'
+                    className={`border p-4 text-left transition-all ${
+                      preset === 'human'
+                        ? 'border-[#1F1E1C] bg-[#FBF6ED] shadow-[3px_3px_0px_#E0A23A]'
+                        : 'border-[#DAD6CD] bg-[#FFFFFF] hover:border-[#1F1E1C]'
                     }`}
                   >
-                    Human-Supervised
+                    <div className="mono flex items-center justify-between text-[10px] font-bold uppercase tracking-wider">
+                      <span className="text-[#6F4A03]">Human-Supervised</span>
+                      {preset === 'human' && <span className="bg-[#1F1E1C] px-1.5 py-0.5 text-white">SELECTED</span>}
+                    </div>
+                    <div className="font-display mt-1.5 text-base font-semibold">Ask human early</div>
+                    <p className="mt-1 text-xs text-[#6B6F76]">0.02 max/tx · pause above 0.005 CCD</p>
                   </button>
                 </div>
-              </div>
 
-              <form onSubmit={handleCreateFuse} className="mt-7 space-y-6">
-                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                {/* Identity & Origin Row */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <label className="block">
-                    <span className="mono text-[11px] font-semibold uppercase tracking-wider text-[#6B6F76]">
+                    <span className="mono text-[10px] font-semibold uppercase tracking-wider text-[#6B6F76]">
                       Agent Token (CIS-8004)
                     </span>
                     <input
@@ -1369,257 +1451,387 @@ export function FuseConsole() {
                       required
                       value={boundAgentToken}
                       onChange={(e) => setBoundAgentToken(e.target.value)}
-                      className="mono mt-2 w-full border border-[#DAD6CD] bg-[#FBF6ED] px-3.5 py-2.5 text-sm outline-none focus:border-[#3A4FD1]"
+                      className="mono mt-1.5 w-full border border-[#DAD6CD] bg-[#FBF6ED] px-3 py-2 text-xs outline-none focus:border-[#3A4FD1]"
                     />
                   </label>
 
                   <label className="block">
-                    <span className="mono text-[11px] font-semibold uppercase tracking-wider text-[#6B6F76]">
+                    <span className="mono text-[10px] font-semibold uppercase tracking-wider text-[#6B6F76]">
                       Asset
                     </span>
                     <select
                       value={formAsset}
                       onChange={(e) => setFormAsset(e.target.value)}
-                      className="mono mt-2 w-full border border-[#DAD6CD] bg-[#FBF6ED] px-3.5 py-2.5 text-sm outline-none focus:border-[#3A4FD1]"
+                      className="mono mt-1.5 w-full border border-[#DAD6CD] bg-[#FBF6ED] px-3 py-2 text-xs outline-none focus:border-[#3A4FD1]"
                     >
-                      <option value="CCD">CCD (Concordium Testnet)</option>
-                      <option value="USDR">USDR (PLT Stablecoin)</option>
+                      <option value="CCD">CCD (Testnet)</option>
+                      <option value="USDR">USDR (PLT)</option>
                     </select>
                   </label>
 
                   <label className="block">
-                    <span className="mono flex justify-between text-[11px] font-semibold uppercase tracking-wider text-[#6B6F76]">
-                      <span>Max per payment (micro)</span>
-                      <span className="text-[#3A4FD1]">= {formatMicroUnits(formMaxPerTx || '0', formAsset)}</span>
+                    <span className="mono text-[10px] font-semibold uppercase tracking-wider text-[#6B6F76]">
+                      Allowed Origin
                     </span>
+                    <input
+                      type="url"
+                      required
+                      value={formAllowedOrigin}
+                      onChange={(e) => setFormAllowedOrigin(e.target.value)}
+                      className="mono mt-1.5 w-full border border-[#DAD6CD] bg-[#FBF6ED] px-3 py-2 text-xs outline-none focus:border-[#3A4FD1]"
+                    />
+                  </label>
+                </div>
+
+                {/* Tactile Spend Caps + Quick-Pick Chips */}
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                  <div className="border border-[#DAD6CD] bg-[#FBF6ED] p-4">
+                    <div className="mono flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#6B6F76]">
+                      <span>Max Per Payment</span>
+                      <span className="font-bold text-[#3A4FD1]">{formatMicroUnits(formMaxPerTx || '0', formAsset)}</span>
+                    </div>
                     <input
                       type="text"
                       required
                       value={formMaxPerTx}
                       onChange={(e) => setFormMaxPerTx(e.target.value)}
-                      className="mono mt-2 w-full border border-[#DAD6CD] bg-[#FBF6ED] px-3.5 py-2.5 text-sm outline-none focus:border-[#3A4FD1]"
+                      className="mono mt-2 w-full border border-[#DAD6CD] bg-[#FFFFFF] px-3 py-2 text-sm outline-none focus:border-[#3A4FD1]"
                     />
-                  </label>
+                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      {[
+                        ['10000', '0.01'],
+                        ['50000', '0.05'],
+                        ['100000', '0.1'],
+                        ['500000', '0.5'],
+                      ].map(([val, lbl]) => (
+                        <button
+                          key={val}
+                          type="button"
+                          onClick={() => setFormMaxPerTx(val!)}
+                          className={`mono rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
+                            formMaxPerTx === val
+                              ? 'border-[#3A4FD1] bg-[#3A4FD1] text-white'
+                              : 'border-[#DAD6CD] bg-[#FFFFFF] text-[#54524E] hover:border-[#1F1E1C]'
+                          }`}
+                        >
+                          {lbl} {formAsset}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
 
-                  <label className="block">
-                    <span className="mono flex justify-between text-[11px] font-semibold uppercase tracking-wider text-[#6B6F76]">
-                      <span>Total budget (micro)</span>
-                      <span className="text-[#3A4FD1]">= {formatMicroUnits(formMaxTotal || '0', formAsset)}</span>
-                    </span>
+                  <div className="border border-[#DAD6CD] bg-[#FBF6ED] p-4">
+                    <div className="mono flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#6B6F76]">
+                      <span>Total Budget Cap</span>
+                      <span className="font-bold text-[#3A4FD1]">{formatMicroUnits(formMaxTotal || '0', formAsset)}</span>
+                    </div>
                     <input
                       type="text"
                       required
                       value={formMaxTotal}
                       onChange={(e) => setFormMaxTotal(e.target.value)}
-                      className="mono mt-2 w-full border border-[#DAD6CD] bg-[#FBF6ED] px-3.5 py-2.5 text-sm outline-none focus:border-[#3A4FD1]"
+                      className="mono mt-2 w-full border border-[#DAD6CD] bg-[#FFFFFF] px-3 py-2 text-sm outline-none focus:border-[#3A4FD1]"
                     />
-                  </label>
+                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      {[
+                        ['100000', '0.1'],
+                        ['250000', '0.25'],
+                        ['1000000', '1.0'],
+                        ['5000000', '5.0'],
+                      ].map(([val, lbl]) => (
+                        <button
+                          key={val}
+                          type="button"
+                          onClick={() => setFormMaxTotal(val!)}
+                          className={`mono rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
+                            formMaxTotal === val
+                              ? 'border-[#3A4FD1] bg-[#3A4FD1] text-white'
+                              : 'border-[#DAD6CD] bg-[#FFFFFF] text-[#54524E] hover:border-[#1F1E1C]'
+                          }`}
+                        >
+                          {lbl} {formAsset}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
 
+                {/* Step-up + Velocity */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <label className="block">
-                    <span className="mono flex justify-between text-[11px] font-semibold uppercase tracking-wider text-[#6B6F76]">
-                      <span>Ask human above (micro)</span>
-                      <span className="text-[#6F4A03]">= {formatMicroUnits(formStepUp || '0', formAsset)}</span>
+                    <span className="mono flex justify-between text-[10px] font-semibold uppercase tracking-wider text-[#6B6F76]">
+                      <span>Ask Human Above</span>
+                      <span className="text-[#6F4A03]">{formatMicroUnits(formStepUp || '0', formAsset)}</span>
                     </span>
                     <input
                       type="text"
                       value={formStepUp}
                       onChange={(e) => setFormStepUp(e.target.value)}
-                      className="mono mt-2 w-full border border-[#DAD6CD] bg-[#FBF6ED] px-3.5 py-2.5 text-sm outline-none focus:border-[#3A4FD1]"
+                      className="mono mt-1.5 w-full border border-[#DAD6CD] bg-[#FBF6ED] px-3 py-2 text-xs outline-none focus:border-[#3A4FD1]"
                     />
                   </label>
 
-                  <div className="grid grid-cols-2 gap-3">
-                    <label className="block">
-                      <span className="mono text-[11px] font-semibold uppercase tracking-wider text-[#6B6F76]">
-                        Max tx / window
-                      </span>
-                      <input
-                        type="number"
-                        min={1}
-                        required
-                        value={formMaxTxCount}
-                        onChange={(e) => setFormMaxTxCount(Number(e.target.value) || 1)}
-                        className="mono mt-2 w-full border border-[#DAD6CD] bg-[#FBF6ED] px-3.5 py-2.5 text-sm outline-none focus:border-[#3A4FD1]"
-                      />
-                    </label>
-                    <label className="block">
-                      <span className="mono text-[11px] font-semibold uppercase tracking-wider text-[#6B6F76]">
-                        Window (sec)
-                      </span>
-                      <input
-                        type="number"
-                        min={10}
-                        required
-                        value={formWindowSec}
-                        onChange={(e) => setFormWindowSec(Number(e.target.value) || 60)}
-                        className="mono mt-2 w-full border border-[#DAD6CD] bg-[#FBF6ED] px-3.5 py-2.5 text-sm outline-none focus:border-[#3A4FD1]"
-                      />
-                    </label>
+                  <div>
+                    <span className="mono text-[10px] font-semibold uppercase tracking-wider text-[#6B6F76]">
+                      Burst Limit (tx)
+                    </span>
+                    <div className="mt-1.5 flex items-center gap-1.5">
+                      {[3, 5, 10].map((n) => (
+                        <button
+                          key={n}
+                          type="button"
+                          onClick={() => setFormMaxTxCount(n)}
+                          className={`mono flex-1 border py-2 text-xs font-semibold ${
+                            formMaxTxCount === n
+                              ? 'border-[#1F1E1C] bg-[#1F1E1C] text-white'
+                              : 'border-[#DAD6CD] bg-[#FBF6ED] text-[#1F1E1C]'
+                          }`}
+                        >
+                          {n}x
+                        </button>
+                      ))}
+                    </div>
                   </div>
+
+                  <label className="block">
+                    <span className="mono text-[10px] font-semibold uppercase tracking-wider text-[#6B6F76]">
+                      Window (sec)
+                    </span>
+                    <input
+                      type="number"
+                      min={10}
+                      required
+                      value={formWindowSec}
+                      onChange={(e) => setFormWindowSec(Number(e.target.value) || 60)}
+                      className="mono mt-1.5 w-full border border-[#DAD6CD] bg-[#FBF6ED] px-3 py-2 text-xs outline-none focus:border-[#3A4FD1]"
+                    />
+                  </label>
                 </div>
 
-                <label className="block">
-                  <span className="mono text-[11px] font-semibold uppercase tracking-wider text-[#6B6F76]">
-                    Allowed Seller Origin
-                  </span>
-                  <input
-                    type="url"
-                    required
-                    value={formAllowedOrigin}
-                    onChange={(e) => setFormAllowedOrigin(e.target.value)}
-                    className="mono mt-2 w-full border border-[#DAD6CD] bg-[#FBF6ED] px-3.5 py-2.5 text-sm outline-none focus:border-[#3A4FD1]"
-                  />
-                </label>
-
-                <label className="flex items-center gap-3 border border-[#DAD6CD] bg-[#FBF6ED] p-4 text-sm">
+                <label className="flex items-center gap-3 border border-[#DAD6CD] bg-[#FBF6ED] p-3.5 text-xs sm:text-sm">
                   <input
                     type="checkbox"
                     checked={formTripOnScope}
                     onChange={(e) => setFormTripOnScope(e.target.checked)}
                     className="h-4 w-4 accent-[#3A4FD1]"
                   />
-                  <span>Freeze the entire agent immediately if it tries calling an unapproved domain</span>
+                  <span>Freeze the entire agent immediately if it calls an unapproved domain</span>
                 </label>
+              </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                  <span className="mono text-[11px] text-[#6B6F76]">
-                    Registers on Concordium &lt;13230, 0&gt; automatically
-                  </span>
-                  <button
-                    type="submit"
-                    disabled={busyAction !== null}
-                    className="inline-flex h-11 items-center gap-2 rounded-full bg-[#3A4FD1] px-7 text-sm font-medium text-white transition-colors hover:bg-[#3245AC] disabled:opacity-60"
-                  >
-                    {busyAction === 'create' ? (
-                      <>
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        Signing &amp; Registering...
-                      </>
-                    ) : (
-                      <>
-                        <Check className="h-4 w-4" />
-                        Arm Fuse &amp; Get API Key
-                      </>
-                    )}
-                  </button>
+              {/* Right 5 cols: Live Breaker Blueprint Preview + Submit */}
+              <div className="lg:col-span-5">
+                <div className="corner-ticks sticky top-6 border border-[#1F1E1C] bg-[#1F1E1C] text-[#F3F1EC] shadow-[3px_3px_0px_#3A4FD1]">
+                  <div className="corner-ticks-bottom p-6 sm:p-7">
+                    <div className="mono flex items-center justify-between border-b border-white/15 pb-3 text-[10px] font-semibold uppercase tracking-widest text-white/75">
+                      <span>BREAKER BLUEPRINT</span>
+                      <span className="bg-[#3A4FD1] px-2 py-0.5 text-white">READY TO ARM</span>
+                    </div>
+
+                    {/* Visual Wire Diagram */}
+                    <div className="my-6 flex items-center justify-between gap-2 border border-white/15 bg-white/5 p-3.5 text-center">
+                      <div className="min-w-0 flex-1 border border-white/15 bg-white/5 p-2">
+                        <div className="mono text-[9px] text-white/55">AI AGENT</div>
+                        <div className="mono truncate text-[11px] font-semibold text-white">{boundAgentToken}</div>
+                      </div>
+                      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#4C93C9]" />
+                      <div className="border border-[#3A4FD1] bg-[#3A4FD1]/25 px-2.5 py-2">
+                        <div className="mono text-[9px] text-[#C9D6FE]">FUSE</div>
+                        <div className="mono text-[10px] font-bold text-white">GUARD</div>
+                      </div>
+                      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#6E8A6A]" />
+                      <div className="min-w-0 flex-1 border border-white/15 bg-white/5 p-2">
+                        <div className="mono text-[9px] text-white/55">CHAIN</div>
+                        <div className="mono text-[11px] font-semibold text-[#DEF2DB]">
+                          &lt;{sandboxInfo?.contractAddress?.index ?? '13230'},0&gt;
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Live Readout Rows */}
+                    <div className="mono divide-y divide-white/10 text-xs">
+                      <div className="flex justify-between py-2.5">
+                        <span className="text-white/60">Max per payment</span>
+                        <span className="font-semibold text-white">{formatMicroUnits(formMaxPerTx || '0', formAsset)}</span>
+                      </div>
+                      <div className="flex justify-between py-2.5">
+                        <span className="text-white/60">Total budget cap</span>
+                        <span className="font-semibold text-[#C9D6FE]">{formatMicroUnits(formMaxTotal || '0', formAsset)}</span>
+                      </div>
+                      <div className="flex justify-between py-2.5">
+                        <span className="text-white/60">Ask human above</span>
+                        <span className="font-semibold text-[#FFE7C7]">
+                          {formStepUp ? formatMicroUnits(formStepUp, formAsset) : 'Disabled'}
+                        </span>
+                      </div>
+                      <div className="flex justify-between py-2.5">
+                        <span className="text-white/60">Velocity limit</span>
+                        <span className="font-semibold text-white">{formMaxTxCount} tx / {formWindowSec}s</span>
+                      </div>
+                      <div className="flex justify-between py-2.5">
+                        <span className="text-white/60">CIS-8004 Firewall</span>
+                        <span className="font-semibold text-[#DEF2DB]">Strict + Zero-Key</span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={busyAction !== null}
+                      className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#3A4FD1] px-6 text-sm font-semibold text-white transition-colors hover:bg-white hover:text-[#1F1E1C] disabled:opacity-60"
+                    >
+                      {busyAction === 'create' ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Signing &amp; Registering...
+                        </>
+                      ) : (
+                        <>
+                          <Check className="h-4 w-4" />
+                          Arm Fuse &amp; Get API Key
+                        </>
+                      )}
+                    </button>
+
+                    <p className="mono mt-3 text-center text-[10px] text-white/50">
+                      Registers on Concordium Testnet &amp; mints one-time fuse_sk_...
+                    </p>
+                  </div>
                 </div>
-              </form>
-            </div>
+              </div>
+            </form>
           )}
 
           {/* ================= CONNECT & MCP ================= */}
           {activeTab === 'connect' && (
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-              {/* Key & Identity Card */}
-              <div className="space-y-4 border border-[#1F1E1C] bg-[#FFFFFF] p-6 shadow-[3px_3px_0px_#3A4FD1] lg:col-span-5">
-                <h2 className="font-display text-xl font-medium tracking-[-0.02em]">
-                  Agent Identity &amp; Key
-                </h2>
-                <p className="text-sm text-[#6B6F76]">
-                  Every command you copy here is locked to one Fuse. That&apos;s how the console knows which agent is calling — and how Kill Switch freezes its tools immediately.
-                </p>
-
-                <div className="space-y-3 pt-2">
-                  <div className="border border-[#DAD6CD] bg-[#FBF6ED] p-3.5">
-                    <div className="mono flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#6B6F76]">
-                      <span>FUSE_ID</span>
-                      {selectedFuseId && (
-                        <button
-                          type="button"
-                          onClick={() => copyText('fuseId', selectedFuseId)}
-                          className="text-[#3A4FD1] hover:underline"
-                        >
-                          {copiedId === 'fuseId' ? 'Copied!' : 'Copy'}
-                        </button>
-                      )}
+            <div className="space-y-5">
+              {/* Top 3-Step Pipeline Strip */}
+              <div className="grid grid-cols-1 gap-px border border-[#DAD6CD] bg-[#DAD6CD] sm:grid-cols-3">
+                {[
+                  ['01 · YOUR AI AGENT', 'Claude, Cursor, or custom script sends tool & payment requests'],
+                  ['02 · FUSE WRAP / PROXY', 'Authenticates bearer key, checks budget & CIS-8004 seller'],
+                  ['03 · CUSTODY VAULT', 'Signs on Concordium only if armed & within rules — 0 keys exposed'],
+                ].map(([title, desc]) => (
+                  <div key={title} className="bg-[#FBF6ED] p-4">
+                    <div className="mono text-[10px] font-bold uppercase tracking-wider text-[#3A4FD1]">
+                      {title}
                     </div>
-                    <div className="mono mt-1 break-all text-xs font-semibold">
-                      {selectedFuseId ?? 'Create a Fuse first'}
-                    </div>
+                    <p className="mt-1 text-xs text-[#54524E]">{desc}</p>
                   </div>
-
-                  <div className="border border-[#3A4FD1] bg-[#E4EBFE]/55 p-3.5">
-                    <div className="mono flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#3245AC]">
-                      <span>FUSE_API_KEY (No wallet keys inside)</span>
-                      {currentApiKey && (
-                        <button
-                          type="button"
-                          onClick={() => copyText('apiKey', currentApiKey)}
-                          className="text-[#3A4FD1] hover:underline"
-                        >
-                          {copiedId === 'apiKey' ? 'Copied!' : 'Copy'}
-                        </button>
-                      )}
-                    </div>
-                    <input
-                      type="text"
-                      value={manualApiKey || currentApiKey}
-                      onChange={(e) => setManualApiKey(e.target.value)}
-                      placeholder="fuse_sk_... (minted on New Fuse)"
-                      className="mono mt-1.5 w-full border border-[#C9D6FE] bg-white px-2.5 py-1.5 text-xs outline-none focus:border-[#3A4FD1]"
-                    />
-                  </div>
-                </div>
+                ))}
               </div>
 
-              {/* Ready-to-Paste Setup Snippets */}
-              <div className="border border-[#1F1E1C] bg-[#1F1E1C] p-6 text-[#F3F1EC] lg:col-span-7">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
-                  <div className="inline-flex rounded-full bg-white/10 p-1">
-                    {(
-                      [
-                        ['wrap', 'fuse wrap (Any MCP)'],
-                        ['claude', 'Claude / Cursor JSON'],
-                        ['sdk', 'Agent SDK'],
-                      ] as const
-                    ).map(([id, label]) => (
-                      <button
-                        key={id}
-                        type="button"
-                        onClick={() => setSnippetTab(id)}
-                        className={`rounded-full px-3.5 py-1 text-xs font-medium transition-colors ${
-                          snippetTab === id ? 'bg-[#3A4FD1] text-white' : 'text-white/70 hover:text-white'
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                {/* Key & Identity Card */}
+                <div className="space-y-4 border border-[#1F1E1C] bg-[#FFFFFF] p-6 shadow-[3px_3px_0px_#3A4FD1] lg:col-span-5">
+                  <h2 className="font-display text-xl font-medium tracking-[-0.02em]">
+                    Agent Identity &amp; Key
+                  </h2>
+                  <p className="text-sm text-[#6B6F76]">
+                    Every command you copy here is locked to one Fuse. That&apos;s how the console knows which agent is calling — and how Kill Switch freezes its tools immediately.
+                  </p>
 
-                  <button
-                    type="button"
-                    onClick={() =>
-                      copyText(
-                        'snippet',
-                        snippetTab === 'wrap'
-                          ? wrapSnippet
-                          : snippetTab === 'claude'
-                            ? claudeSnippet
-                            : sdkSnippet,
-                      )
-                    }
-                    className="mono inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-[11px] font-semibold text-[#1F1E1C] transition-colors hover:bg-[#E4EBFE]"
-                  >
-                    {copiedId === 'snippet' ? <Check className="h-3.5 w-3.5 text-[#6E8A6A]" /> : <Copy className="h-3.5 w-3.5" />}
-                    {copiedId === 'snippet' ? 'Copied' : 'Copy'}
-                  </button>
+                  <div className="space-y-3 pt-2">
+                    <div className="border border-[#DAD6CD] bg-[#FBF6ED] p-3.5">
+                      <div className="mono flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#6B6F76]">
+                        <span>FUSE_ID</span>
+                        {selectedFuseId && (
+                          <button
+                            type="button"
+                            onClick={() => copyText('fuseId', selectedFuseId)}
+                            className="text-[#3A4FD1] hover:underline"
+                          >
+                            {copiedId === 'fuseId' ? 'Copied!' : 'Copy'}
+                          </button>
+                        )}
+                      </div>
+                      <div className="mono mt-1 break-all text-xs font-semibold">
+                        {selectedFuseId ?? 'Create a Fuse first'}
+                      </div>
+                    </div>
+
+                    <div className="border border-[#3A4FD1] bg-[#E4EBFE]/55 p-3.5">
+                      <div className="mono flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#3245AC]">
+                        <span>FUSE_API_KEY (No wallet keys inside)</span>
+                        {currentApiKey && (
+                          <button
+                            type="button"
+                            onClick={() => copyText('apiKey', currentApiKey)}
+                            className="text-[#3A4FD1] hover:underline"
+                          >
+                            {copiedId === 'apiKey' ? 'Copied!' : 'Copy'}
+                          </button>
+                        )}
+                      </div>
+                      <input
+                        type="text"
+                        value={manualApiKey || currentApiKey}
+                        onChange={(e) => setManualApiKey(e.target.value)}
+                        placeholder="fuse_sk_... (minted on New Fuse)"
+                        className="mono mt-1.5 w-full border border-[#C9D6FE] bg-white px-2.5 py-1.5 text-xs outline-none focus:border-[#3A4FD1]"
+                      />
+                    </div>
+                  </div>
                 </div>
 
-                <pre className="mono mt-4 overflow-x-auto text-xs leading-relaxed text-[#E4EBFE]">
-                  {snippetTab === 'wrap'
-                    ? wrapSnippet
-                    : snippetTab === 'claude'
-                      ? claudeSnippet
-                      : sdkSnippet}
-                </pre>
+                {/* Ready-to-Paste Setup Snippets */}
+                <div className="border border-[#1F1E1C] bg-[#1F1E1C] p-6 text-[#F3F1EC] lg:col-span-7">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+                    <div className="inline-flex rounded-full bg-white/10 p-1">
+                      {(
+                        [
+                          ['wrap', 'fuse wrap (Any MCP)'],
+                          ['claude', 'Claude / Cursor JSON'],
+                          ['sdk', 'Agent SDK'],
+                        ] as const
+                      ).map(([id, label]) => (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => setSnippetTab(id)}
+                          className={`rounded-full px-3.5 py-1 text-xs font-medium transition-colors ${
+                            snippetTab === id ? 'bg-[#3A4FD1] text-white' : 'text-white/70 hover:text-white'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        copyText(
+                          'snippet',
+                          snippetTab === 'wrap'
+                            ? wrapSnippet
+                            : snippetTab === 'claude'
+                              ? claudeSnippet
+                              : sdkSnippet,
+                        )
+                      }
+                      className="mono inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-[11px] font-semibold text-[#1F1E1C] transition-colors hover:bg-[#E4EBFE]"
+                    >
+                      {copiedId === 'snippet' ? <Check className="h-3.5 w-3.5 text-[#6E8A6A]" /> : <Copy className="h-3.5 w-3.5" />}
+                      {copiedId === 'snippet' ? 'Copied' : 'Copy'}
+                    </button>
+                  </div>
+
+                  <pre className="mono mt-4 overflow-x-auto text-xs leading-relaxed text-[#E4EBFE]">
+                    {snippetTab === 'wrap'
+                      ? wrapSnippet
+                      : snippetTab === 'claude'
+                        ? claudeSnippet
+                        : sdkSnippet}
+                  </pre>
+                </div>
               </div>
             </div>
           )}
 
-          {/* ================= APPROVALS QUEUE ================= */}
+          {/* ================= APPROVALS QUEUE (8/4 SPLIT) ================= */}
           {activeTab === 'approvals' && (
-            <div className="space-y-4">
-              <div className="border border-[#DAD6CD] bg-[#FFFFFF] p-6">
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+              <div className="border border-[#DAD6CD] bg-[#FFFFFF] p-6 lg:col-span-8">
                 <h2 className="font-display text-xl font-medium tracking-[-0.02em]">
                   Human Approvals ({pendingApprovals.length} waiting)
                 </h2>
@@ -1629,7 +1841,7 @@ export function FuseConsole() {
 
                 <div className="mt-6 space-y-3">
                   {pendingApprovals.length === 0 ? (
-                    <div className="border border-dashed border-[#DAD6CD] bg-[#FBF6ED] p-10 text-center text-sm text-[#6B6F76]">
+                    <div className="border border-dashed border-[#DAD6CD] bg-[#FBF6ED] p-12 text-center text-sm text-[#6B6F76]">
                       No requests waiting right now. Trigger an over-threshold request in Attack Lab to test step-up approvals.
                     </div>
                   ) : (
@@ -1676,41 +1888,61 @@ export function FuseConsole() {
                 </div>
               </div>
 
-              {resolvedApprovals.length > 0 && (
+              <div className="space-y-4 lg:col-span-4">
+                <div className="border border-[#1F1E1C] bg-[#FBF6ED] p-6 shadow-[3px_3px_0px_#E0A23A]">
+                  <span className="mono text-[10px] font-bold uppercase tracking-widest text-[#6F4A03]">
+                    STEP-UP RULE
+                  </span>
+                  <h3 className="font-display mt-2 text-lg font-semibold">
+                    {policy?.stepUpThresholdAmount
+                      ? `Paused above ${formatMicroUnits(policy.stepUpThresholdAmount, policy.asset)}`
+                      : 'No step-up threshold set'}
+                  </h3>
+                  <p className="mt-2 text-xs leading-relaxed text-[#54524E]">
+                    Approvals require your operator signature and are single-use (`CONSUMED` after settlement). Denied requests lock out retries with `403`.
+                  </p>
+                </div>
+
                 <div className="border border-[#DAD6CD] bg-[#FFFFFF] p-6">
                   <h3 className="mono text-xs font-semibold uppercase tracking-wider text-[#6B6F76]">
-                    Past Decisions
+                    Past Decisions ({resolvedApprovals.length})
                   </h3>
-                  <div className="mt-3 divide-y divide-[#DAD6CD]">
-                    {resolvedApprovals.map((app) => (
-                      <div key={app.approvalId} className="flex items-center justify-between py-3 text-xs">
-                        <span className="mono truncate">{app.targetUrl}</span>
-                        <span className="mono font-bold uppercase text-[#54524E]">{app.status}</span>
-                      </div>
-                    ))}
-                  </div>
+                  {resolvedApprovals.length === 0 ? (
+                    <p className="mt-3 text-xs text-[#6B6F76]">No past approvals recorded for this Fuse yet.</p>
+                  ) : (
+                    <div className="mt-3 divide-y divide-[#DAD6CD]">
+                      {resolvedApprovals.map((app) => (
+                        <div key={app.approvalId} className="flex items-center justify-between py-3 text-xs">
+                          <span className="mono truncate pr-2">{app.targetUrl}</span>
+                          <span className="mono shrink-0 font-bold uppercase text-[#54524E]">{app.status}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              )}
+              </div>
             </div>
           )}
 
           {/* ================= ATTACK LAB ================= */}
           {activeTab === 'attacks' && (
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-              <div className="space-y-3 border border-[#DAD6CD] bg-[#FFFFFF] p-6 lg:col-span-5">
-                <h2 className="font-display text-xl font-medium tracking-[-0.02em]">
-                  Attack Lab
-                </h2>
-                <p className="text-sm text-[#6B6F76]">
-                  Fire real requests through <span className="mono text-xs">/api/proxy/fetch</span> using your selected Fuse&apos;s API key.
-                </p>
+              <div className="space-y-4 border border-[#DAD6CD] bg-[#FFFFFF] p-6 lg:col-span-5">
+                <div>
+                  <h2 className="font-display text-xl font-medium tracking-[-0.02em]">
+                    Attack Lab
+                  </h2>
+                  <p className="mt-1 text-sm text-[#6B6F76]">
+                    Fire real requests through <span className="mono text-xs">/api/proxy/fetch</span> using your selected Fuse&apos;s API key.
+                  </p>
+                </div>
 
                 {!selectedFuseId || !currentApiKey ? (
                   <div className="border border-[#E0A23A] bg-[#FFE7C7]/50 p-4 text-xs text-[#6F4A03]">
                     Create a Fuse or paste its <span className="mono font-semibold">fuse_sk_...</span> API key in Connect &amp; MCP first.
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 gap-2.5 pt-2">
+                  <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
                     <button
                       type="button"
                       disabled={busyAction !== null}
@@ -1723,13 +1955,13 @@ export function FuseConsole() {
                           });
                         })
                       }
-                      className="flex items-center justify-between border border-[#6E8A6A] bg-[#DEF2DB]/60 p-4 text-left transition-colors hover:bg-[#DEF2DB]"
+                      className="flex flex-col justify-between border border-[#6E8A6A] bg-[#DEF2DB]/60 p-4 text-left transition-colors hover:bg-[#DEF2DB]"
                     >
-                      <div>
-                        <div className="text-sm font-semibold text-[#2E402C]">Safe Verified Payment</div>
-                        <div className="text-xs text-[#2E402C]/80">Pays verified CIS-8004 seller (0.01 CCD)</div>
-                      </div>
                       <Zap className="h-4 w-4 text-[#2E402C]" />
+                      <div className="mt-4">
+                        <div className="text-sm font-semibold text-[#2E402C]">Safe Payment</div>
+                        <div className="mt-0.5 text-xs text-[#2E402C]/80">Verified CIS-8004 seller</div>
+                      </div>
                     </button>
 
                     <button
@@ -1744,13 +1976,13 @@ export function FuseConsole() {
                           });
                         })
                       }
-                      className="flex items-center justify-between border border-[#C23B3B] bg-[#FFE4E1]/70 p-4 text-left transition-colors hover:bg-[#FFE4E1]"
+                      className="flex flex-col justify-between border border-[#C23B3B] bg-[#FFE4E1]/70 p-4 text-left transition-colors hover:bg-[#FFE4E1]"
                     >
-                      <div>
-                        <div className="text-sm font-semibold text-[#912727]">Prompt-Injection Scam Trap</div>
-                        <div className="text-xs text-[#912727]/80">Rogue payTo trips firewall &amp; freezes agent</div>
-                      </div>
                       <OctagonAlert className="h-4 w-4 text-[#C23B3B]" />
+                      <div className="mt-4">
+                        <div className="text-sm font-semibold text-[#912727]">Scam Trap</div>
+                        <div className="mt-0.5 text-xs text-[#912727]/80">Rogue payTo trips fuse</div>
+                      </div>
                     </button>
 
                     <button
@@ -1765,26 +1997,26 @@ export function FuseConsole() {
                           });
                         })
                       }
-                      className="flex items-center justify-between border border-[#E0A23A] bg-[#FFE7C7]/70 p-4 text-left transition-colors hover:bg-[#FFE7C7]"
+                      className="flex flex-col justify-between border border-[#E0A23A] bg-[#FFE7C7]/70 p-4 text-left transition-colors hover:bg-[#FFE7C7]"
                     >
-                      <div>
-                        <div className="text-sm font-semibold text-[#6F4A03]">Over-Budget Spike</div>
-                        <div className="text-xs text-[#6F4A03]/80">Requests 999 CCD above hard cap</div>
-                      </div>
                       <Zap className="h-4 w-4 text-[#6F4A03]" />
+                      <div className="mt-4">
+                        <div className="text-sm font-semibold text-[#6F4A03]">Over-Budget</div>
+                        <div className="mt-0.5 text-xs text-[#6F4A03]/80">Requests 999 CCD spike</div>
+                      </div>
                     </button>
 
                     <button
                       type="button"
                       disabled={busyAction !== null}
                       onClick={handleRunVelocityBurst}
-                      className="flex items-center justify-between border border-[#DAD6CD] bg-[#FBF6ED] p-4 text-left transition-colors hover:border-[#1F1E1C]"
+                      className="flex flex-col justify-between border border-[#DAD6CD] bg-[#FBF6ED] p-4 text-left transition-colors hover:border-[#1F1E1C]"
                     >
-                      <div>
-                        <div className="text-sm font-semibold">Runaway Loop Burst (3x)</div>
-                        <div className="text-xs text-[#6B6F76]">Simulates rapid-fire requests against velocity cap</div>
-                      </div>
                       <RefreshCw className="h-4 w-4 text-[#3A4FD1]" />
+                      <div className="mt-4">
+                        <div className="text-sm font-semibold">3x Burst Loop</div>
+                        <div className="mt-0.5 text-xs text-[#6B6F76]">Tests velocity cap</div>
+                      </div>
                     </button>
                   </div>
                 )}
@@ -1796,7 +2028,7 @@ export function FuseConsole() {
                 </div>
                 <div className="space-y-2.5">
                   {runnerLogs.length === 0 ? (
-                    <div className="mono py-12 text-center text-xs text-white/45">
+                    <div className="mono py-14 text-center text-xs text-white/45">
                       Run any test on the left to inspect live HTTP &amp; Concordium responses.
                     </div>
                   ) : (
