@@ -19,6 +19,8 @@ import {
   Loader2,
   LogOut,
   OctagonAlert,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   PlusCircle,
   RefreshCw,
@@ -73,6 +75,7 @@ export function FuseConsole() {
   const [runnerLogs, setRunnerLogs] = useState<AttackRunnerEntry[]>([]);
 
   const [activeTab, setActiveTab] = useState<ConsoleTab>('overview');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -708,16 +711,48 @@ export function FuseConsole() {
         aria-hidden="true"
       />
 
-      {/* FLOATING LEFT ICON DOCK (Desktop) */}
-      <aside className="fixed top-5 bottom-5 left-5 z-40 hidden w-14 flex-col items-center justify-between rounded-2xl border border-[#DAD6CD] bg-[#FFFFFF]/90 py-3.5 shadow-sm backdrop-blur-md md:flex">
-        <div className="flex flex-col items-center gap-3">
-          <Link href="/" title="Fuse Home" className="overflow-hidden rounded-lg transition-transform hover:scale-105">
-            <img src="/logo.png" alt="Fuse" className="h-8 w-8 object-cover" />
-          </Link>
+      {/* FLOATING LEFT DOCK (Desktop) */}
+      <aside
+        className={`fixed top-5 bottom-5 left-5 z-40 hidden flex-col justify-between rounded-2xl border border-[#DAD6CD] bg-[#FFFFFF]/90 py-3.5 shadow-sm backdrop-blur-md transition-all duration-300 ease-out md:flex ${
+          sidebarOpen ? 'w-56 items-stretch px-3' : 'w-14 items-center'
+        }`}
+      >
+        <div className={`flex flex-col gap-3 ${sidebarOpen ? 'items-stretch' : 'items-center'}`}>
+          {sidebarOpen ? (
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(false)}
+              title="Collapse sidebar"
+              className="flex items-center justify-between rounded-xl px-1.5 py-1 transition-colors hover:bg-[#EFEBE2]"
+            >
+              <span className="flex items-center gap-2.5">
+                <img src="/logo.png" alt="Fuse" className="h-8 w-8 rounded-lg object-cover" />
+                <span className="font-display text-base font-semibold tracking-[-0.02em] text-[#1F1E1C]">
+                  Fuse
+                </span>
+              </span>
+              <PanelLeftClose className="h-4 w-4 text-[#6B6F76]" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              title="Expand sidebar"
+              className="group relative flex h-9 w-9 items-center justify-center rounded-lg transition-transform hover:scale-105"
+            >
+              <img src="/logo.png" alt="Expand sidebar" className="h-8 w-8 rounded-lg object-cover" />
+              <span className="pointer-events-none absolute -right-1 -bottom-1 flex h-4 w-4 items-center justify-center rounded-md border border-[#DAD6CD] bg-[#FFFFFF] text-[#1F1E1C] opacity-0 shadow-xs transition-opacity group-hover:opacity-100">
+                <PanelLeftOpen className="h-2.5 w-2.5" />
+              </span>
+              <span className="mono pointer-events-none absolute left-13 z-50 hidden whitespace-nowrap rounded-lg bg-[#1F1E1C] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-white opacity-0 shadow-md transition-opacity group-hover:opacity-100 md:block">
+                Expand sidebar
+              </span>
+            </button>
+          )}
 
-          <div className="h-px w-7 bg-[#DAD6CD]" />
+          <div className={`h-px bg-[#DAD6CD] ${sidebarOpen ? 'w-full' : 'w-7'}`} />
 
-          <nav className="flex flex-col items-center gap-1.5">
+          <nav className={`flex flex-col gap-1.5 ${sidebarOpen ? 'items-stretch' : 'items-center'}`}>
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
@@ -726,23 +761,37 @@ export function FuseConsole() {
                   key={item.id}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
-                  title={item.label}
-                  className={`group relative flex h-10 w-10 items-center justify-center rounded-xl transition-all ${
+                  title={sidebarOpen ? undefined : item.label}
+                  className={`group relative flex h-10 items-center rounded-xl transition-all ${
+                    sidebarOpen ? 'w-full justify-between px-3' : 'w-10 justify-center'
+                  } ${
                     active
                       ? 'bg-[#3A4FD1] text-white shadow-sm'
                       : 'text-[#6B6F76] hover:bg-[#EFEBE2] hover:text-[#1F1E1C]'
                   }`}
                 >
-                  <Icon className="h-4 w-4" />
-                  {item.badge && item.badge > 0 ? (
-                    <span className="mono absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#E0A23A] px-1 text-[9px] font-bold text-[#1F1E1C]">
-                      {item.badge}
-                    </span>
-                  ) : null}
-                  {/* Floating hover pill tooltip */}
-                  <span className="mono pointer-events-none absolute left-13 z-50 hidden whitespace-nowrap rounded-lg bg-[#1F1E1C] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-white opacity-0 shadow-md transition-opacity group-hover:opacity-100 md:block">
-                    {item.label}
+                  <span className="flex items-center gap-3">
+                    <Icon className="h-4 w-4 shrink-0" />
+                    {sidebarOpen && (
+                      <span className="truncate text-xs font-medium">{item.label}</span>
+                    )}
                   </span>
+                  {item.badge && item.badge > 0 ? (
+                    sidebarOpen ? (
+                      <span className="mono flex h-5 min-w-5 items-center justify-center rounded-full bg-[#E0A23A] px-1.5 text-[10px] font-bold text-[#1F1E1C]">
+                        {item.badge}
+                      </span>
+                    ) : (
+                      <span className="mono absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#E0A23A] px-1 text-[9px] font-bold text-[#1F1E1C]">
+                        {item.badge}
+                      </span>
+                    )
+                  ) : null}
+                  {!sidebarOpen && (
+                    <span className="mono pointer-events-none absolute left-13 z-50 hidden whitespace-nowrap rounded-lg bg-[#1F1E1C] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-white opacity-0 shadow-md transition-opacity group-hover:opacity-100 md:block">
+                      {item.label}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -752,13 +801,18 @@ export function FuseConsole() {
         <button
           type="button"
           onClick={handleSignOut}
-          title="Sign out"
-          className="group relative flex h-10 w-10 items-center justify-center rounded-xl text-[#6B6F76] transition-colors hover:bg-[#FFE4E1] hover:text-[#C23B3B]"
+          title={sidebarOpen ? undefined : 'Sign out'}
+          className={`group relative flex h-10 items-center rounded-xl text-[#6B6F76] transition-colors hover:bg-[#FFE4E1] hover:text-[#C23B3B] ${
+            sidebarOpen ? 'w-full gap-3 px-3' : 'w-10 justify-center'
+          }`}
         >
-          <LogOut className="h-4 w-4" />
-          <span className="mono pointer-events-none absolute left-13 z-50 hidden whitespace-nowrap rounded-lg bg-[#1F1E1C] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-white opacity-0 shadow-md transition-opacity group-hover:opacity-100 md:block">
-            Sign out
-          </span>
+          <LogOut className="h-4 w-4 shrink-0" />
+          {sidebarOpen && <span className="text-xs font-medium">Sign out</span>}
+          {!sidebarOpen && (
+            <span className="mono pointer-events-none absolute left-13 z-50 hidden whitespace-nowrap rounded-lg bg-[#1F1E1C] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-white opacity-0 shadow-md transition-opacity group-hover:opacity-100 md:block">
+              Sign out
+            </span>
+          )}
         </button>
       </aside>
 
@@ -796,7 +850,11 @@ export function FuseConsole() {
       </nav>
 
       {/* MAIN CONTENT SHELL */}
-      <div className="relative z-10 mx-auto max-w-[1320px] px-4 pt-5 sm:px-8 md:pl-24">
+      <div
+        className={`relative z-10 mx-auto max-w-[1320px] px-4 pt-5 transition-[padding] duration-300 ease-out sm:px-8 ${
+          sidebarOpen ? 'md:pl-68' : 'md:pl-24'
+        }`}
+      >
         {/* TOP TACTILE PILL BAR */}
         <header className="flex flex-wrap items-center justify-between gap-3 pb-6">
           <div className="flex flex-wrap items-center gap-2">
