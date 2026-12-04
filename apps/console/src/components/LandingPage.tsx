@@ -63,6 +63,59 @@ function Reveal({
   );
 }
 
+/** Counts up to `to` once the number scrolls into view */
+function CountUp({
+  to,
+  suffix = '',
+  durationMs = 1400,
+}: {
+  to: number;
+  suffix?: string;
+  durationMs?: number;
+}) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [value, setValue] = useState(0);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce || typeof IntersectionObserver === 'undefined') {
+      setValue(to);
+      return;
+    }
+
+    let raf = 0;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return;
+        observer.disconnect();
+        const start = performance.now();
+        const tick = (now: number) => {
+          const t = Math.min(1, (now - start) / durationMs);
+          const eased = 1 - Math.pow(1 - t, 3);
+          setValue(Math.round(to * eased));
+          if (t < 1) raf = requestAnimationFrame(tick);
+        };
+        raf = requestAnimationFrame(tick);
+      },
+      { threshold: 0.4 },
+    );
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(raf);
+    };
+  }, [to, durationMs]);
+
+  return (
+    <span ref={ref}>
+      {value.toLocaleString('en-US')}
+      {suffix}
+    </span>
+  );
+}
+
 type FeatureKey = 'scams' | 'limits' | 'killswitch';
 type FlowScenarioKey = 'settled' | 'injection' | 'stepup' | 'kill';
 type HeroDemoState = 'armed' | 'paid' | 'tripped' | 'killed';
@@ -238,6 +291,68 @@ function GridDividerBand({
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/** Animated pixel horizon: blocks rise into place, sparkles twinkle, a scanner sweeps across */
+function PixelHorizonArt() {
+  const blocks: Array<[number, number, number, number, string]> = [
+    [40, 48, 90, 28, '#3A4FD1'],
+    [70, 28, 40, 20, '#3A4FD1'],
+    [130, 60, 60, 16, '#4C93C9'],
+    [240, 62, 80, 14, '#E2664B'],
+    [260, 50, 35, 12, '#E0A23A'],
+    [410, 42, 120, 34, '#3A4FD1'],
+    [445, 20, 55, 22, '#3A4FD1'],
+    [465, 6, 20, 14, '#E0A23A'],
+    [650, 56, 110, 20, '#6E8A6A'],
+    [680, 38, 50, 18, '#6E8A6A'],
+    [760, 64, 60, 12, '#E2664B'],
+    [900, 36, 140, 40, '#E2664B'],
+    [935, 18, 65, 18, '#E2664B'],
+    [955, 6, 24, 12, '#FFE7C7'],
+    [1080, 54, 80, 22, '#3A4FD1'],
+    [1105, 38, 35, 16, '#4C93C9'],
+  ];
+  const sparkles: Array<[number, number, string]> = [
+    [180, 24, '#3A4FD1'],
+    [360, 32, '#E2664B'],
+    [605, 22, '#4C93C9'],
+    [835, 28, '#E0A23A'],
+    [1040, 18, '#6E8A6A'],
+  ];
+
+  return (
+    <div className="pointer-events-none relative select-none overflow-hidden" aria-hidden="true">
+      <svg viewBox="0 0 1200 110" className="h-14 w-full sm:h-24" preserveAspectRatio="none">
+        <rect x="0" y="76" width="1200" height="34" fill="#1F1E1C" />
+        {blocks.map(([x, y, w, h, fill], i) => (
+          <rect
+            key={i}
+            x={x}
+            y={y}
+            width={w}
+            height={h}
+            fill={fill}
+            className="pixel-rise"
+            style={{ animationDelay: `${300 + i * 70}ms` }}
+          />
+        ))}
+        {sparkles.map(([x, y, fill], i) => (
+          <rect
+            key={i}
+            x={x}
+            y={y}
+            width="8"
+            height="8"
+            fill={fill}
+            className="pixel-twinkle"
+            style={{ animationDelay: `${i * 450}ms` }}
+          />
+        ))}
+        <rect x="0" y="76" width="60" height="3" fill="#E0A23A" className="pixel-scan" />
+      </svg>
     </div>
   );
 }
@@ -503,8 +618,25 @@ export function LandingPage() {
             </div>
           </div>
 
+          {/* Floating pixel chips over the artwork (desktop) */}
+          <div className="pointer-events-none absolute top-24 right-10 z-10 hidden lg:block" aria-hidden="true">
+            <div className="animate-cursor-float mono border border-[#1F1E1C] bg-[#FBF6ED] px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-[#1F1E1C] shadow-[3px_3px_0px_#3A4FD1]">
+              AI AGENT · NO KEY
+            </div>
+          </div>
+          <div className="pointer-events-none absolute right-32 bottom-44 z-10 hidden lg:block" aria-hidden="true">
+            <div className="animate-chip-pop mono border border-[#C23B3B] bg-[#FFE4E1] px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-[#C23B3B] shadow-[3px_3px_0px_#C23B3B]">
+              SCAM BLOCKED · 0.00 CCD
+            </div>
+          </div>
+
+          {/* Animated Pixel Horizon */}
+          <div className="relative z-10 mt-12">
+            <PixelHorizonArt />
+          </div>
+
           {/* Bottom Anchor Row with Scroll Cue */}
-          <div className="relative z-10 mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-[#1F1E1C]/15 pt-5">
+          <div className="relative z-10 mt-0 flex flex-wrap items-center justify-between gap-4 border-t border-[#1F1E1C]/15 pt-5">
             <span className="mono text-[11px] font-semibold uppercase tracking-widest text-[#1F1E1C]/75">
               ZERO-KEY CUSTODY · CONCORDIUM SMART CONTRACT
             </span>
@@ -748,7 +880,7 @@ export function LandingPage() {
                   <ArrowRight className="h-3.5 w-3.5 text-[#4C93C9] transition-transform duration-300 group-hover:translate-x-1" />
                 </div>
                 <div className="font-display mt-5 text-xl font-semibold text-[#1F1E1C] sm:text-2xl">
-                  1,722+ Agents
+                  <CountUp to={1722} suffix="+ Agents" />
                 </div>
                 <div className="mono mt-2 text-xs text-[#4C93C9]">Checked before every pay</div>
               </Link>
@@ -938,9 +1070,11 @@ export function LandingPage() {
               {SAFETY_CARDS.map((card) => (
                 <div
                   key={card.title}
-                  className="flex flex-col justify-between bg-[#F3F1EC] p-9 transition-colors duration-300 hover:bg-[#FFFFFF] sm:p-12"
+                  className="group flex flex-col justify-between bg-[#F3F1EC] p-9 transition-colors duration-300 hover:bg-[#FFFFFF] sm:p-12"
                 >
-                  <div className="mb-9">{card.wireframe}</div>
+                  <div className="mb-9 origin-left transition-transform duration-500 ease-out group-hover:-translate-y-1 group-hover:scale-[1.04]">
+                    {card.wireframe}
+                  </div>
                   <div>
                     <h3 className="font-display text-lg font-medium text-[#1F1E1C]">
                       {card.title}
@@ -997,7 +1131,8 @@ export function LandingPage() {
                   {flow.steps.map((label, idx) => (
                     <div
                       key={label}
-                      className="border border-[#3A4FD1] bg-[#FFFFFF] p-6 shadow-[3px_3px_0px_#3A4FD1] transition-all duration-300 hover:-translate-y-1"
+                      className="animate-panel-enter border border-[#3A4FD1] bg-[#FFFFFF] p-6 shadow-[3px_3px_0px_#3A4FD1] transition-all duration-300 hover:-translate-y-1 hover:shadow-[5px_5px_0px_#3A4FD1]"
+                      style={{ animationDelay: `${idx * 110}ms` }}
                     >
                       <div className="mono text-[11px] font-bold text-[#3A4FD1]">0{idx + 1}</div>
                       <div className="font-display mt-2.5 text-base font-semibold text-[#1F1E1C]">
@@ -1050,7 +1185,7 @@ export function LandingPage() {
 
               <div className="bg-[#DEF2DB] p-9 sm:p-12">
                 <div className="font-display text-3xl font-semibold tracking-tight text-[#1F1E1C] sm:text-4xl">
-                  37 / 37
+                  <CountUp to={37} suffix=" / 37" />
                 </div>
                 <div className="mono mt-3 text-[11px] font-semibold uppercase tracking-widest text-[#2E402C]">
                   ATTACK TESTS PASSED
@@ -1059,7 +1194,7 @@ export function LandingPage() {
 
               <div className="bg-[#FFE7C7] p-9 sm:p-12">
                 <div className="font-display text-3xl font-semibold tracking-tight text-[#1F1E1C] sm:text-4xl">
-                  1,722+
+                  <CountUp to={1722} suffix="+" />
                 </div>
                 <div className="mono mt-3 text-[11px] font-semibold uppercase tracking-widest text-[#6F4A03]">
                   VERIFIED TESTNET AGENTS
