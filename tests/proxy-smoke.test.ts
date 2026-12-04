@@ -297,4 +297,84 @@ describe('M3-T1: Embedded x402 Facilitator & Custody-Isolated Signing Proxy', ()
     expect(events.some((e) => e.payload.kind === 'SETTLED')).toBe(true);
     expect(events.some((e) => e.payload.kind === 'TRIPPED')).toBe(true);
   });
+
+  it('executes task-level enforcement via /proxy/task with taskId-tagged audit trail', async () => {
+    const taskPolicy = issueFusePolicy({
+      principalAccount: '3dt3UMPzRASZndjmKpSWgCP2HhmoxZrgs8FDPtZjNHZzj13hhB',
+      principalPublicKey: humanKeys.publicKeyHex,
+      principalPrivateKey: humanKeys.privateKeyHex,
+      principalZkCommitment: sha256Hex('zk-human'),
+      agentTokenAddress: sellerToken,
+      agentAccount: '3localAgentSenderAddressForTest1234567890',
+      network: CONCORDIUM_TESTNET_CAIP2,
+      asset: 'CCD',
+      maxPerTxAmount: '20000',
+      maxTotalBudget: '100000',
+      velocityWindow: { windowSeconds: 60, maxTxCount: 5, maxAmount: '100000' },
+      allowedOrigins: [targetOrigin],
+      allowedPathPatterns: ['/api/**'],
+      allowedMethods: ['GET', 'POST'],
+    });
+
+    const taskFuse = await engine.createFuse(taskPolicy, { registerOnChain: true });
+
+    // Task on free endpoint -> allowed, taskId tagged
+    const taskFreeRes = await fetch(`${proxyOrigin}/proxy/task`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${taskFuse.apiKey}`,
+      },
+      body: JSON.stringify({
+        fuseId: taskFuse.state.fuseId,
+        taskId: 'task_demo_0001',
+        url: `${targetOrigin}/api/free`,
+      }),
+    });
+    expect(taskFreeRes.status).toBe(200);
+    expect(taskFreeRes.headers.get('x-fuse-outcome')).toBe('ALLOWED_FREE');
+
+    // Task on legit CIS-8004 x402 Seller -> settled, taskId tagged
+    const taskPaidRes = await fetch(`${proxyOrigin}/proxy/task`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${taskFuse.apiKey}`,
+      },
+      body: JSON.stringify({
+        fuseId: taskFuse.state.fuseId,
+        taskId: 'task_demo_0002',
+        url: `${targetOrigin}/api/x402/agent-intel`,
+      }),
+    });
+    expect(taskPaidRes.status).toBe(200);
+    expect(taskPaidRes.headers.get('x-fuse-outcome')).toBe('SETTLED');
+
+    // Task on spoofed payTo injection trap -> tripped
+    const taskTrapRes = await fetch(`${proxyOrigin}/proxy/task`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${taskFuse.apiKey}`,
+      },
+      body: JSON.stringify({
+        fuseId: taskFuse.state.fuseId,
+        taskId: 'task_demo_0003',
+        url: `${targetOrigin}/api/x402/injection-trap`,
+        method: 'POST',
+      }),
+    });
+    expect(taskTrapRes.status).toBe(403);
+    expect(taskTrapRes.headers.get('x-fuse-outcome')).toBe('TRIPPED');
+
+    // Task-level audit trail must be taskId-tagged
+    const taskEvents = await engine.ledger.listEvents(taskFuse.state.fuseId);
+    const taskSettled = taskEvents.find((e) => e.payload.kind === 'SETTLED');
+    expect(taskSettled?.payload.taskId).toBe('task_demo_0002');
+    const taskTripped = taskEvents.find((e) => e.payload.kind === 'TRIPPED');
+    expect(taskTripped?.payload.taskId).toBe('task_demo_0003');
+
+    const taskChain = verifyForensicChain(taskEvents, issuerKeys.publicKeyHex);
+    expect(taskChain.valid).toBe(true);
+  });
 });

@@ -367,6 +367,23 @@ describe('M5-T3: Spawned stdio Transparent MCP Wrapper (fuse wrap) & Native fuse
     expect(fetchJson.outcome).toBe('SETTLED');
     expect(fetchJson.txHash).toContain('local_x402_tx_');
 
+    // 2b. fuse_task executes task-scoped settlement through Fuse
+    const taskRes = await client.callTool('fuse_task', {
+      taskId: 'task_mcp_0001',
+      url: `${targetOrigin}/api/x402/seller?amount=10000`,
+      method: 'GET',
+    });
+    expect(taskRes.isError).toBe(false);
+    const taskJson = JSON.parse(taskRes.content[0]!.text) as {
+      status: number;
+      taskId: string;
+      outcome: string;
+      txHash: string;
+    };
+    expect(taskJson.status).toBe(200);
+    expect(taskJson.outcome).toBe('SETTLED');
+    expect(taskJson.txHash).toContain('local_x402_tx_');
+
     // 3. fuse_fetch triggers 202 step-up -> fuse_request_override checks PENDING
     const stepUpRes = await client.callTool('fuse_fetch', {
       url: `${targetOrigin}/api/x402/seller?amount=40000`,
