@@ -1,0 +1,16 @@
+node_modules
+**/node_modules
+.next
+**/.next
+.env
+.env.local
+.env.*.local
+.fuse-data
+**/.fuse-data
+contracts/**/target
+contracts/**/dist
+packages/fuse/dist
+.git
+.turbo
+coverage
+*.log
