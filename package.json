@@ -9,12 +9,14 @@
     "typecheck": "pnpm -r --sort typecheck",
     "test": "vitest run",
     "test:core": "vitest run tests/core.test.ts",
+    "test:registry": "vitest run tests/registry.test.ts",
     "test:adversarial": "vitest run tests/adversarial.test.ts",
     "test:mcp": "vitest run tests/mcp-e2e.test.ts",
     "test:live": "vitest run tests/live-testnet.test.ts",
+    "contract:test": "cargo test --manifest-path contracts/fuse-breaker/Cargo.toml",
+    "contract:build": "cd contracts/fuse-breaker && cargo concordium build --out dist/module.wasm.v1",
     "dev:console": "pnpm --filter @fuse/console dev",
-    "dev:proxy": "pnpm --filter @fuse/proxy dev",
-    "dev:facilitator": "pnpm --filter @fuse/facilitator dev"
+    "dev:proxy": "pnpm --filter fuse dev:proxy"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

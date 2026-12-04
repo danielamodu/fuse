@@ -35,24 +35,15 @@ importers:
       '@concordium/web-sdk':
         specifier: ^12.1.0
         version: 12.1.0(@protobuf-ts/runtime-rpc@2.11.1)(cbor2@1.12.0)
-      '@fuse/agent-sdk':
-        specifier: workspace:*
-        version: link:../../packages/agent-sdk
-      '@fuse/core':
-        specifier: workspace:*
-        version: link:../../packages/core
-      '@fuse/facilitator':
-        specifier: workspace:*
-        version: link:../../packages/facilitator
-      '@fuse/proxy':
-        specifier: workspace:*
-        version: link:../../packages/proxy
       '@x402/concordium':
         specifier: ^2.33.0
         version: 2.33.0(@protobuf-ts/runtime-rpc@2.11.1)(cbor2@1.12.0)
       '@x402/core':
         specifier: ^2.33.0
         version: 2.33.0
+      fuse:
+        specifier: workspace:*
+        version: link:../../packages/fuse
       lucide-react:
         specifier: ^0.468.0
         version: 0.468.0(react@19.3.1)
@@ -82,86 +73,17 @@ importers:
         specifier: ^5.7.2
         version: 5.9.3
 
-  packages/agent-sdk:
-    dependencies:
-      '@fuse/core':
-        specifier: workspace:*
-        version: link:../core
-      zod:
-        specifier: ^3.24.1
-        version: 3.25.76
-
-  packages/cli:
-    dependencies:
-      '@fuse/agent-sdk':
-        specifier: workspace:*
-        version: link:../agent-sdk
-      '@fuse/core':
-        specifier: workspace:*
-        version: link:../core
-      zod:
-        specifier: ^3.24.1
-        version: 3.25.76
-
-  packages/core:
+  packages/fuse:
     dependencies:
       '@concordium/web-sdk':
         specifier: ^12.1.0
         version: 12.1.0(@protobuf-ts/runtime-rpc@2.11.1)(cbor2@1.12.0)
-      zod:
-        specifier: ^3.24.1
-        version: 3.25.76
-
-  packages/facilitator:
-    dependencies:
-      '@concordium/web-sdk':
-        specifier: ^12.1.0
-        version: 12.1.0(@protobuf-ts/runtime-rpc@2.11.1)(cbor2@1.12.0)
-      '@fuse/core':
-        specifier: workspace:*
-        version: link:../core
       '@hono/node-server':
         specifier: ^1.13.7
         version: 1.19.19(hono@4.13.23)
-      '@x402/concordium':
-        specifier: ^2.33.0
-        version: 2.33.0(@protobuf-ts/runtime-rpc@2.11.1)(cbor2@1.12.0)
-      '@x402/core':
-        specifier: ^2.33.0
-        version: 2.33.0
-      hono:
-        specifier: ^4.6.14
-        version: 4.13.23
-      zod:
-        specifier: ^3.24.1
-        version: 3.25.76
-
-  packages/mcp-server:
-    dependencies:
-      '@fuse/agent-sdk':
-        specifier: workspace:*
-        version: link:../agent-sdk
-      '@fuse/core':
-        specifier: workspace:*
-        version: link:../core
       '@modelcontextprotocol/sdk':
         specifier: ^1.12.0
         version: 1.32.2(zod@3.25.76)
-      zod:
-        specifier: ^3.24.1
-        version: 3.25.76
-
-  packages/proxy:
-    dependencies:
-      '@concordium/web-sdk':
-        specifier: ^12.1.0
-        version: 12.1.0(@protobuf-ts/runtime-rpc@2.11.1)(cbor2@1.12.0)
-      '@fuse/core':
-        specifier: workspace:*
-        version: link:../core
-      '@hono/node-server':
-        specifier: ^1.13.7
-        version: 1.19.19(hono@4.13.23)
       '@x402/concordium':
         specifier: ^2.33.0
         version: 2.33.0(@protobuf-ts/runtime-rpc@2.11.1)(cbor2@1.12.0)
