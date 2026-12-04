@@ -16,21 +16,21 @@
   - **Done when:** Live Testnet connectivity, `1,716` registered agents, block `51640113`, and `USDR` (`decimals: 6`) verified and logged in `DECISIONS.md`.
   - **Verification:** Live probe exited 0 with verified testnet data.
 
-- [ ] **M0-T3: Pivot workspace layout to 3-component Pure Counter-Plan & set up Concordium Rust/Wasm toolchain**
-  - **What to do:** Collapse unused 6-package manifests (`packages/{core,facilitator,proxy,agent-sdk,mcp-server,cli}`) into the unified `packages/fuse` (`fuse`) package manifest + `contracts/fuse-breaker` Rust crate + `apps/console` manifest; update `pnpm-workspace.yaml`, root `package.json`, `.env.example`, and `vitest.config.ts` (excluding `tests/live-testnet.test.ts` from default `pnpm test`); run `pnpm install`. Install `wasm32-unknown-unknown` target via `rustup` and install/verify `cargo-concordium` (note: `rustc 1.99.1` already detected).
-  - **Done when:** `pnpm install` exits 0 with `packages/fuse` + `apps/console` workspace packages, and `cargo concordium --version` + `rustup target list --installed` show `wasm32-unknown-unknown` ready.
+- [x] **M0-T3: Pivot workspace layout to 3-component Pure Counter-Plan & set up Concordium Rust/Wasm toolchain**
+  - **What to do:** Collapse unused 6-package manifests (`packages/{core,facilitator,proxy,agent-sdk,mcp-server,cli}`) into the unified `packages/fuse` (`fuse`) package manifest + `contracts/fuse-breaker` Rust crate + `apps/console` manifest; update `pnpm-workspace.yaml`, root `package.json`, `.env.example`, and `vitest.config.ts` (excluding `tests/live-testnet.test.ts` from default `pnpm test`); run `pnpm install`. Install `wasm32v1-none` target via `rustup` and install/verify `cargo-concordium` (note: `rustc 1.99.1` already detected).
+  - **Done when:** `pnpm install` exits 0 with `packages/fuse` + `apps/console` workspace packages, and `cargo concordium --version` + `rustup target list --installed` show `wasm32v1-none` ready.
   - **Verification:** `pnpm install && cargo concordium --version && rustup target list --installed` exits 0.
 
-- [ ] **M0-T2: Verify Encode Club Checkpoint 2 submission eligibility & Concordium Testnet wallets**
-  - **What to do:** Confirm Encode Club portal accepts new project creation for Checkpoint 2 despite Checkpoint 1 deadline having passed; create/fund 3 Concordium Testnet accounts (Human Operator, Agent Custody Sender, Sponsor Fee-Payer) via Concordium Wallet / faucet and register our protected Agent (plus a CIS-8 external key binding example on `<12801,0>`) and our live x402 Seller on Testnet CIS-8004 (`<12802,0>`).
+- [ ] **M0-T2: Fund Concordium Testnet wallets & register CIS-8004/CIS-8 agents** *(Encode project `fuse` already created — Checkpoint 2 unlocked)*
+  - **What to do:** Create/fund Concordium Testnet accounts (Human Operator, Agent Custody Sender, Sponsor Fee-Payer) via Concordium Browser Wallet / faucet and register our protected Agent (plus a CIS-8 external key binding example on `<12801,0>`) and our live x402 Seller on Testnet CIS-8004 (`<12802,0>`).
   - **Done when:** Testnet accounts have test CCD (and USDR if available), `.env` is populated locally (gitignored), and `agent_by_token_address` + `verify_agent_card` return valid active status for our Testnet agents.
-  - **Verification:** MCP `check_badge` and `verify_agent_card` on our registered Testnet agent token addresses return `valid: true` / `match: true`.
+  - **Verification:** MCP `check_badge` (`id` param) and `verify_agent_card` on our registered Testnet agent token addresses return `valid: true` / `match: true`.
 
 ---
 
 ## Milestone 1: `contracts/fuse-breaker` — On-Chain Concordium Circuit Breaker Contract
 
-- [ ] **M1-T1: Write `contracts/fuse-breaker` Rust smart contract & unit tests**
+- [x] **M1-T1: Write `contracts/fuse-breaker` Rust smart contract & unit tests**
   - **What to do:** Implement minimal, auditable `concordium-std` contract (`contracts/fuse-breaker/src/lib.rs`) holding zero CCD/PLT with state (`owner`, `proxy_account`, `cis8004_token_id`, `status: Active|Tripped|Killed`, `policy_hash`, `latest_audit_root`, `event_count`, `updated_at`) and entrypoints (`init`, `register_fuse`, `trip_fuse`, `kill_fuse`, `reset_fuse`, `anchor_audit_root`, `get_fuse_state`, `is_active`). Enforce strict authorization (only `owner` can `kill_fuse`/`reset_fuse`; `owner` or `proxy_account` can `trip_fuse`/`anchor_audit_root`). Write comprehensive `concordium-smart-contract-testing` tests covering happy paths and unauthorized caller rejections.
   - **Done when:** All Rust unit/contract tests pass and Wasm module builds cleanly via `cargo concordium build`.
   - **Verification:** `cargo test --manifest-path contracts/fuse-breaker/Cargo.toml && cargo concordium build --manifest-path contracts/fuse-breaker/Cargo.toml` exits 0.
@@ -152,8 +152,8 @@
 
 ## Milestone 6: Single-Host Deployment & Hackathon Submission (Before Dec 9, 23:59 UTC)
 
-- [ ] **M6-T1: Deploy unified `apps/console` publicly on a single persistent Node host**
-  - **What to do:** Deploy unified `apps/console` (Next.js + embedded Proxy, Facilitator, Agent Card, x402 Seller & Injection Trap) to a single public HTTPS Node host (Render / Railway / Fly / VPS) with `fuse_sk_...` auth, facilitator rate-limiting/seller allowlist, and capped demo budgets. Verify `fuse wrap` / MCP works against the public HTTPS URL.
+- [ ] **M6-T1: Deploy unified `apps/console` publicly on AWS EC2 (single persistent Node host)**
+  - **What to do:** Deploy unified `apps/console` (Next.js + embedded Proxy, Facilitator, Agent Card, x402 Seller & Injection Trap) to AWS EC2 behind HTTPS (Caddy/Nginx) with `fuse_sk_...` auth, facilitator rate-limiting/seller allowlist, and capped demo budgets. Verify `fuse wrap` / MCP works against the public HTTPS URL.
   - **Done when:** Single public HTTPS URL serves Console, `/api/x402/agent-intel/...`, `/api/x402/injection-trap`, and Facilitator with zero split-deployment errors.
   - **Verification:** Live `curl` + `fuse fetch` against the public URL succeeds with a finalized testnet tx hash; unauthenticated `/api/proxy/fetch` returns `401`.
 
