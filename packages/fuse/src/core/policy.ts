@@ -429,6 +429,14 @@ export function evaluatePaymentQuote(
       };
     }
     const approval = state.pendingApprovals[quote.approvalId];
+    if (approval?.status === 'DENIED' || approval?.status === 'CONSUMED') {
+      return {
+        allowed: false,
+        action: 'BLOCK',
+        reasonCode: 'STEP_UP_APPROVAL_DENIED',
+        reason: `Approval ${quote.approvalId} has status ${approval.status}`,
+      };
+    }
     if (!approval || approval.status !== 'APPROVED') {
       return {
         allowed: false,

@@ -633,6 +633,30 @@ export class FuseProxyEngine {
       };
     }
 
+    if (quoteEval.action === 'BLOCK') {
+      const code = quoteEval.reasonCode ?? 'STEP_UP_APPROVAL_DENIED';
+      const reason = quoteEval.reason ?? 'Payment quote blocked by human override policy';
+      const evt = await this.ledger.append({
+        fuseId: state.fuseId,
+        kind: 'BLOCKED',
+        principalAccount: policy.principalAccount,
+        principalZkCommitment: policy.principalZkCommitment,
+        agentTokenAddress: policy.agentTokenAddress,
+        targetOrigin: safeOrigin(input.url),
+        method,
+        path: safePath(input.url),
+        toolName: input.toolName,
+        counterpartyTokenAddress: counterparty.agentTokenAddress,
+        counterpartyPayTo: reqOpt.payTo,
+        amount: reqOpt.amount,
+        asset: reqOpt.asset,
+        network: policy.network,
+        reasonCode: code,
+        reason,
+      });
+      return this.blockResponse(403, 'BLOCKED', code, reason, evt.eventHash, counterparty);
+    }
+
     if (!quoteEval.allowed) {
       const code = quoteEval.reasonCode ?? 'COUNTERPARTY_UNVERIFIED';
       const reason = quoteEval.reason ?? 'Quote rejected by Fuse circuit breaker';

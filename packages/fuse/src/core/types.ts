@@ -302,7 +302,7 @@ export interface PaymentQuoteContext {
 
 export interface PaymentQuoteEvaluation {
   allowed: boolean;
-  action: 'SETTLE' | 'TRIP' | 'STEP_UP';
+  action: 'SETTLE' | 'BLOCK' | 'TRIP' | 'STEP_UP';
   reasonCode?: FuseErrorCode;
   reason?: string;
 }
