@@ -44,7 +44,7 @@
 
 ## Milestone 2: `packages/fuse` — Core Policy, Atomic State, CIS-8004 Firewall, Contract Client & Forensics
 
-- [ ] **M2-T1: Implement `packages/fuse` core types, crypto & policy/state engine (`src/core/types.ts`, `crypto.ts`, `policy.ts`, `state-store.ts`)**
+- [x] **M2-T1: Implement `packages/fuse` core types, crypto & policy/state engine (`src/core/types.ts`, `crypto.ts`, `policy.ts`, `state-store.ts`)**
   - **What to do:** Define strict Zod schemas (`FusePolicyV1` with `tripOnScopeViolation` default `false`, `SignedFusePolicyV1`, `OperatorSignature` tagged union `ed25519` | `concordium-account`, `FuseRuntimeState`, `FuseForensicEventV1`, `HumanZkCommitment`, `PendingApprovalRequest`), deterministic `canonicalJson`, `sha256Hex`, Ed25519 + Concordium `AccountTransactionSignature` verification helpers, `fuse_sk_...` API key generator & SHA-256 hash. Implement `issueFusePolicy`, `verifyFusePolicySignature`, `evaluatePreRequest`, `evaluatePaymentQuote`, and `MemoryFuseStore` + `JsonFileFuseStore` (Windows-safe rename retry + mutex) with persistent velocity history, atomic `reserveBudgetAndVelocity()`, `markSettlementPending()`, `commitSettlement()`, `rollbackReservation()`, `tripFuse()`, `killFuse()`, `resetFuse()`, and step-up approval lifecycle (`createPendingApproval`, `approvePendingApproval`, `denyPendingApproval`, `consumeApprovedApproval`). Write unit & concurrency race tests in `tests/core.test.ts`.
   - **Done when:** Concurrent calls cannot exceed `maxTotalBudget` or `velocityWindow`, velocity persists to JSON cleanly, and `tests/core.test.ts` passes 100%.
   - **Verification:** `pnpm --filter fuse typecheck && pnpm vitest run tests/core.test.ts` exits 0.
