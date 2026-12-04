@@ -8,9 +8,11 @@ export function SiteFooter() {
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
           <div className="lg:col-span-5">
             <Link href="/" className="inline-flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center bg-white font-display text-2xl font-bold text-[#3A4FD1]">
-                F
-              </span>
+              <img
+                src="/logo.png"
+                alt="Fuse"
+                className="h-10 w-10 border border-white/25 object-cover"
+              />
               <span className="font-display text-3xl font-semibold tracking-[-0.03em] text-white">
                 Fuse
               </span>

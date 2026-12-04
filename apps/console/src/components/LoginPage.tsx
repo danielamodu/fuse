@@ -57,9 +57,7 @@ export function LoginPage() {
 
         <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-12">
           <div className="animate-hero-rise flex items-center gap-2.5">
-            <span className="font-display flex h-7 w-7 items-center justify-center bg-[#3A4FD1] text-sm font-bold text-white">
-              F
-            </span>
+            <img src="/logo.png" alt="Fuse" className="h-8 w-8 object-cover" />
             <span className="font-display text-xl font-semibold tracking-[-0.03em]">Fuse</span>
           </div>
 

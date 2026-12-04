@@ -38,9 +38,7 @@ export function SiteNav() {
           onClick={() => setMobileOpen(false)}
           className="group flex items-center gap-2.5"
         >
-          <span className="flex h-6 w-6 items-center justify-center bg-[#3A4FD1] font-display text-sm font-bold tracking-tight text-white transition-colors group-hover:bg-[#3245AC]">
-            F
-          </span>
+          <img src="/logo.png" alt="Fuse" className="h-7 w-7 object-cover" />
           <span className="font-display text-lg font-semibold tracking-[-0.03em] text-[#1F1E1C]">
             Fuse
           </span>

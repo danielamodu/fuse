@@ -24,6 +24,10 @@ export const metadata: Metadata = {
   title: 'Fuse — On-Chain Cryptographic Circuit Breaker for AI Agents',
   description:
     'Hardware-grade spend policies, CIS-8004/CIS-8 counterparty firewalling, transparent MCP wrapping, and a 1-click on-chain Kill Switch on Concordium.',
+  icons: {
+    icon: '/logo.png',
+    apple: '/logo.png',
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
