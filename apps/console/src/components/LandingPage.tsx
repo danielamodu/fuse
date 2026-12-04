@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -17,6 +17,50 @@ import {
 } from 'lucide-react';
 import { SiteFooter } from './SiteFooter';
 import { SiteNav } from './SiteNav';
+
+function Reveal({
+  children,
+  className = '',
+  delayMs = 0,
+}: {
+  children: ReactNode;
+  className?: string;
+  delayMs?: number;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setVisible(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) {
+          setVisible(true);
+          observer.unobserve(entry.target);
+        }
+      },
+      { threshold: 0.12 },
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div
+      ref={ref}
+      style={delayMs ? { transitionDelay: `${delayMs}ms` } : undefined}
+      className={`reveal-base ${visible ? 'reveal-visible' : ''} ${className}`}
+    >
+      {children}
+    </div>
+  );
+}
 
 type FeatureKey = 'scams' | 'limits' | 'killswitch';
 type FlowScenarioKey = 'settled' | 'injection' | 'stepup' | 'kill';
@@ -35,6 +79,7 @@ const FEATURES: Record<
     subtitle: string;
     statusLabel: string;
     statusTone: 'crimson' | 'sage' | 'indigo';
+    art: string;
     rows: Array<{ label: string; value: string; highlight?: boolean }>;
     footerNote: string;
   }
@@ -48,6 +93,7 @@ const FEATURES: Record<
       'If a rogue website tricks your AI into paying an unknown address, Fuse catches it before money leaves your account.',
     statusLabel: 'BLOCKED & FROZEN',
     statusTone: 'crimson',
+    art: '/art/crimson-colosseum.jpg',
     rows: [
       { label: 'What happened', value: 'AI tried paying an unverified address', highlight: true },
       { label: 'Fuse decision', value: 'Payment blocked before signing' },
@@ -65,6 +111,7 @@ const FEATURES: Record<
       'Set a daily limit, max per payment, or ask-me-first amount. Works with Claude, Cursor, or any existing AI tool.',
     statusLabel: 'ASKING HUMAN',
     statusTone: 'indigo',
+    art: '/art/hero-parthenon.jpg',
     rows: [
       { label: 'Payment requested', value: '50.00 CCD', highlight: true },
       { label: 'Your auto-limit', value: '10.00 CCD max without asking' },
@@ -82,6 +129,7 @@ const FEATURES: Record<
       'Hit the Kill Switch once and it locks on the Concordium blockchain. Neither the AI nor a hacked server can turn it back on.',
     statusLabel: 'LOCKED BY OWNER',
     statusTone: 'sage',
+    art: '/art/athena-guard.jpg',
     rows: [
       { label: 'Triggered by', value: 'You (Verified account owner)', highlight: true },
       { label: 'Effect speed', value: 'All tools & payments stop immediately' },
@@ -165,7 +213,7 @@ function GridDividerBand({
 }) {
   return (
     <div className="border-y border-[#DAD6CD] bg-[#F3F1EC]">
-      <div className="rail-frame grid h-16 grid-cols-6 gap-px bg-[#DAD6CD] sm:h-24 lg:h-28 lg:grid-cols-12">
+      <div className="rail-frame grid h-20 grid-cols-6 gap-px bg-[#DAD6CD] sm:h-28 lg:h-32 lg:grid-cols-12">
         {Array.from({ length: 12 }).map((_, idx) => {
           const isIndigo = idx === indigoCell;
           const isCoral = idx === coralCell;
@@ -189,50 +237,6 @@ function GridDividerBand({
           );
         })}
       </div>
-    </div>
-  );
-}
-
-/** Browserbase-inspired stepped pixel horizon rendered in Fuse's 10-card palette */
-function PixelHorizonArt() {
-  return (
-    <div className="pointer-events-none select-none overflow-hidden pt-10 sm:pt-14" aria-hidden="true">
-      <svg
-        viewBox="0 0 1200 110"
-        className="h-14 w-full sm:h-24"
-        preserveAspectRatio="none"
-      >
-        {/* Layered retro stepped terrain blocks */}
-        <rect x="0" y="76" width="1200" height="34" fill="#1F1E1C" />
-        {/* Indigo stepped peaks */}
-        <rect x="40" y="48" width="90" height="28" fill="#3A4FD1" />
-        <rect x="70" y="28" width="40" height="20" fill="#3A4FD1" />
-        <rect x="130" y="60" width="60" height="16" fill="#4C93C9" />
-
-        <rect x="410" y="42" width="120" height="34" fill="#3A4FD1" />
-        <rect x="445" y="20" width="55" height="22" fill="#3A4FD1" />
-        <rect x="465" y="6" width="20" height="14" fill="#E0A23A" />
-
-        {/* Coral / Amber right circuit step hills */}
-        <rect x="240" y="62" width="80" height="14" fill="#E2664B" />
-        <rect x="260" y="50" width="35" height="12" fill="#E0A23A" />
-
-        <rect x="650" y="56" width="110" height="20" fill="#6E8A6A" />
-        <rect x="680" y="38" width="50" height="18" fill="#6E8A6A" />
-        <rect x="760" y="64" width="60" height="12" fill="#E2664B" />
-
-        <rect x="900" y="36" width="140" height="40" fill="#E2664B" />
-        <rect x="935" y="18" width="65" height="18" fill="#E2664B" />
-        <rect x="955" y="6" width="24" height="12" fill="#FFE7C7" />
-        <rect x="1080" y="54" width="80" height="22" fill="#3A4FD1" />
-        <rect x="1105" y="38" width="35" height="16" fill="#4C93C9" />
-
-        {/* Pixel sparkle dust */}
-        <rect x="180" y="24" width="8" height="8" fill="#3A4FD1" opacity="0.45" />
-        <rect x="360" y="32" width="8" height="8" fill="#E2664B" opacity="0.6" />
-        <rect x="605" y="22" width="8" height="8" fill="#4C93C9" opacity="0.6" />
-        <rect x="835" y="28" width="8" height="8" fill="#E0A23A" opacity="0.7" />
-      </svg>
     </div>
   );
 }
@@ -428,26 +432,32 @@ export function LandingPage() {
 
       {/* HERO BAND */}
       <section className="border-b border-[#DAD6CD]">
-        <div className="rail-frame blueprint-grid relative bg-gradient-to-b from-[#EFEBE2]/85 via-[#F4F7FF]/65 to-[#EFEBE2]/95 px-4 pt-16 sm:px-10 sm:pt-28 lg:px-14 lg:pt-32">
+        <div className="rail-frame blueprint-grid relative bg-gradient-to-b from-[#EFEBE2]/85 via-[#F4F7FF]/65 to-[#EFEBE2]/95 px-4 pt-20 pb-20 sm:px-10 sm:pt-32 sm:pb-28 lg:px-14 lg:pt-36 lg:pb-32">
           <div className="mx-auto max-w-3xl text-center">
-            <div className="mono mb-7 inline-flex items-center gap-2 border border-[#DAD6CD] bg-[#FBF6ED] px-3.5 py-1.5 text-[10px] font-medium uppercase tracking-widest text-[#1F1E1C] sm:mb-9 sm:text-[11px]">
+            <div className="mono animate-hero-rise mb-8 inline-flex items-center gap-2 border border-[#DAD6CD] bg-[#FBF6ED] px-3.5 py-1.5 text-[10px] font-medium uppercase tracking-widest text-[#1F1E1C] sm:mb-10 sm:text-[11px]">
               <span className="h-2 w-2 shrink-0 animate-pulse bg-[#6E8A6A]" />
               <span>LIVE ON CONCORDIUM TESTNET · &lt;13230, 0&gt;</span>
             </div>
 
             <h1 className="font-display text-[2.1rem] leading-[1.12] font-medium tracking-[-0.035em] text-[#1F1E1C] sm:text-5xl lg:text-6xl">
               Spending limits &amp; a kill switch{' '}
-              <span className="mt-2 inline-block bg-[#3A4FD1] px-3 py-0.5 text-white sm:px-4 sm:py-1">
+              <span className="animate-slab-wipe mt-2 inline-block bg-[#3A4FD1] px-3 py-0.5 text-white sm:px-4 sm:py-1">
                 for any AI agent.
               </span>
             </h1>
 
-            <p className="mx-auto mt-7 max-w-xl text-base leading-relaxed text-[#54524E] sm:mt-9 sm:text-lg">
+            <p
+              className="animate-hero-rise mx-auto mt-8 max-w-xl text-base leading-relaxed text-[#54524E] sm:mt-10 sm:text-lg"
+              style={{ animationDelay: '120ms' }}
+            >
               Stop your AI from overspending, paying scammers, or going rogue. Set your rules once
               — freeze everything in one click.
             </p>
 
-            <div className="mt-9 flex flex-col items-stretch justify-center gap-3 sm:mt-11 sm:flex-row sm:items-center sm:gap-4">
+            <div
+              className="animate-hero-rise mt-10 flex flex-col items-stretch justify-center gap-3 sm:mt-12 sm:flex-row sm:items-center sm:gap-4"
+              style={{ animationDelay: '220ms' }}
+            >
               <Link
                 href="/console"
                 className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#1F1E1C] px-7 text-sm font-medium text-[#F3F1EC] transition-colors hover:bg-[#3A4FD1]"
@@ -475,17 +485,50 @@ export function LandingPage() {
             </div>
           </div>
 
-          {/* PLAYFUL INTERACTIVE CIRCUIT BREAKER TOY */}
-          <div className="mx-auto mt-16 max-w-4xl sm:mt-20">
-            <div
-              key={heroDemo}
-              className={`corner-ticks border border-[#1F1E1C] bg-[#FFFFFF] ${
-                heroDemo === 'tripped' || heroDemo === 'killed' ? 'animate-breaker-snap' : ''
-              }`}
-            >
+          {/* FRAMED HERO ARTWORK CANVAS + INTERACTIVE CIRCUIT BREAKER */}
+          <div className="animate-hero-rise mx-auto mt-16 max-w-5xl sm:mt-24" style={{ animationDelay: '300ms' }}>
+            <div className="corner-ticks border border-[#1F1E1C] bg-[#FBF6ED]">
               <div className="corner-ticks-bottom">
+                {/* Halftone Temple Hero Artwork */}
+                <div className="group relative overflow-hidden border-b border-[#1F1E1C] bg-[#E4EBFE]">
+                  <img
+                    src="/art/hero-parthenon.jpg"
+                    alt="Classical halftone temple artwork representing Fuse on-chain protection"
+                    className="h-[240px] w-full object-cover object-right transition-transform duration-700 ease-out group-hover:scale-[1.02] sm:h-[340px] lg:h-[400px]"
+                  />
+                  {/* Atmospheric gradient scrim */}
+                  <div
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#F3F1EC]/70 via-transparent to-[#1F1E1C]/20"
+                    aria-hidden="true"
+                  />
+                  {/* Dynamic state tint overlay */}
+                  <div
+                    className={`pointer-events-none absolute inset-0 transition-colors duration-500 ${
+                      heroDemo === 'tripped' || heroDemo === 'killed'
+                        ? 'bg-[#C23B3B]/20'
+                        : heroDemo === 'paid'
+                          ? 'bg-[#6E8A6A]/15'
+                          : 'bg-transparent'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  {/* Top-left floating caption badge */}
+                  <div className="mono absolute top-4 left-4 inline-flex items-center gap-2 border border-[#1F1E1C] bg-[#FBF6ED]/95 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-widest text-[#1F1E1C] sm:top-6 sm:left-6">
+                    <span
+                      className={`h-2 w-2 ${
+                        heroDemo === 'tripped' || heroDemo === 'killed'
+                          ? 'bg-[#C23B3B]'
+                          : heroDemo === 'paid'
+                            ? 'bg-[#6E8A6A]'
+                            : 'bg-[#3A4FD1]'
+                      }`}
+                    />
+                    CONCORDIUM TESTNET · ZERO-KEY GUARD
+                  </div>
+                </div>
+
                 {/* Control Top Bar */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DAD6CD] bg-[#FBF6ED] px-4 py-3 sm:px-6">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DAD6CD] bg-[#FBF6ED] px-4 py-3.5 sm:px-6">
                   <div className="mono flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#1F1E1C]">
                     <Sparkles className="h-3.5 w-3.5 text-[#3A4FD1]" />
                     TRY THE CIRCUIT BREAKER LIVE
@@ -523,7 +566,12 @@ export function LandingPage() {
                 </div>
 
                 {/* Live Wire + Physical Switch Visual */}
-                <div className="grid grid-cols-1 items-center gap-6 px-5 py-7 sm:grid-cols-12 sm:px-8 sm:py-8">
+                <div
+                  key={heroDemo}
+                  className={`grid grid-cols-1 items-center gap-6 bg-[#FFFFFF] px-5 py-8 sm:grid-cols-12 sm:px-8 sm:py-10 ${
+                    heroDemo === 'tripped' || heroDemo === 'killed' ? 'animate-breaker-snap' : ''
+                  }`}
+                >
                   {/* Left: Agent */}
                   <div className="border border-[#DAD6CD] bg-[#F3F1EC] p-4 text-center sm:col-span-3">
                     <div className="mono text-[10px] font-bold uppercase text-[#6B6F76]">
@@ -559,7 +607,7 @@ export function LandingPage() {
                         type="button"
                         onClick={() => setHeroDemo(isBreakerClosed ? 'killed' : 'armed')}
                         title="Click to flip breaker"
-                        className={`mx-2 flex items-center gap-2.5 border-2 px-4 py-2 transition-all ${
+                        className={`mx-2 flex items-center gap-2.5 border-2 px-4 py-2 transition-all duration-300 ${
                           heroDemo === 'paid'
                             ? 'border-[#6E8A6A] bg-[#DEF2DB] text-[#2E402C]'
                             : isBreakerClosed
@@ -589,7 +637,7 @@ export function LandingPage() {
 
                       {/* Right Wire */}
                       <div
-                        className={`h-1 flex-1 transition-colors ${
+                        className={`h-1 flex-1 transition-colors duration-300 ${
                           heroDemo === 'paid'
                             ? 'bg-[#6E8A6A]'
                             : isBreakerClosed
@@ -612,7 +660,7 @@ export function LandingPage() {
 
                   {/* Right: Wallet */}
                   <div
-                    className={`border p-4 text-center sm:col-span-3 ${
+                    className={`border p-4 text-center transition-colors duration-300 sm:col-span-3 ${
                       heroDemo === 'paid'
                         ? 'border-[#6E8A6A] bg-[#DEF2DB]'
                         : heroDemo === 'tripped' || heroDemo === 'killed'
@@ -635,212 +683,238 @@ export function LandingPage() {
               </div>
             </div>
           </div>
-
-          {/* Stepped Pixel Horizon Anchored to Hero Bottom */}
-          <PixelHorizonArt />
         </div>
       </section>
 
       {/* REAL ON-CHAIN PROOFS */}
       <section className="border-b border-[#DAD6CD]">
         <div className="rail-frame bg-[#DAD6CD]">
-          <div className="grid grid-cols-1 gap-px sm:grid-cols-2 lg:grid-cols-4">
-            <a
-              href="https://ccdexplorer.io/testnet/contract/13230/0"
-              target="_blank"
-              rel="noreferrer"
-              className="group flex flex-col justify-between bg-[#FBF6ED] p-7 transition-colors hover:bg-[#EFEBE2] sm:p-9"
-            >
-              <div className="mono flex items-center justify-between text-[11px] text-[#6B6F76]">
-                <span>SMART CONTRACT</span>
-                <ExternalLink className="h-3.5 w-3.5 text-[#3A4FD1]" />
-              </div>
-              <div className="font-display mt-4 text-xl font-semibold text-[#1F1E1C] sm:text-2xl">
-                Live on Concordium
-              </div>
-              <div className="mono mt-2 text-xs text-[#3A4FD1]">Contract &lt;13230, 0&gt;</div>
-            </a>
+          <Reveal>
+            <div className="grid grid-cols-1 gap-px sm:grid-cols-2 lg:grid-cols-4">
+              <a
+                href="https://ccdexplorer.io/testnet/contract/13230/0"
+                target="_blank"
+                rel="noreferrer"
+                className="group flex flex-col justify-between bg-[#FBF6ED] p-8 transition-colors duration-300 hover:bg-[#EFEBE2] sm:p-10"
+              >
+                <div className="mono flex items-center justify-between text-[11px] text-[#6B6F76]">
+                  <span>SMART CONTRACT</span>
+                  <ExternalLink className="h-3.5 w-3.5 text-[#3A4FD1] transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                </div>
+                <div className="font-display mt-5 text-xl font-semibold text-[#1F1E1C] sm:text-2xl">
+                  Live on Concordium
+                </div>
+                <div className="mono mt-2 text-xs text-[#3A4FD1]">Contract &lt;13230, 0&gt;</div>
+              </a>
 
-            <a
-              href="https://ccdexplorer.io/testnet/transaction/714a5845c894094dde8fdea78900a6082d275ffeae39d8c7f8d0ac95bdd1cdb6"
-              target="_blank"
-              rel="noreferrer"
-              className="group flex flex-col justify-between bg-[#FBF6ED] p-7 transition-colors hover:bg-[#EFEBE2] sm:p-9"
-            >
-              <div className="mono flex items-center justify-between text-[11px] text-[#6B6F76]">
-                <span>VERIFIED PAYMENT</span>
-                <ExternalLink className="h-3.5 w-3.5 text-[#6E8A6A]" />
-              </div>
-              <div className="font-display mt-4 text-xl font-semibold text-[#1F1E1C] sm:text-2xl">
-                Zero gas for AI
-              </div>
-              <div className="mono mt-2 text-xs text-[#6E8A6A]">Tx 714a5845...cdb6</div>
-            </a>
+              <a
+                href="https://ccdexplorer.io/testnet/transaction/714a5845c894094dde8fdea78900a6082d275ffeae39d8c7f8d0ac95bdd1cdb6"
+                target="_blank"
+                rel="noreferrer"
+                className="group flex flex-col justify-between bg-[#FBF6ED] p-8 transition-colors duration-300 hover:bg-[#EFEBE2] sm:p-10"
+              >
+                <div className="mono flex items-center justify-between text-[11px] text-[#6B6F76]">
+                  <span>VERIFIED PAYMENT</span>
+                  <ExternalLink className="h-3.5 w-3.5 text-[#6E8A6A] transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                </div>
+                <div className="font-display mt-5 text-xl font-semibold text-[#1F1E1C] sm:text-2xl">
+                  Zero gas for AI
+                </div>
+                <div className="mono mt-2 text-xs text-[#6E8A6A]">Tx 714a5845...cdb6</div>
+              </a>
 
-            <a
-              href="https://ccdexplorer.io/testnet/transaction/ce84dcce1875a4c50b4b41124ce478fdf3983d9a7965bd3af0cc1a7b5518eedf"
-              target="_blank"
-              rel="noreferrer"
-              className="group flex flex-col justify-between bg-[#FBF6ED] p-7 transition-colors hover:bg-[#EFEBE2] sm:p-9"
-            >
-              <div className="mono flex items-center justify-between text-[11px] text-[#6B6F76]">
-                <span>KILL SWITCH TEST</span>
-                <ExternalLink className="h-3.5 w-3.5 text-[#C23B3B]" />
-              </div>
-              <div className="font-display mt-4 text-xl font-semibold text-[#1F1E1C] sm:text-2xl">
-                Instant freeze
-              </div>
-              <div className="mono mt-2 text-xs text-[#C23B3B]">Tx ce84dcce...eedf</div>
-            </a>
+              <a
+                href="https://ccdexplorer.io/testnet/transaction/ce84dcce1875a4c50b4b41124ce478fdf3983d9a7965bd3af0cc1a7b5518eedf"
+                target="_blank"
+                rel="noreferrer"
+                className="group flex flex-col justify-between bg-[#FBF6ED] p-8 transition-colors duration-300 hover:bg-[#EFEBE2] sm:p-10"
+              >
+                <div className="mono flex items-center justify-between text-[11px] text-[#6B6F76]">
+                  <span>KILL SWITCH TEST</span>
+                  <ExternalLink className="h-3.5 w-3.5 text-[#C23B3B] transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                </div>
+                <div className="font-display mt-5 text-xl font-semibold text-[#1F1E1C] sm:text-2xl">
+                  Instant freeze
+                </div>
+                <div className="mono mt-2 text-xs text-[#C23B3B]">Tx ce84dcce...eedf</div>
+              </a>
 
-            <Link
-              href="/console"
-              className="group flex flex-col justify-between bg-[#FBF6ED] p-7 transition-colors hover:bg-[#EFEBE2] sm:p-9"
-            >
-              <div className="mono flex items-center justify-between text-[11px] text-[#6B6F76]">
-                <span>VERIFIED DIRECTORY</span>
-                <ArrowRight className="h-3.5 w-3.5 text-[#4C93C9] transition-transform group-hover:translate-x-0.5" />
-              </div>
-              <div className="font-display mt-4 text-xl font-semibold text-[#1F1E1C] sm:text-2xl">
-                1,722+ Agents
-              </div>
-              <div className="mono mt-2 text-xs text-[#4C93C9]">Checked before every pay</div>
-            </Link>
-          </div>
+              <Link
+                href="/console"
+                className="group flex flex-col justify-between bg-[#FBF6ED] p-8 transition-colors duration-300 hover:bg-[#EFEBE2] sm:p-10"
+              >
+                <div className="mono flex items-center justify-between text-[11px] text-[#6B6F76]">
+                  <span>VERIFIED DIRECTORY</span>
+                  <ArrowRight className="h-3.5 w-3.5 text-[#4C93C9] transition-transform duration-300 group-hover:translate-x-1" />
+                </div>
+                <div className="font-display mt-5 text-xl font-semibold text-[#1F1E1C] sm:text-2xl">
+                  1,722+ Agents
+                </div>
+                <div className="mono mt-2 text-xs text-[#4C93C9]">Checked before every pay</div>
+              </Link>
+            </div>
+          </Reveal>
         </div>
       </section>
 
       {/* INTERACTIVE 1/3 + 2/3 FEATURE BREAKDOWN */}
       <section id="how-it-works" className="border-b border-[#DAD6CD]">
         <div className="rail-frame">
-          <div className="border-b border-[#DAD6CD] px-5 py-20 sm:px-12 sm:py-28 lg:px-16">
-            <span className="mono text-[11px] font-semibold uppercase tracking-widest text-[#3A4FD1]">
-              HOW IT PROTECTS YOU
-            </span>
-            <h2 className="font-display mt-4 max-w-2xl text-3xl font-medium tracking-[-0.03em] text-[#1F1E1C] sm:text-5xl">
-              Clear rules that AI{' '}
-              <span className="text-[#3A4FD1]">cannot talk its way past.</span>
-            </h2>
+          <div className="border-b border-[#DAD6CD] px-6 py-24 sm:px-12 sm:py-36 lg:px-16">
+            <Reveal>
+              <span className="mono text-[11px] font-semibold uppercase tracking-widest text-[#3A4FD1]">
+                HOW IT PROTECTS YOU
+              </span>
+              <h2 className="font-display mt-5 max-w-2xl text-3xl font-medium tracking-[-0.03em] text-[#1F1E1C] sm:text-5xl">
+                Clear rules that AI{' '}
+                <span className="text-[#3A4FD1]">cannot talk its way past.</span>
+              </h2>
+            </Reveal>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12">
-            {/* Left Selector */}
-            <div className="divide-y divide-[#DAD6CD] border-b border-[#DAD6CD] lg:col-span-5 lg:border-r lg:border-b-0">
-              {(Object.keys(FEATURES) as FeatureKey[]).map((key) => {
-                const item = FEATURES[key];
-                const isSelected = activeFeature === key;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setActiveFeature(key)}
-                    className={`w-full p-7 text-left transition-colors sm:p-10 lg:p-12 ${
-                      isSelected ? 'bg-[#FFFFFF]' : 'bg-[#F3F1EC] hover:bg-[#FBF6ED]'
-                    }`}
-                  >
-                    <span
-                      className={`mono inline-block px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${item.badgeBg} ${item.badgeText}`}
-                    >
-                      {item.badge}
-                    </span>
-                    <h3 className="font-display mt-4 text-lg font-medium text-[#1F1E1C] sm:text-xl">
-                      {item.title}
-                    </h3>
-                    <p className="mt-2.5 text-sm leading-relaxed text-[#6B6F76]">
-                      {item.subtitle}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Right Spacious Human-Readable Live Receipt */}
-            <div className="flex flex-col justify-center bg-[#EFEBE2] p-6 sm:p-12 lg:col-span-7 lg:p-16">
-              <div className="corner-ticks border border-[#1F1E1C] bg-[#FFFFFF]">
-                <div className="corner-ticks-bottom">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DAD6CD] bg-[#FBF6ED] px-5 py-4 sm:px-7">
-                    <span className="mono text-xs font-semibold uppercase tracking-wider text-[#1F1E1C]">
-                      FUSE RECEIPT
-                    </span>
-                    <span
-                      className={`mono px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                        feature.statusTone === 'crimson'
-                          ? 'bg-[#FFE4E1] text-[#C23B3B]'
-                          : feature.statusTone === 'sage'
-                            ? 'bg-[#DEF2DB] text-[#2E402C]'
-                            : 'bg-[#E4EBFE] text-[#3A4FD1]'
+          <Reveal delayMs={100}>
+            <div className="grid grid-cols-1 lg:grid-cols-12">
+              {/* Left Selector */}
+              <div className="divide-y divide-[#DAD6CD] border-b border-[#DAD6CD] lg:col-span-5 lg:border-r lg:border-b-0">
+                {(Object.keys(FEATURES) as FeatureKey[]).map((key) => {
+                  const item = FEATURES[key];
+                  const isSelected = activeFeature === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setActiveFeature(key)}
+                      className={`w-full p-8 text-left transition-colors duration-300 sm:p-11 lg:p-12 ${
+                        isSelected ? 'bg-[#FFFFFF]' : 'bg-[#F3F1EC] hover:bg-[#FBF6ED]'
                       }`}
                     >
-                      {feature.statusLabel}
-                    </span>
-                  </div>
-
-                  <div className="divide-y divide-[#DAD6CD] px-5 sm:px-7">
-                    {feature.rows.map((row) => (
-                      <div
-                        key={row.label}
-                        className="flex flex-col gap-1 py-5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:py-6"
+                      <span
+                        className={`mono inline-block px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${item.badgeBg} ${item.badgeText}`}
                       >
-                        <span className="text-xs text-[#6B6F76] sm:text-sm">{row.label}</span>
-                        <span
-                          className={`text-sm font-semibold ${
-                            row.highlight ? 'text-[#1F1E1C]' : 'mono text-[#1F1E1C]'
-                          }`}
-                        >
-                          {row.value}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+                        {item.badge}
+                      </span>
+                      <h3 className="font-display mt-4 text-lg font-medium text-[#1F1E1C] sm:text-xl">
+                        {item.title}
+                      </h3>
+                      <p className="mt-3 text-sm leading-relaxed text-[#6B6F76]">
+                        {item.subtitle}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
 
-                  <div className="flex flex-col items-start justify-between gap-3 border-t border-[#DAD6CD] bg-[#F3F1EC] px-5 py-4 text-xs text-[#6B6F76] sm:flex-row sm:items-center sm:px-7">
-                    <span>{feature.footerNote}</span>
-                    <Link
-                      href="/console"
-                      className="mono inline-flex shrink-0 items-center gap-1 font-semibold text-[#3A4FD1] hover:underline"
-                    >
-                      Try this in Console <Play className="h-3 w-3" />
-                    </Link>
+              {/* Right Spacious Human-Readable Live Receipt */}
+              <div className="flex flex-col justify-center bg-[#EFEBE2] p-6 sm:p-14 lg:col-span-7 lg:p-20">
+                <div className="corner-ticks border border-[#1F1E1C] bg-[#FFFFFF]">
+                  <div key={activeFeature} className="corner-ticks-bottom animate-panel-enter">
+                    {/* Framed halftone art strip */}
+                    <div className="relative h-24 overflow-hidden border-b border-[#DAD6CD] sm:h-28">
+                      <img
+                        src={feature.art}
+                        alt={feature.title}
+                        className="h-full w-full object-cover object-center"
+                      />
+                      <div
+                        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#1F1E1C]/20 via-transparent to-[#1F1E1C]/20"
+                        aria-hidden="true"
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DAD6CD] bg-[#FBF6ED] px-5 py-4 sm:px-7">
+                      <span className="mono text-xs font-semibold uppercase tracking-wider text-[#1F1E1C]">
+                        FUSE RECEIPT
+                      </span>
+                      <span
+                        className={`mono px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                          feature.statusTone === 'crimson'
+                            ? 'bg-[#FFE4E1] text-[#C23B3B]'
+                            : feature.statusTone === 'sage'
+                              ? 'bg-[#DEF2DB] text-[#2E402C]'
+                              : 'bg-[#E4EBFE] text-[#3A4FD1]'
+                        }`}
+                      >
+                        {feature.statusLabel}
+                      </span>
+                    </div>
+
+                    <div className="divide-y divide-[#DAD6CD] px-5 sm:px-7">
+                      {feature.rows.map((row) => (
+                        <div
+                          key={row.label}
+                          className="flex flex-col gap-1 py-5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:py-6"
+                        >
+                          <span className="text-xs text-[#6B6F76] sm:text-sm">{row.label}</span>
+                          <span
+                            className={`text-sm font-semibold ${
+                              row.highlight ? 'text-[#1F1E1C]' : 'mono text-[#1F1E1C]'
+                            }`}
+                          >
+                            {row.value}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="flex flex-col items-start justify-between gap-3 border-t border-[#DAD6CD] bg-[#F3F1EC] px-5 py-4 text-xs text-[#6B6F76] sm:flex-row sm:items-center sm:px-7">
+                      <span>{feature.footerNote}</span>
+                      <Link
+                        href="/console"
+                        className="mono inline-flex shrink-0 items-center gap-1 font-semibold text-[#3A4FD1] hover:underline"
+                      >
+                        Try this in Console <Play className="h-3 w-3" />
+                      </Link>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
-          </div>
+          </Reveal>
         </div>
       </section>
 
       <GridDividerBand indigoCell={1} coralCell={10} amberCell={6} />
 
-      {/* ZERO-KEY SECTION WITH RETRO PIXEL HARDWARE ILLUSTRATION */}
+      {/* ZERO-KEY SECTION WITH SUBTLE HALFTONE BACKDROP + RETRO HARDWARE ILLUSTRATION */}
       <section className="border-b border-[#DAD6CD]">
         <div className="rail-frame grid grid-cols-1 lg:grid-cols-12">
-          <div className="border-b border-[#DAD6CD] px-6 py-20 sm:p-16 lg:col-span-6 lg:border-r lg:border-b-0 lg:p-20">
-            <h2 className="font-display text-2xl leading-[1.2] font-medium tracking-[-0.03em] text-[#1F1E1C] sm:text-4xl">
-              <span className="bg-[#FFE7C7] px-2.5 py-1">
-                Your AI never holds your wallet.
-              </span>
-            </h2>
-            <p className="mt-7 max-w-md text-sm leading-relaxed text-[#54524E] sm:text-base">
-              Even the smartest AI can be tricked by a malicious website. Keeping your signing keys
-              out of the AI makes wallet theft impossible.
-            </p>
+          <div className="border-b border-[#DAD6CD] px-6 py-24 sm:p-16 sm:py-36 lg:col-span-6 lg:border-r lg:border-b-0 lg:px-20 lg:py-36">
+            <Reveal>
+              <h2 className="font-display text-2xl leading-[1.2] font-medium tracking-[-0.03em] text-[#1F1E1C] sm:text-4xl">
+                <span className="bg-[#FFE7C7] px-2.5 py-1">
+                  Your AI never holds your wallet.
+                </span>
+              </h2>
+              <p className="mt-8 max-w-md text-sm leading-relaxed text-[#54524E] sm:text-base">
+                Even the smartest AI can be tricked by a malicious website. Keeping your signing
+                keys out of the AI makes wallet theft impossible.
+              </p>
 
-            <ul className="mt-10 space-y-5 text-sm font-medium text-[#1F1E1C]">
-              {[
-                'Your wallet stays safely inside Fuse, never inside the AI prompt.',
-                'Works with Claude, Cursor, or custom bots without rewriting your code.',
-                'Every action leaves a permanent, verifiable audit receipt.',
-              ].map((line) => (
-                <li key={line} className="flex items-start gap-3">
-                  <span className="mt-1.5 h-2.5 w-2.5 shrink-0 bg-[#E2664B]" />
-                  <span>{line}</span>
-                </li>
-              ))}
-            </ul>
+              <ul className="mt-10 space-y-5 text-sm font-medium text-[#1F1E1C]">
+                {[
+                  'Your wallet stays safely inside Fuse, never inside the AI prompt.',
+                  'Works with Claude, Cursor, or custom bots without rewriting your code.',
+                  'Every action leaves a permanent, verifiable audit receipt.',
+                ].map((line) => (
+                  <li key={line} className="flex items-start gap-3">
+                    <span className="mt-1.5 h-2.5 w-2.5 shrink-0 bg-[#E2664B]" />
+                    <span>{line}</span>
+                  </li>
+                ))}
+              </ul>
+            </Reveal>
           </div>
 
-          <div className="flex items-center justify-center bg-[#FBF6ED] px-6 py-20 sm:p-16 lg:col-span-6 lg:p-20">
-            <RetroVaultIllustration />
+          <div className="relative flex items-center justify-center overflow-hidden bg-[#FBF6ED] px-6 py-24 sm:p-16 sm:py-36 lg:col-span-6 lg:p-20 lg:py-36">
+            <img
+              src="/art/athena-guard.jpg"
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-20 mix-blend-multiply"
+            />
+            <Reveal delayMs={120} className="relative z-10 w-full">
+              <RetroVaultIllustration />
+            </Reveal>
           </div>
         </div>
       </section>
@@ -848,103 +922,113 @@ export function LandingPage() {
       {/* PLAYFUL 6-CARD MICRO-WIREFRAME BENTO GRID */}
       <section className="border-b border-[#DAD6CD]">
         <div className="rail-frame">
-          <div className="border-b border-[#DAD6CD] px-6 py-20 sm:px-12 sm:py-28 lg:px-16">
-            <span className="mono text-[11px] font-semibold uppercase tracking-widest text-[#E2664B]">
-              EVERY GUARDRAIL INCLUDED
-            </span>
-            <h2 className="font-display mt-4 max-w-2xl text-3xl font-medium tracking-[-0.03em] text-[#1F1E1C] sm:text-5xl">
-              Built for real-world AI safety.
-            </h2>
+          <div className="border-b border-[#DAD6CD] px-6 py-24 sm:px-12 sm:py-36 lg:px-16">
+            <Reveal>
+              <span className="mono text-[11px] font-semibold uppercase tracking-widest text-[#E2664B]">
+                EVERY GUARDRAIL INCLUDED
+              </span>
+              <h2 className="font-display mt-5 max-w-2xl text-3xl font-medium tracking-[-0.03em] text-[#1F1E1C] sm:text-5xl">
+                Built for real-world AI safety.
+              </h2>
+            </Reveal>
           </div>
 
-          <div className="grid grid-cols-1 gap-px bg-[#DAD6CD] sm:grid-cols-2 lg:grid-cols-3">
-            {SAFETY_CARDS.map((card) => (
-              <div
-                key={card.title}
-                className="flex flex-col justify-between bg-[#F3F1EC] p-8 transition-colors hover:bg-[#FFFFFF] sm:p-10"
-              >
-                <div className="mb-8">{card.wireframe}</div>
-                <div>
-                  <h3 className="font-display text-lg font-medium text-[#1F1E1C]">
-                    {card.title}
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[#6B6F76]">{card.desc}</p>
+          <Reveal delayMs={100}>
+            <div className="grid grid-cols-1 gap-px bg-[#DAD6CD] sm:grid-cols-2 lg:grid-cols-3">
+              {SAFETY_CARDS.map((card) => (
+                <div
+                  key={card.title}
+                  className="flex flex-col justify-between bg-[#F3F1EC] p-9 transition-colors duration-300 hover:bg-[#FFFFFF] sm:p-12"
+                >
+                  <div className="mb-9">{card.wireframe}</div>
+                  <div>
+                    <h3 className="font-display text-lg font-medium text-[#1F1E1C]">
+                      {card.title}
+                    </h3>
+                    <p className="mt-2.5 text-sm leading-relaxed text-[#6B6F76]">{card.desc}</p>
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          </Reveal>
         </div>
       </section>
 
       {/* INTERACTIVE SCENARIOS */}
       <section id="scenarios" className="border-b border-[#DAD6CD]">
-        <div className="rail-frame px-5 py-20 sm:px-12 sm:py-28 lg:px-16">
-          <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-            <div>
-              <span className="mono text-[11px] font-semibold uppercase tracking-widest text-[#3A4FD1]">
-                LIVE EXAMPLES
-              </span>
-              <h2 className="font-display mt-3 text-3xl font-medium tracking-[-0.03em] text-[#1F1E1C] sm:text-4xl">
-                See how Fuse reacts in real time.
-              </h2>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              {(Object.keys(FLOW_SCENARIOS) as FlowScenarioKey[]).map((k) => {
-                const active = activeFlow === k;
-                return (
-                  <button
-                    key={k}
-                    type="button"
-                    onClick={() => setActiveFlow(k)}
-                    className={`rounded-full border px-4 py-2 text-xs font-medium transition-colors ${
-                      active
-                        ? 'border-[#1F1E1C] bg-[#1F1E1C] text-[#F3F1EC]'
-                        : 'border-[#DAD6CD] bg-[#FFFFFF] text-[#1F1E1C] hover:border-[#3A4FD1]'
-                    }`}
-                  >
-                    {FLOW_SCENARIOS[k].tab}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="mt-10 border border-[#DAD6CD] bg-[#FBF6ED] p-6 sm:p-10 lg:p-12">
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {flow.steps.map((label, idx) => (
-                <div
-                  key={label}
-                  className="border border-[#3A4FD1] bg-[#FFFFFF] p-5 shadow-[3px_3px_0px_#3A4FD1]"
-                >
-                  <div className="mono text-[11px] font-bold text-[#3A4FD1]">0{idx + 1}</div>
-                  <div className="font-display mt-2 text-base font-semibold text-[#1F1E1C]">
-                    {label}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-8 flex flex-col items-start justify-between gap-6 border-t border-[#DAD6CD] pt-7 lg:flex-row lg:items-center">
-              <div className="max-w-2xl">
-                <span
-                  className={`mono inline-block px-2.5 py-0.5 text-[11px] font-bold uppercase ${flow.badgeBg} ${flow.badgeText}`}
-                >
-                  {flow.badge}
+        <div className="rail-frame px-6 py-24 sm:px-12 sm:py-36 lg:px-16">
+          <Reveal>
+            <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+              <div>
+                <span className="mono text-[11px] font-semibold uppercase tracking-widest text-[#3A4FD1]">
+                  LIVE EXAMPLES
                 </span>
-                <p className="mt-3 text-sm leading-relaxed text-[#54524E]">{flow.summary}</p>
+                <h2 className="font-display mt-4 text-3xl font-medium tracking-[-0.03em] text-[#1F1E1C] sm:text-4xl">
+                  See how Fuse reacts in real time.
+                </h2>
               </div>
 
-              <a
-                href={flow.explorerUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="mono inline-flex w-full items-center justify-center gap-1.5 border border-[#1F1E1C] bg-[#FFFFFF] px-4 py-2.5 text-xs font-semibold text-[#1F1E1C] transition-colors hover:bg-[#3A4FD1] hover:text-white lg:w-auto"
-              >
-                {flow.explorerLabel}
-              </a>
+              <div className="flex flex-wrap gap-2">
+                {(Object.keys(FLOW_SCENARIOS) as FlowScenarioKey[]).map((k) => {
+                  const active = activeFlow === k;
+                  return (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => setActiveFlow(k)}
+                      className={`rounded-full border px-4 py-2 text-xs font-medium transition-all duration-200 ${
+                        active
+                          ? 'border-[#1F1E1C] bg-[#1F1E1C] text-[#F3F1EC]'
+                          : 'border-[#DAD6CD] bg-[#FFFFFF] text-[#1F1E1C] hover:border-[#3A4FD1]'
+                      }`}
+                    >
+                      {FLOW_SCENARIOS[k].tab}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          </Reveal>
+
+          <Reveal delayMs={100}>
+            <div className="mt-12 border border-[#DAD6CD] bg-[#FBF6ED] p-6 sm:p-12 lg:p-14">
+              <div key={activeFlow} className="animate-panel-enter">
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                  {flow.steps.map((label, idx) => (
+                    <div
+                      key={label}
+                      className="border border-[#3A4FD1] bg-[#FFFFFF] p-6 shadow-[3px_3px_0px_#3A4FD1] transition-all duration-300 hover:-translate-y-1"
+                    >
+                      <div className="mono text-[11px] font-bold text-[#3A4FD1]">0{idx + 1}</div>
+                      <div className="font-display mt-2.5 text-base font-semibold text-[#1F1E1C]">
+                        {label}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-10 flex flex-col items-start justify-between gap-6 border-t border-[#DAD6CD] pt-8 lg:flex-row lg:items-center">
+                  <div className="max-w-2xl">
+                    <span
+                      className={`mono inline-block px-2.5 py-0.5 text-[11px] font-bold uppercase ${flow.badgeBg} ${flow.badgeText}`}
+                    >
+                      {flow.badge}
+                    </span>
+                    <p className="mt-3 text-sm leading-relaxed text-[#54524E]">{flow.summary}</p>
+                  </div>
+
+                  <a
+                    href={flow.explorerUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mono inline-flex w-full items-center justify-center gap-1.5 border border-[#1F1E1C] bg-[#FFFFFF] px-4 py-2.5 text-xs font-semibold text-[#1F1E1C] transition-colors hover:bg-[#3A4FD1] hover:text-white lg:w-auto"
+                  >
+                    {flow.explorerLabel}
+                  </a>
+                </div>
+              </div>
+            </div>
+          </Reveal>
         </div>
       </section>
 
@@ -953,68 +1037,83 @@ export function LandingPage() {
       {/* STAT TILES & CLOSING CTA */}
       <section id="proofs" className="border-b border-[#DAD6CD]">
         <div className="rail-frame">
-          <div className="grid grid-cols-1 gap-px bg-[#DAD6CD] sm:grid-cols-2 lg:grid-cols-4">
-            <div className="bg-[#E4EBFE] p-8 sm:p-12">
-              <div className="font-display text-3xl font-semibold tracking-tight text-[#1F1E1C] sm:text-4xl">
-                &lt;13230,0&gt;
+          <Reveal>
+            <div className="grid grid-cols-1 gap-px bg-[#DAD6CD] sm:grid-cols-2 lg:grid-cols-4">
+              <div className="bg-[#E4EBFE] p-9 sm:p-12">
+                <div className="font-display text-3xl font-semibold tracking-tight text-[#1F1E1C] sm:text-4xl">
+                  &lt;13230,0&gt;
+                </div>
+                <div className="mono mt-3 text-[11px] font-semibold uppercase tracking-widest text-[#3245AC]">
+                  ON-CHAIN SMART CONTRACT
+                </div>
               </div>
-              <div className="mono mt-3 text-[11px] font-semibold uppercase tracking-widest text-[#3245AC]">
-                ON-CHAIN SMART CONTRACT
-              </div>
-            </div>
 
-            <div className="bg-[#DEF2DB] p-8 sm:p-12">
-              <div className="font-display text-3xl font-semibold tracking-tight text-[#1F1E1C] sm:text-4xl">
-                37 / 37
+              <div className="bg-[#DEF2DB] p-9 sm:p-12">
+                <div className="font-display text-3xl font-semibold tracking-tight text-[#1F1E1C] sm:text-4xl">
+                  37 / 37
+                </div>
+                <div className="mono mt-3 text-[11px] font-semibold uppercase tracking-widest text-[#2E402C]">
+                  ATTACK TESTS PASSED
+                </div>
               </div>
-              <div className="mono mt-3 text-[11px] font-semibold uppercase tracking-widest text-[#2E402C]">
-                ATTACK TESTS PASSED
-              </div>
-            </div>
 
-            <div className="bg-[#FFE7C7] p-8 sm:p-12">
-              <div className="font-display text-3xl font-semibold tracking-tight text-[#1F1E1C] sm:text-4xl">
-                1,722+
+              <div className="bg-[#FFE7C7] p-9 sm:p-12">
+                <div className="font-display text-3xl font-semibold tracking-tight text-[#1F1E1C] sm:text-4xl">
+                  1,722+
+                </div>
+                <div className="mono mt-3 text-[11px] font-semibold uppercase tracking-widest text-[#6F4A03]">
+                  VERIFIED TESTNET AGENTS
+                </div>
               </div>
-              <div className="mono mt-3 text-[11px] font-semibold uppercase tracking-widest text-[#6F4A03]">
-                VERIFIED TESTNET AGENTS
-              </div>
-            </div>
 
-            <div className="bg-[#FFE4E1] p-8 sm:p-12">
-              <div className="font-display text-3xl font-semibold tracking-tight text-[#1F1E1C] sm:text-4xl">
-                0 Keys
-              </div>
-              <div className="mono mt-3 text-[11px] font-semibold uppercase tracking-widest text-[#912727]">
-                EXPOSED TO THE AI
+              <div className="bg-[#FFE4E1] p-9 sm:p-12">
+                <div className="font-display text-3xl font-semibold tracking-tight text-[#1F1E1C] sm:text-4xl">
+                  0 Keys
+                </div>
+                <div className="mono mt-3 text-[11px] font-semibold uppercase tracking-widest text-[#912727]">
+                  EXPOSED TO THE AI
+                </div>
               </div>
             </div>
-          </div>
+          </Reveal>
 
-          <div className="blueprint-grid border-t border-[#DAD6CD] bg-[#F3F1EC] px-5 py-24 text-center sm:px-12 sm:py-32">
-            <div className="mono inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-[#6B6F76]">
-              <ShieldCheck className="h-4 w-4 text-[#3A4FD1]" />
-              TRY IT LIVE RIGHT NOW
-            </div>
-            <h2 className="font-display mx-auto mt-5 max-w-xl text-3xl font-medium tracking-[-0.03em] text-[#1F1E1C] sm:text-5xl">
-              Put a safety switch on your AI in 30 seconds.
-            </h2>
-            <div className="mt-10 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center sm:gap-4">
-              <Link
-                href="/console"
-                className="inline-flex h-12 items-center justify-center gap-1.5 rounded-full bg-[#1F1E1C] px-7 text-sm font-medium text-[#F3F1EC] transition-colors hover:bg-[#3A4FD1]"
-              >
-                Open Console
-                <ChevronRight className="h-4 w-4" />
-              </Link>
-              <Link
-                href="/console"
-                className="inline-flex h-12 items-center justify-center gap-1.5 rounded-full border border-[#FFC8C3] bg-[#FFE4E1] px-6 text-sm font-medium text-[#C23B3B] transition-colors hover:bg-[#C23B3B] hover:text-white"
-              >
-                <OctagonAlert className="h-4 w-4" />
-                Test Kill Switch
-              </Link>
-            </div>
+          <div className="blueprint-grid relative overflow-hidden border-t border-[#DAD6CD] bg-[#F3F1EC] px-6 py-24 text-center sm:px-12 sm:py-36">
+            <img
+              src="/art/hero-temple-coast.jpg"
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-35"
+            />
+            <div
+              className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#F3F1EC]/95 via-[#F3F1EC]/80 to-[#F3F1EC]/90"
+              aria-hidden="true"
+            />
+
+            <Reveal className="relative z-10">
+              <div className="mono inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-[#6B6F76]">
+                <ShieldCheck className="h-4 w-4 text-[#3A4FD1]" />
+                TRY IT LIVE RIGHT NOW
+              </div>
+              <h2 className="font-display mx-auto mt-6 max-w-xl text-3xl font-medium tracking-[-0.03em] text-[#1F1E1C] sm:text-5xl">
+                Put a safety switch on your AI in 30 seconds.
+              </h2>
+              <div className="mt-11 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center sm:gap-4">
+                <Link
+                  href="/console"
+                  className="inline-flex h-12 items-center justify-center gap-1.5 rounded-full bg-[#1F1E1C] px-7 text-sm font-medium text-[#F3F1EC] transition-colors hover:bg-[#3A4FD1]"
+                >
+                  Open Console
+                  <ChevronRight className="h-4 w-4" />
+                </Link>
+                <Link
+                  href="/console"
+                  className="inline-flex h-12 items-center justify-center gap-1.5 rounded-full border border-[#FFC8C3] bg-[#FFE4E1] px-6 text-sm font-medium text-[#C23B3B] transition-colors hover:bg-[#C23B3B] hover:text-white"
+                >
+                  <OctagonAlert className="h-4 w-4" />
+                  Test Kill Switch
+                </Link>
+              </div>
+            </Reveal>
           </div>
         </div>
       </section>
