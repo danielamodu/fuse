@@ -183,9 +183,10 @@ export function LoginPage() {
       {/* Artwork panel */}
       <div className="relative hidden overflow-hidden border-l border-[#1F1E1C] lg:block">
         <img
-          src="/art/hero-temple-coast.jpg"
+          src="/art/hero-temple-coast.webp"
           alt=""
           aria-hidden="true"
+          decoding="async"
           className="absolute inset-0 h-full w-full object-cover object-center"
         />
         <div

@@ -721,9 +721,10 @@ export function FuseConsole() {
     <div className="blueprint-grid relative flex min-h-screen w-full bg-[#F3F1EC] pb-20 text-[#1F1E1C] md:pb-0">
       {/* Dim classical architectural backdrop */}
       <img
-        src="/art/console-arch.jpg"
+        src="/art/console-arch.webp"
         alt=""
         aria-hidden="true"
+        decoding="async"
         className="pointer-events-none fixed inset-0 h-full w-full object-cover object-center opacity-[0.14] mix-blend-multiply"
       />
 
@@ -1057,8 +1058,10 @@ export function FuseConsole() {
 
                       <div className="relative flex min-h-[260px] flex-col justify-between overflow-hidden bg-[#1F1E1C] p-8 text-[#F3F1EC] lg:col-span-5">
                         <img
-                          src="/art/athena-guard.jpg"
+                          src="/art/athena-guard.webp"
                           alt="Fuse safety architecture"
+                          loading="lazy"
+                          decoding="async"
                           className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-45"
                         />
                         <div

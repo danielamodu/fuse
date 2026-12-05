@@ -147,7 +147,7 @@ const FEATURES: Record<
       'If a rogue website tricks your AI into paying an unknown address, Fuse catches it before money leaves your account.',
     statusLabel: 'BLOCKED & FROZEN',
     statusTone: 'crimson',
-    art: '/art/crimson-colosseum.jpg',
+    art: '/art/crimson-colosseum.webp',
     rows: [
       { label: 'What happened', value: 'AI tried paying an unverified address', highlight: true },
       { label: 'Fuse decision', value: 'Payment blocked before signing' },
@@ -165,7 +165,7 @@ const FEATURES: Record<
       'Set a daily limit, max per payment, or ask-me-first amount. Works with Claude, Cursor, or any existing AI tool.',
     statusLabel: 'ASKING HUMAN',
     statusTone: 'indigo',
-    art: '/art/hero-parthenon.jpg',
+    art: '/art/hero-parthenon.webp',
     rows: [
       { label: 'Payment requested', value: '50.00 CCD', highlight: true },
       { label: 'Your auto-limit', value: '10.00 CCD max without asking' },
@@ -183,7 +183,7 @@ const FEATURES: Record<
       'Hit the Kill Switch once and it locks on the Concordium blockchain. Neither the AI nor a hacked server can turn it back on.',
     statusLabel: 'LOCKED BY OWNER',
     statusTone: 'sage',
-    art: '/art/athena-guard.jpg',
+    art: '/art/athena-guard.webp',
     rows: [
       { label: 'Triggered by', value: 'You (Verified account owner)', highlight: true },
       { label: 'Effect speed', value: 'All tools & payments stop immediately' },
@@ -551,8 +551,10 @@ export function LandingPage() {
         <div className="rail-frame relative flex min-h-[calc(100svh-3.5rem)] flex-col justify-between overflow-hidden bg-[#F3F1EC] px-5 py-14 sm:px-12 sm:py-20 lg:px-16 lg:py-24">
           {/* Full-bleed Halftone Temple Hero Artwork */}
           <img
-            src="/art/hero-parthenon.jpg"
+            src="/art/hero-parthenon.webp"
             alt="Classical halftone temple artwork representing Fuse on-chain protection"
+            fetchPriority="high"
+            decoding="async"
             className="pointer-events-none absolute inset-0 h-full w-full object-cover object-right"
           />
           {/* Layered Atmospheric Paper Scrims for AAA readability on the left while spotlighting the Parthenon on the right */}
@@ -1028,9 +1030,11 @@ export function LandingPage() {
 
           <div className="relative flex items-center justify-center overflow-hidden bg-[#FBF6ED] px-6 py-24 sm:p-16 sm:py-36 lg:col-span-6 lg:p-20 lg:py-36">
             <img
-              src="/art/athena-guard.jpg"
+              src="/art/athena-guard.webp"
               alt=""
               aria-hidden="true"
+              loading="lazy"
+              decoding="async"
               className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-20 mix-blend-multiply"
             />
             <Reveal delayMs={120} className="relative z-10 w-full">
@@ -1203,9 +1207,11 @@ export function LandingPage() {
 
           <div className="blueprint-grid relative overflow-hidden border-t border-[#DAD6CD] bg-[#F3F1EC] px-6 py-24 text-center sm:px-12 sm:py-36">
             <img
-              src="/art/hero-temple-coast.jpg"
+              src="/art/hero-temple-coast.webp"
               alt=""
               aria-hidden="true"
+              loading="lazy"
+              decoding="async"
               className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-35"
             />
             <div
