@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { WalletApi } from '@concordium/browser-wallet-api-helpers';
 import {
@@ -43,6 +43,13 @@ import type {
   SandboxInfoResponse,
 } from '@/lib/types';
 import { clearSession, readSession } from '@/lib/session';
+import {
+  readStoredJson,
+  triggerHaptic,
+  useHoldToConfirm,
+  useOnlineStatus,
+  writeStoredJson,
+} from '@/lib/ux';
 import {
   clientCanonicalJson,
   clientSha256Hex,
@@ -107,9 +114,93 @@ export function FuseConsole() {
   const [showAdvanced, setShowAdvanced] = useState(false);
 
   const [snippetTab, setSnippetTab] = useState<ConnectSnippetTab>('wrap');
+  const isOnline = useOnlineStatus();
+  const [hydratedPrefs, setHydratedPrefs] = useState(false);
+
+  const activeFuseReqIdRef = useRef(0);
+  const activeFuseAbortRef = useRef<AbortController | null>(null);
+  const inFlightRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     setFormAllowedOrigin(window.location.origin);
+    const savedTab = readStoredJson<ConsoleTab>('fuse.console.tab', 'overview');
+    const savedSidebar = readStoredJson<boolean>('fuse.console.sidebar', true);
+    const savedFuse = readStoredJson<string | null>('fuse.console.selectedFuse', null);
+    const savedDraft = readStoredJson<{
+      preset?: PolicyPreset;
+      maxPerTxCcd?: number;
+      maxTotalCcd?: number;
+      stepUpCcd?: number;
+      formMaxTxCount?: number;
+      formTripOnScope?: boolean;
+    } | null>('fuse.console.draftPolicy', null);
+
+    setActiveTab(savedTab);
+    setSidebarOpen(savedSidebar);
+    if (savedFuse) setSelectedFuseId(savedFuse);
+    if (savedDraft) {
+      if (savedDraft.preset) setPreset(savedDraft.preset);
+      if (typeof savedDraft.maxPerTxCcd === 'number') setMaxPerTxCcd(savedDraft.maxPerTxCcd);
+      if (typeof savedDraft.maxTotalCcd === 'number') setMaxTotalCcd(savedDraft.maxTotalCcd);
+      if (typeof savedDraft.stepUpCcd === 'number') setStepUpCcd(savedDraft.stepUpCcd);
+      if (typeof savedDraft.formMaxTxCount === 'number') setFormMaxTxCount(savedDraft.formMaxTxCount);
+      if (typeof savedDraft.formTripOnScope === 'boolean') setFormTripOnScope(savedDraft.formTripOnScope);
+    }
+    setHydratedPrefs(true);
+  }, []);
+
+  useEffect(() => {
+    if (!hydratedPrefs) return;
+    writeStoredJson('fuse.console.tab', activeTab);
+  }, [activeTab, hydratedPrefs]);
+
+  useEffect(() => {
+    if (!hydratedPrefs) return;
+    writeStoredJson('fuse.console.sidebar', sidebarOpen);
+  }, [sidebarOpen, hydratedPrefs]);
+
+  useEffect(() => {
+    if (!hydratedPrefs) return;
+    writeStoredJson('fuse.console.selectedFuse', selectedFuseId);
+  }, [selectedFuseId, hydratedPrefs]);
+
+  useEffect(() => {
+    if (!hydratedPrefs) return;
+    writeStoredJson('fuse.console.draftPolicy', {
+      preset,
+      maxPerTxCcd,
+      maxTotalCcd,
+      stepUpCcd,
+      formMaxTxCount,
+      formTripOnScope,
+    });
+  }, [preset, maxPerTxCcd, maxTotalCcd, stepUpCcd, formMaxTxCount, formTripOnScope, hydratedPrefs]);
+
+  useEffect(() => {
+    const tabByKey: Record<string, ConsoleTab> = {
+      '1': 'overview',
+      '2': 'create',
+      '3': 'connect',
+      '4': 'approvals',
+      '5': 'attacks',
+      '6': 'receipts',
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+        return;
+      }
+      if (tabByKey[e.key]) {
+        setActiveTab(tabByKey[e.key]!);
+        triggerHaptic('light');
+      } else if (e.key === '[') {
+        setSidebarOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
   function applyPreset(next: PolicyPreset) {
@@ -140,16 +231,32 @@ export function FuseConsole() {
     if (!res.ok) return;
     const data = (await res.json()) as { fuses: FuseSummaryDto[] };
     setFuses(data.fuses);
-    if (!selectedFuseId && data.fuses.length > 0) {
-      setSelectedFuseId(data.fuses[0]!.fuseId);
-    }
-  }, [selectedFuseId]);
+    setSelectedFuseId((cur) => {
+      if (cur && data.fuses.some((f) => f.fuseId === cur)) return cur;
+      return data.fuses[0]?.fuseId ?? null;
+    });
+  }, []);
 
   const loadActiveFuse = useCallback(async (fuseId: string) => {
-    const res = await fetch(`/api/fuses/${encodeURIComponent(fuseId)}`);
-    if (!res.ok) return;
-    const detail = (await res.json()) as FuseDetailDto;
-    setActiveFuse(detail);
+    activeFuseAbortRef.current?.abort();
+    const controller = new AbortController();
+    activeFuseAbortRef.current = controller;
+    const reqId = ++activeFuseReqIdRef.current;
+
+    try {
+      const res = await fetch(`/api/fuses/${encodeURIComponent(fuseId)}`, {
+        signal: controller.signal,
+      });
+      if (!res.ok || reqId !== activeFuseReqIdRef.current) return;
+      const detail = (await res.json()) as FuseDetailDto;
+      if (reqId === activeFuseReqIdRef.current) {
+        setActiveFuse(detail);
+      }
+    } catch (err) {
+      if ((err as { name?: string })?.name !== 'AbortError') {
+        // Ignore stale aborted fetch errors cleanly
+      }
+    }
   }, []);
 
   const refreshRegistry = useCallback(async (tokenQuery?: string) => {
@@ -274,6 +381,8 @@ export function FuseConsole() {
   }
 
   async function runBusy(name: string, fn: () => Promise<void>) {
+    if (inFlightRef.current.has(name)) return;
+    inFlightRef.current.add(name);
     setBusyAction(name);
     setActionError(null);
     try {
@@ -281,6 +390,7 @@ export function FuseConsole() {
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Action failed');
     } finally {
+      inFlightRef.current.delete(name);
       setBusyAction(null);
     }
   }
@@ -409,20 +519,40 @@ export function FuseConsole() {
 
   async function handleKillFuse(fuseId: string) {
     await runBusy('kill', async () => {
-      const envelope = await signOperatorEnvelope('kill', fuseId, {
-        fuseId,
-        action: 'kill',
-      });
-      const res = await fetch(`/api/fuses/${encodeURIComponent(fuseId)}/kill`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ envelope }),
-      });
-      if (!res.ok) {
-        const err = (await res.json()) as { message?: string; error?: string };
-        throw new Error(err.message ?? err.error ?? 'Emergency stop failed');
+      const prevActive = activeFuse;
+      const prevFuses = fuses;
+
+      // Optimistic update for perceived immediacy; rolls back on error
+      setActiveFuse((cur) =>
+        cur && cur.state.fuseId === fuseId
+          ? { ...cur, state: { ...cur.state, status: 'KILLED', tripReason: 'Operator Emergency Stop' } }
+          : cur,
+      );
+      setFuses((cur) =>
+        cur.map((f) => (f.fuseId === fuseId ? { ...f, status: 'KILLED' } : f)),
+      );
+
+      try {
+        const envelope = await signOperatorEnvelope('kill', fuseId, {
+          fuseId,
+          action: 'kill',
+        });
+        const res = await fetch(`/api/fuses/${encodeURIComponent(fuseId)}/kill`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ envelope }),
+        });
+        if (!res.ok) {
+          const err = (await res.json()) as { message?: string; error?: string };
+          throw new Error(err.message ?? err.error ?? 'Emergency stop failed');
+        }
+        triggerHaptic('warning');
+        await Promise.all([loadFuses(), loadActiveFuse(fuseId)]);
+      } catch (err) {
+        setActiveFuse(prevActive);
+        setFuses(prevFuses);
+        throw err;
       }
-      await Promise.all([loadFuses(), loadActiveFuse(fuseId)]);
     });
   }
 
@@ -523,47 +653,89 @@ export function FuseConsole() {
 
   async function handleApproveStepUp(fuseId: string, approvalId: string) {
     await runBusy(`approve:${approvalId}`, async () => {
-      const envelope = await signOperatorEnvelope('approve', fuseId, {
-        fuseId,
-        approvalId,
-        decision: 'approve',
+      const prevActive = activeFuse;
+      setActiveFuse((cur) => {
+        if (!cur || !cur.state.pendingApprovals[approvalId]) return cur;
+        return {
+          ...cur,
+          state: {
+            ...cur.state,
+            pendingApprovals: {
+              ...cur.state.pendingApprovals,
+              [approvalId]: { ...cur.state.pendingApprovals[approvalId]!, status: 'APPROVED' },
+            },
+          },
+        };
       });
-      const res = await fetch(
-        `/api/fuses/${encodeURIComponent(fuseId)}/approve/${encodeURIComponent(approvalId)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ envelope }),
-        },
-      );
-      if (!res.ok) {
-        const err = (await res.json()) as { message?: string; error?: string };
-        throw new Error(err.message ?? err.error ?? 'Approval failed');
+
+      try {
+        const envelope = await signOperatorEnvelope('approve', fuseId, {
+          fuseId,
+          approvalId,
+          decision: 'approve',
+        });
+        const res = await fetch(
+          `/api/fuses/${encodeURIComponent(fuseId)}/approve/${encodeURIComponent(approvalId)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ envelope }),
+          },
+        );
+        if (!res.ok) {
+          const err = (await res.json()) as { message?: string; error?: string };
+          throw new Error(err.message ?? err.error ?? 'Approval failed');
+        }
+        triggerHaptic('success');
+        await Promise.all([loadFuses(), loadActiveFuse(fuseId)]);
+      } catch (err) {
+        setActiveFuse(prevActive);
+        throw err;
       }
-      await Promise.all([loadFuses(), loadActiveFuse(fuseId)]);
     });
   }
 
   async function handleDenyStepUp(fuseId: string, approvalId: string) {
     await runBusy(`deny:${approvalId}`, async () => {
-      const envelope = await signOperatorEnvelope('deny', fuseId, {
-        fuseId,
-        approvalId,
-        decision: 'deny',
+      const prevActive = activeFuse;
+      setActiveFuse((cur) => {
+        if (!cur || !cur.state.pendingApprovals[approvalId]) return cur;
+        return {
+          ...cur,
+          state: {
+            ...cur.state,
+            pendingApprovals: {
+              ...cur.state.pendingApprovals,
+              [approvalId]: { ...cur.state.pendingApprovals[approvalId]!, status: 'DENIED' },
+            },
+          },
+        };
       });
-      const res = await fetch(
-        `/api/fuses/${encodeURIComponent(fuseId)}/deny/${encodeURIComponent(approvalId)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ envelope }),
-        },
-      );
-      if (!res.ok) {
-        const err = (await res.json()) as { message?: string; error?: string };
-        throw new Error(err.message ?? err.error ?? 'Denial failed');
+
+      try {
+        const envelope = await signOperatorEnvelope('deny', fuseId, {
+          fuseId,
+          approvalId,
+          decision: 'deny',
+        });
+        const res = await fetch(
+          `/api/fuses/${encodeURIComponent(fuseId)}/deny/${encodeURIComponent(approvalId)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ envelope }),
+          },
+        );
+        if (!res.ok) {
+          const err = (await res.json()) as { message?: string; error?: string };
+          throw new Error(err.message ?? err.error ?? 'Denial failed');
+        }
+        triggerHaptic('light');
+        await Promise.all([loadFuses(), loadActiveFuse(fuseId)]);
+      } catch (err) {
+        setActiveFuse(prevActive);
+        throw err;
       }
-      await Promise.all([loadFuses(), loadActiveFuse(fuseId)]);
     });
   }
 
@@ -711,6 +883,28 @@ export function FuseConsole() {
     { id: 'attacks', label: 'Test Attacks', icon: Zap },
     { id: 'receipts', label: 'Receipts', icon: FileCheck2 },
   ];
+
+  const activeState = activeFuse?.state;
+  const holdToKill = useHoldToConfirm({
+    durationMs: 650,
+    disabled: busyAction !== null || !activeState || activeState.status === 'KILLED',
+    onConfirm: () => {
+      if (activeState?.fuseId) {
+        void handleKillFuse(activeState.fuseId);
+      }
+    },
+  });
+
+  const autonomyPct =
+    stepUpCcd === 0
+      ? 92
+      : Math.min(88, Math.max(18, Math.round((stepUpCcd / Math.max(0.01, maxPerTxCcd)) * 65 + (formTripOnScope ? 0 : 15))));
+  const autonomyLabel =
+    autonomyPct <= 38
+      ? 'Human-Supervised'
+      : autonomyPct <= 68
+        ? 'Balanced Guardrails'
+        : 'High Autonomy';
 
   const statusTone =
     state?.status === 'KILLED'
@@ -993,8 +1187,22 @@ export function FuseConsole() {
         </header>
 
         <div className="flex min-h-0 flex-1 flex-col p-4 sm:p-5 lg:overflow-hidden lg:p-6">
+          {!isOnline && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="mb-3 flex shrink-0 items-center justify-between gap-3 border border-[#E0A23A] bg-[#FFE7C7] px-4 py-2 text-xs text-[#6F4A03]"
+            >
+              <span>Offline — showing cached state until connectivity returns.</span>
+            </div>
+          )}
+
           {(walletError || actionError) && (
-            <div className="mb-3 flex shrink-0 items-center justify-between gap-3 border border-[#C23B3B] bg-[#FFE4E1] px-4 py-3 text-xs text-[#912727]">
+            <div
+              role="alert"
+              aria-live="polite"
+              className="mb-3 flex shrink-0 items-center justify-between gap-3 border border-[#C23B3B] bg-[#FFE4E1] px-4 py-3 text-xs text-[#912727]"
+            >
               <span>{actionError ?? walletError}</span>
               <button
                 type="button"
@@ -1364,18 +1572,32 @@ export function FuseConsole() {
                           <button
                             type="button"
                             disabled={busyAction !== null || state.status === 'KILLED'}
-                            onClick={() => handleKillFuse(state.fuseId)}
-                            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#C23B3B] px-5 text-xs font-semibold text-white transition-colors hover:bg-[#912727] disabled:cursor-not-allowed disabled:opacity-40"
+                            aria-label="Hold to trigger Emergency Stop"
+                            {...holdToKill.bind}
+                            className="pressable relative inline-flex h-10 items-center gap-1.5 overflow-hidden rounded-full bg-[#C23B3B] px-5 text-xs font-semibold text-white transition-colors hover:bg-[#912727] disabled:cursor-not-allowed disabled:opacity-40"
                           >
-                            {busyAction === 'kill' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <OctagonAlert className="h-3.5 w-3.5" />}
-                            Emergency Stop
+                            <span
+                              className="pointer-events-none absolute inset-y-0 left-0 bg-[#1F1E1C]/45"
+                              style={{ width: `${Math.round(holdToKill.progress * 100)}%` }}
+                              aria-hidden="true"
+                            />
+                            <span className="relative z-10 inline-flex items-center gap-1.5">
+                              {busyAction === 'kill' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <OctagonAlert className="h-3.5 w-3.5" />}
+                              {busyAction === 'kill'
+                                ? 'Stopping...'
+                                : state.status === 'KILLED'
+                                  ? 'Stopped'
+                                  : holdToKill.holding
+                                    ? 'Hold to Stop...'
+                                    : 'Hold to Stop'}
+                            </span>
                           </button>
 
                           <button
                             type="button"
                             disabled={busyAction !== null}
                             onClick={() => handleAnchorAudit(state.fuseId)}
-                            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#C9D6FE] bg-[#E4EBFE] px-4 text-xs font-semibold text-[#3A4FD1] transition-colors hover:bg-[#3A4FD1] hover:text-white disabled:opacity-50"
+                            className="pressable inline-flex h-10 items-center gap-1.5 rounded-full border border-[#C9D6FE] bg-[#E4EBFE] px-4 text-xs font-semibold text-[#3A4FD1] transition-colors hover:bg-[#3A4FD1] hover:text-white disabled:opacity-50"
                           >
                             {busyAction === 'anchor' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Anchor className="h-3.5 w-3.5" />}
                             Save Proof On-Chain
@@ -1385,7 +1607,7 @@ export function FuseConsole() {
                             type="button"
                             disabled={busyAction !== null}
                             onClick={() => handleResetFuse(state.fuseId)}
-                            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#DAD6CD] bg-[#FBF6ED] px-4 text-xs font-semibold text-[#1F1E1C] transition-colors hover:border-[#1F1E1C] disabled:opacity-50"
+                            className="pressable inline-flex h-10 items-center gap-1.5 rounded-full border border-[#DAD6CD] bg-[#FBF6ED] px-4 text-xs font-semibold text-[#1F1E1C] transition-colors hover:border-[#1F1E1C] disabled:opacity-50"
                           >
                             {busyAction === 'reset' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}
                             Reset
@@ -1561,7 +1783,7 @@ export function FuseConsole() {
                           )}
                         </div>
 
-                        <div className="mono min-h-0 flex-1 space-y-2 overflow-y-auto pr-1 text-[11px] leading-relaxed">
+                        <div className="mono scroll-contain min-h-0 flex-1 space-y-2 overflow-y-auto pr-1 text-[11px] leading-relaxed">
                           {activeFuse.events.length === 0 ? (
                             <div className="py-10 text-center text-white/45">
                               No activity yet — run a test in Test Attacks or connect your AI.
@@ -1890,6 +2112,19 @@ export function FuseConsole() {
                             </span>
                           </li>
                         </ul>
+
+                        <div className="mt-5 border border-white/15 bg-white/5 p-3">
+                          <div className="mono flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-white/75">
+                            <span>AUTONOMY CALIBRATION</span>
+                            <span className="tabular text-[#C9D6FE]">{autonomyLabel}</span>
+                          </div>
+                          <div className="mt-2 h-1.5 w-full bg-white/15">
+                            <div
+                              className="h-full bg-[#3A4FD1] transition-all duration-200"
+                              style={{ width: `${autonomyPct}%` }}
+                            />
+                          </div>
+                        </div>
                       </div>
 
                       <div className="pt-4">
@@ -2053,7 +2288,7 @@ export function FuseConsole() {
                     </p>
                   </div>
 
-                  <div className="mt-4 min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
+                  <div className="scroll-contain mt-4 min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
                     {pendingApprovals.length === 0 ? (
                       <div className="border border-dashed border-[#DAD6CD] bg-[#FBF6ED] p-12 text-center text-sm text-[#6B6F76]">
                         Nothing waiting right now. Try an over-limit test in Test Attacks to see how approvals work.
@@ -2124,7 +2359,7 @@ export function FuseConsole() {
                     {resolvedApprovals.length === 0 ? (
                       <p className="mt-3 text-xs text-[#6B6F76]">No past approvals yet.</p>
                     ) : (
-                      <div className="mt-3 min-h-0 flex-1 divide-y divide-[#DAD6CD] overflow-y-auto pr-1">
+                      <div className="scroll-contain mt-3 min-h-0 flex-1 divide-y divide-[#DAD6CD] overflow-y-auto pr-1">
                         {resolvedApprovals.map((app) => (
                           <div key={app.approvalId} className="flex items-center justify-between py-3 text-xs">
                             <span className="mono truncate pr-2">{app.targetUrl}</span>
@@ -2240,7 +2475,7 @@ export function FuseConsole() {
                   <div className="mono mb-3 shrink-0 border-b border-white/10 pb-2.5 text-xs font-semibold uppercase tracking-wider text-white/80">
                     Test Results ({runnerLogs.length})
                   </div>
-                  <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1">
+                  <div className="scroll-contain min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1">
                     {runnerLogs.length === 0 ? (
                       <div className="mono py-14 text-center text-xs text-white/45">
                         Click any button on the left to watch Fuse block or clear the request live.
@@ -2325,7 +2560,7 @@ export function FuseConsole() {
                     </button>
                   </div>
 
-                  <div className="mt-4 min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
+                  <div className="scroll-contain mt-4 min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
                     {!activeFuse || activeFuse.events.length === 0 ? (
                       <div className="py-12 text-center text-sm text-[#6B6F76]">
                         Select or run a guard to view its signed receipts.
@@ -2381,7 +2616,7 @@ export function FuseConsole() {
                     </form>
                   </div>
 
-                  <div className="mt-4 min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1">
+                  <div className="scroll-contain mt-4 min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1">
                     {registryAgents.map((ag, i) => {
                       const tokenAddr = ag.token_address ?? `12802,0:${ag.token_id ?? i}`;
                       return (
