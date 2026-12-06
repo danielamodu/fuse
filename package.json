@@ -16,7 +16,7 @@
     "contract:test": "cargo test --manifest-path contracts/fuse-breaker/Cargo.toml",
     "contract:build": "cd contracts/fuse-breaker && cargo concordium build --out dist/module.wasm.v1",
     "dev:console": "pnpm --filter @fuse/console dev",
-    "dev:proxy": "pnpm --filter fuse dev:proxy"
+    "dev:proxy": "pnpm --filter fuse-agent dev:proxy"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

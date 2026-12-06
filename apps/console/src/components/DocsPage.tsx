@@ -584,14 +584,14 @@ export function DocsPage() {
   const fuseIdVal = customFuseId.trim() || 'YOUR_GUARD_ID';
   const apiKeyVal = customApiKey.trim() || 'fuse_sk_YOUR_KEY';
 
-  const wrapCmd = `FUSE_PROXY_URL=https://app.fuse.rent \\\nFUSE_ID=${fuseIdVal} \\\nFUSE_API_KEY=${apiKeyVal} \\\nnpx fuse wrap -- ${preset.cmd.join(' ')}`;
+  const wrapCmd = `FUSE_PROXY_URL=https://app.fuse.rent \\\nFUSE_ID=${fuseIdVal} \\\nFUSE_API_KEY=${apiKeyVal} \\\nnpx fuse-agent wrap -- ${preset.cmd.join(' ')}`;
 
   const claudeConfig = JSON.stringify(
     {
       mcpServers: {
         [`fuse-${mcpPreset}`]: {
           command: 'npx',
-          args: ['fuse', 'wrap', '--', ...preset.cmd],
+          args: ['fuse-agent', 'wrap', '--', ...preset.cmd],
           env: {
             FUSE_PROXY_URL: 'https://app.fuse.rent',
             FUSE_ID: fuseIdVal,
@@ -624,7 +624,7 @@ export function DocsPage() {
   const sdkSnippets: Record<SdkTabKey, { label: string; code: string }> = {
     task: {
       label: 'FuseClient.executeTask()',
-      code: `import { FuseClient } from 'fuse';
+      code: `import { FuseClient } from 'fuse-agent';
 
 const fuse = new FuseClient({
   proxyUrl: 'https://app.fuse.rent',
@@ -642,7 +642,7 @@ console.log(result.fuseOutcome, result.settlement?.txHash);`,
     },
     fetch: {
       label: 'createFuseFetch() Drop-in',
-      code: `import { FuseClient, createFuseFetch } from 'fuse';
+      code: `import { FuseClient, createFuseFetch } from 'fuse-agent';
 
 const fuse = new FuseClient({
   proxyUrl: 'https://app.fuse.rent',
@@ -1051,7 +1051,7 @@ await fuse.executeTask({
                   <div className="grid grid-cols-1 gap-px border border-[#DAD6CD] bg-[#DAD6CD] sm:grid-cols-3">
                     {[
                       ['STEP 01', 'Create Guard', 'Set per-tx & total CCD sliders in /console and copy your fuse_sk_ key.'],
-                      ['STEP 02', 'Wrap or Call', 'Wrap Claude/Cursor via npx fuse wrap, or call fuse.executeTask().'],
+                      ['STEP 02', 'Wrap or Call', 'Wrap Claude/Cursor via npx fuse-agent wrap, or call fuse.executeTask().'],
                       ['STEP 03', 'Stay in Control', 'Approve big spends or click Emergency Stop to lock <13230, 0>.'],
                     ].map(([step, title, desc]) => (
                       <div key={step} className="bg-[#FBF6ED] p-4">
@@ -1094,14 +1094,14 @@ await fuse.executeTask({
                       <span className="mono text-xs text-white/60">1. Install Package</span>
                       <button
                         type="button"
-                        onClick={() => copy('install', 'npm install fuse')}
+                        onClick={() => copy('install', 'npm install fuse-agent')}
                         className="mono inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[10px] font-bold text-[#1F1E1C]"
                       >
                         {copiedKey === 'install' ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
                         {copiedKey === 'install' ? 'Copied' : 'Copy'}
                       </button>
                     </div>
-                    <pre className="mono mt-3 text-sm text-[#F3F1EC]">npm install fuse</pre>
+                    <pre className="mono mt-3 text-sm text-[#F3F1EC]">npm install fuse-agent</pre>
 
                     <div className="mt-6 flex items-center justify-between border-b border-white/10 pb-3">
                       <span className="mono text-xs text-white/60">2. Export Env &amp; Run</span>
@@ -1110,7 +1110,7 @@ await fuse.executeTask({
                         onClick={() =>
                           copy(
                             'qsEnv',
-                            'export FUSE_PROXY_URL=https://app.fuse.rent\nexport FUSE_ID=YOUR_GUARD_ID\nexport FUSE_API_KEY=fuse_sk_YOUR_KEY\nnpx fuse wrap -- npx -y @playwright/mcp@latest',
+                            'export FUSE_PROXY_URL=https://app.fuse.rent\nexport FUSE_ID=YOUR_GUARD_ID\nexport FUSE_API_KEY=fuse_sk_YOUR_KEY\nnpx fuse-agent wrap -- npx -y @playwright/mcp@latest',
                           )
                         }
                         className="mono inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[10px] font-bold text-[#1F1E1C]"
@@ -1122,7 +1122,7 @@ await fuse.executeTask({
 export FUSE_ID=YOUR_GUARD_ID
 export FUSE_API_KEY=fuse_sk_YOUR_KEY
 
-npx fuse wrap -- npx -y @playwright/mcp@latest`}</pre>
+npx fuse-agent wrap -- npx -y @playwright/mcp@latest`}</pre>
                   </div>
 
                   <div className="mt-6 border-t border-white/10 pt-4">
@@ -1485,7 +1485,7 @@ npx fuse wrap -- npx -y @playwright/mcp@latest`}</pre>
                       Wrap Claude, Cursor, or any MCP Server
                     </h1>
                     <p className="mt-2 text-sm text-[#6B6F76]">
-                      <code className="mono bg-[#FBF6ED] px-1.5 py-0.5 text-xs text-[#1F1E1C]">npx fuse wrap</code> proxies stdio JSON-RPC traffic and cuts off upstream tools immediately if tripped or killed.
+                      <code className="mono bg-[#FBF6ED] px-1.5 py-0.5 text-xs text-[#1F1E1C]">npx fuse-agent wrap</code> proxies stdio JSON-RPC traffic and cuts off upstream tools immediately if tripped or killed.
                     </p>
                   </div>
 
@@ -1615,9 +1615,9 @@ npx fuse wrap -- npx -y @playwright/mcp@latest`}</pre>
 
                   <div className="space-y-2">
                     {[
-                      ['npx fuse wrap -- <cmd>', 'Wrap stdio MCP servers with live breaker enforcement'],
-                      ['npx fuse status <fuseId>', 'Print remaining budget, speed window & contract state'],
-                      ['npx fuse audit verify <file>', 'Verify SHA-256 hash chain + Ed25519 signatures offline'],
+                      ['npx fuse-agent wrap -- <cmd>', 'Wrap stdio MCP servers with live breaker enforcement'],
+                      ['npx fuse-agent status <fuseId>', 'Print remaining budget, speed window & contract state'],
+                      ['npx fuse-agent audit verify <file>', 'Verify SHA-256 hash chain + Ed25519 signatures offline'],
                     ].map(([cmd, desc]) => (
                       <div key={cmd} className="border border-[#DAD6CD] bg-[#FBF6ED] p-3.5">
                         <code className="mono text-xs font-bold text-[#3A4FD1]">{cmd}</code>
@@ -1905,7 +1905,7 @@ npx fuse wrap -- npx -y @playwright/mcp@latest`}</pre>
                   <div className="mt-4 border-t border-white/10 pt-4">
                     <div className="mono text-[10px] text-white/60">Verify exported bundle offline:</div>
                     <code className="mono mt-1 block text-xs text-white">
-                      npx fuse audit verify ./fuse-audit.json
+                      npx fuse-agent audit verify ./fuse-audit.json
                     </code>
                   </div>
                 </div>

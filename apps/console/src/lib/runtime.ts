@@ -26,7 +26,7 @@ import {
   type Ed25519KeyPair,
   type FuseContractClient,
   type FuseX402Signer,
-} from 'fuse';
+} from 'fuse-agent';
 
 export const SANDBOX_SELLER_TOKEN_ADDRESS = 'sandbox:12802,0:fuse-seller';
 export const SANDBOX_SELLER_PAY_TO =

@@ -121,7 +121,7 @@ type FlowScenarioKey = 'settled' | 'injection' | 'stepup' | 'kill';
 type HeroDemoState = 'armed' | 'paid' | 'tripped' | 'killed';
 
 const WRAP_COMMAND =
-  'npx fuse wrap -- npx -y @modelcontextprotocol/server-filesystem .';
+  'npx fuse-agent wrap -- npx -y @modelcontextprotocol/server-filesystem .';
 
 const FEATURES: Record<
   FeatureKey,

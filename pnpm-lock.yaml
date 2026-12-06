@@ -41,7 +41,7 @@ importers:
       '@x402/core':
         specifier: ^2.33.0
         version: 2.33.0
-      fuse:
+      fuse-agent:
         specifier: workspace:*
         version: link:../../packages/fuse
       lucide-react:

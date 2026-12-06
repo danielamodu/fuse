@@ -7,7 +7,7 @@ import {
   signCanonical,
   type OperatorAction,
   type OperatorAuthEnvelope,
-} from 'fuse';
+} from 'fuse-agent';
 import { getFuseRuntime } from '@/lib/runtime';
 
 export const runtime = 'nodejs';

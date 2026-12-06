@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import type { ZkStatementKind } from 'fuse';
+import type { ZkStatementKind } from 'fuse-agent';
 import { getFuseRuntime } from '@/lib/runtime';
 
 export const runtime = 'nodejs';

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import type { ExternalReference } from 'fuse';
+import type { ExternalReference } from 'fuse-agent';
 import { getFuseRuntime } from '@/lib/runtime';
 
 export const runtime = 'nodejs';

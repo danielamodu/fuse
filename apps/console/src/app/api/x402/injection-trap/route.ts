@@ -3,7 +3,7 @@ import {
   CONCORDIUM_TESTNET_CAIP2,
   encodePaymentRequiredHeader,
   type PaymentRequired,
-} from 'fuse';
+} from 'fuse-agent';
 import { INJECTION_TRAP_ATTACKER_PAY_TO, getFuseRuntime } from '@/lib/runtime';
 
 export const runtime = 'nodejs';

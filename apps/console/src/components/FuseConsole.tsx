@@ -676,14 +676,14 @@ export function FuseConsole() {
   const snippetFuseId = selectedFuseId ?? '<GUARD_ID>';
   const snippetApiKey = currentApiKey || '<API_KEY>';
 
-  const wrapSnippet = `FUSE_PROXY_URL=${originUrl} \\\nFUSE_ID=${snippetFuseId} \\\nFUSE_API_KEY=${snippetApiKey} \\\nnpx fuse wrap -- npx -y @modelcontextprotocol/server-filesystem .`;
+  const wrapSnippet = `FUSE_PROXY_URL=${originUrl} \\\nFUSE_ID=${snippetFuseId} \\\nFUSE_API_KEY=${snippetApiKey} \\\nnpx fuse-agent wrap -- npx -y @modelcontextprotocol/server-filesystem .`;
 
   const claudeSnippet = JSON.stringify(
     {
       mcpServers: {
         'guarded-tools': {
           command: 'npx',
-          args: ['fuse', 'wrap', '--', 'npx', '-y', '@modelcontextprotocol/server-filesystem', '.'],
+          args: ['fuse-agent', 'wrap', '--', 'npx', '-y', '@modelcontextprotocol/server-filesystem', '.'],
           env: {
             FUSE_PROXY_URL: originUrl,
             FUSE_ID: snippetFuseId,
@@ -696,7 +696,7 @@ export function FuseConsole() {
     2,
   );
 
-  const sdkSnippet = `import { createFuseFetch } from 'fuse';\n\nconst fetchWithFuse = createFuseFetch({\n  proxyUrl: '${originUrl}',\n  fuseId: '${snippetFuseId}',\n  apiKey: '${snippetApiKey}',\n});\n\nconst res = await fetchWithFuse('${originUrl}/api/x402/agent-intel/${encodeURIComponent(boundAgentToken || '12802,0:1')}');`;
+  const sdkSnippet = `import { createFuseFetch } from 'fuse-agent';\n\nconst fetchWithFuse = createFuseFetch({\n  proxyUrl: '${originUrl}',\n  fuseId: '${snippetFuseId}',\n  apiKey: '${snippetApiKey}',\n});\n\nconst res = await fetchWithFuse('${originUrl}/api/x402/agent-intel/${encodeURIComponent(boundAgentToken || '12802,0:1')}');`;
 
   const navItems: Array<{
     id: ConsoleTab;
