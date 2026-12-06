@@ -117,7 +117,13 @@ export function FuseConsole() {
 
   const [snippetTab, setSnippetTab] = useState<ConnectSnippetTab>('install');
   const [pairCode, setPairCode] = useState<string | null>(null);
+  const [pairTargets, setPairTargets] = useState<string[]>([]);
   const [pairStatus, setPairStatus] = useState<'idle' | 'approving' | 'approved'>('idle');
+  const [toast, setToast] = useState<{
+    tone: 'info' | 'success';
+    title: string;
+    detail: string;
+  } | null>(null);
   const isOnline = useOnlineStatus();
   const [hydratedPrefs, setHydratedPrefs] = useState(false);
 
@@ -127,8 +133,52 @@ export function FuseConsole() {
 
   useEffect(() => {
     setFormAllowedOrigin(window.location.origin);
+    try {
+      const savedKeys = window.sessionStorage.getItem('fuse.session.apiKeys');
+      if (savedKeys) {
+        const parsed = JSON.parse(savedKeys) as Record<string, string>;
+        if (parsed && typeof parsed === 'object') {
+          setApiKeysByFuse(parsed);
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
     const pairParam = new URLSearchParams(window.location.search).get('pair')?.trim();
-    if (pairParam) setPairCode(pairParam.toUpperCase());
+    if (pairParam) {
+      const codeUpper = pairParam.toUpperCase();
+      setPairCode(codeUpper);
+      void (async () => {
+        try {
+          const infoRes = await fetch(`/api/pair/${encodeURIComponent(codeUpper)}/info`);
+          if (infoRes.ok) {
+            const info = (await infoRes.json()) as { targets?: string[] };
+            const targets = Array.isArray(info.targets) ? info.targets : [];
+            setPairTargets(targets);
+            setToast({
+              tone: 'info',
+              title: `Pairing Request (${codeUpper})`,
+              detail:
+                targets.length > 0
+                  ? `Ready to link ${targets.join(', ')} — approve or create a guard below.`
+                  : 'Ready to link your local AI client — approve or create a guard below.',
+            });
+          } else {
+            setToast({
+              tone: 'info',
+              title: `Pairing Request (${codeUpper})`,
+              detail: 'Approve linking an existing guard or create a new guard to link automatically.',
+            });
+          }
+        } catch {
+          setToast({
+            tone: 'info',
+            title: `Pairing Request (${codeUpper})`,
+            detail: 'Approve linking an existing guard or create a new guard to link automatically.',
+          });
+        }
+      })();
+    }
     const savedTab = readStoredJson<ConsoleTab>('fuse.console.tab', 'overview');
     const savedSidebar = readStoredJson<boolean>('fuse.console.sidebar', true);
     const savedFuse = readStoredJson<string | null>('fuse.console.selectedFuse', null);
@@ -517,10 +567,40 @@ export function FuseConsole() {
         onChainTxHash?: string;
       };
 
-      setApiKeysByFuse((prev) => ({ ...prev, [created.fuseId]: created.apiKey }));
+      setApiKeysByFuse((prev) => {
+        const next = { ...prev, [created.fuseId]: created.apiKey };
+        try {
+          window.sessionStorage.setItem('fuse.session.apiKeys', JSON.stringify(next));
+        } catch {
+          // Ignore storage errors
+        }
+        return next;
+      });
       setManualApiKey(created.apiKey);
       setSelectedFuseId(created.fuseId);
       await Promise.all([loadFuses(), loadActiveFuse(created.fuseId)]);
+
+      if (pairCode && pairStatus !== 'approved') {
+        try {
+          const pairRes = await fetch(`/api/pair/${encodeURIComponent(pairCode)}/approve`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ fuseId: created.fuseId, apiKey: created.apiKey }),
+          });
+          if (pairRes.ok) {
+            setPairStatus('approved');
+            window.history.replaceState({}, '', window.location.pathname);
+            setToast({
+              tone: 'success',
+              title: 'Agent Linked!',
+              detail: `Linked ${pairTargets.length > 0 ? pairTargets.join(', ') : 'your AI client'} to guard ${shortenHash(created.fuseId)}. Restart Claude/Cursor to activate.`,
+            });
+          }
+        } catch {
+          // Non-fatal; user can still approve via the pairing banner
+        }
+      }
+
       setActiveTab('connect');
     });
   }
@@ -861,14 +941,14 @@ export function FuseConsole() {
 
   // Derived Telemetry
   const state = activeFuse?.state;
-  const policy = state?.signedPolicy.payload;
-  const allApprovals = state ? Object.values(state.pendingApprovals) : [];
+  const policy = state?.signedPolicy?.payload;
+  const allApprovals = state ? Object.values(state.pendingApprovals ?? {}) : [];
   const pendingApprovals = allApprovals.filter((a) => a.status === 'PENDING');
   const resolvedApprovals = allApprovals.filter((a) => a.status !== 'PENDING');
 
-  const spentBig = state ? BigInt(state.spentAmount) : 0n;
-  const reservedBig = state ? BigInt(state.reservedAmount) : 0n;
-  const maxBig = policy ? BigInt(policy.maxTotalBudget) : 1n;
+  const spentBig = state ? BigInt(state.spentAmount || '0') : 0n;
+  const reservedBig = state ? BigInt(state.reservedAmount || '0') : 0n;
+  const maxBig = policy ? BigInt(policy.maxTotalBudget || '1') : 1n;
   const usedPct =
     maxBig > 0n ? Math.min(100, Number(((spentBig + reservedBig) * 100n) / maxBig)) : 0;
   const activeSegments = Math.min(10, Math.max(0, Math.round(usedPct / 10)));
@@ -877,7 +957,7 @@ export function FuseConsole() {
   const windowSec = policy?.velocityWindow.windowSeconds ?? 60;
   const maxTxCount = policy?.velocityWindow.maxTxCount ?? 5;
   const recentTxCount = state
-    ? state.velocityHistory.filter((v) => nowMs - v.timestampMs <= windowSec * 1000).length
+    ? (state.velocityEntries ?? []).filter((v) => nowMs - v.timestampMs <= windowSec * 1000).length
     : 0;
 
   const originUrl = typeof window !== 'undefined' ? window.location.origin : 'https://app.fuse.rent';
@@ -906,6 +986,11 @@ export function FuseConsole() {
       }
       setPairStatus('approved');
       window.history.replaceState({}, '', window.location.pathname);
+      setToast({
+        tone: 'success',
+        title: 'Agent Linked!',
+        detail: `Linked ${pairTargets.length > 0 ? pairTargets.join(', ') : 'your AI client'} to guard ${shortenHash(selectedFuseId)}. Restart Claude/Cursor to activate.`,
+      });
     } catch (err) {
       setPairStatus('idle');
       setActionError(err instanceof Error ? err.message : 'CLI pairing approval failed');
@@ -957,6 +1042,33 @@ export function FuseConsole() {
 
   return (
     <div className="blueprint-grid relative flex min-h-screen w-full bg-[#F3F1EC] pb-20 text-[#1F1E1C] md:pb-0 lg:h-screen lg:overflow-hidden">
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed top-4 right-4 z-50 w-full max-w-sm border p-4 shadow-[4px_4px_0px_#1F1E1C] ${
+            toast.tone === 'success'
+              ? 'border-[#6E8A6A] bg-[#EAF2E8] text-[#1F1E1C]'
+              : 'border-[#3A4FD1] bg-[#E4EBFE] text-[#1F1E1C]'
+          }`}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <div className="mono text-[10px] font-bold uppercase tracking-wider text-[#3A4FD1]">
+                {toast.title}
+              </div>
+              <p className="mt-1 text-xs leading-relaxed text-[#1F1E1C]">{toast.detail}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              className="mono shrink-0 text-[10px] font-bold uppercase underline"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
       {/* Dim classical architectural backdrop */}
       <img
         src="/art/console-arch.webp"
@@ -1274,14 +1386,16 @@ export function FuseConsole() {
                 <span className="mono font-bold uppercase tracking-wider">
                   {pairStatus === 'approved'
                     ? `CLI Paired (${pairCode})`
-                    : `Terminal Pairing Request (${pairCode})`}
+                    : pairTargets.length > 0
+                      ? `Pairing Request for ${pairTargets.join(', ')} (${pairCode})`
+                      : `Terminal Pairing Request (${pairCode})`}
                 </span>
                 <p className="mt-0.5 text-[#3F3E3B]">
                   {pairStatus === 'approved'
-                    ? 'Your local AI client config has been linked. Return to your terminal and restart Claude or Cursor.'
+                    ? `Linked ${pairTargets.length > 0 ? pairTargets.join(', ') : 'your local AI client'}. Return to your terminal and restart Claude or Cursor.`
                     : selectedFuseId && currentApiKey
-                      ? `Approve linking guard ${shortenHash(selectedFuseId)} to your local AI client.`
-                      : 'Create a new guard (or paste its fuse_sk_... key in Connect AI) to finish pairing.'}
+                      ? `Approve linking guard ${shortenHash(selectedFuseId)} to ${pairTargets.length > 0 ? pairTargets.join(', ') : 'your local AI client'}.`
+                      : 'Create a new guard (or paste its fuse_sk_... key in Connect AI) to finish pairing automatically.'}
                 </p>
               </div>
               <div className="flex items-center gap-2">

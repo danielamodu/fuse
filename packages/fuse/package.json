@@ -1,12 +1,12 @@
 {
   "name": "fuse-agent",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Cryptographic circuit breakers, spend-policy proxy, CIS-8004 counterparty firewall, and @x402/concordium settlement guardrails for autonomous AI agents.",
   "license": "MIT",
   "homepage": "https://fuse.rent",
   "repository": {
     "type": "git",
-    "url": "https://github.com/danielamodu/fuse.git",
+    "url": "git+https://github.com/danielamodu/fuse.git",
     "directory": "packages/fuse"
   },
   "keywords": [
@@ -29,9 +29,9 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "bin": {
-    "fuse-agent": "./dist/cli.js",
-    "fuse": "./dist/cli.js",
-    "fuse-mcp": "./dist/mcp-bin.js"
+    "fuse-agent": "dist/cli.js",
+    "fuse": "dist/cli.js",
+    "fuse-mcp": "dist/mcp-bin.js"
   },
   "exports": {
     ".": {

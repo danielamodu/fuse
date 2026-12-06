@@ -64,7 +64,7 @@ export interface FuseDetailDto {
     spentAmount: string;
     reservedAmount: string;
     txCount: number;
-    velocityHistory: Array<{ timestampMs: number; amount: string }>;
+    velocityEntries?: Array<{ timestampMs: number; amount: string }>;
     tripCode?: string;
     tripReason?: string;
     trippedAt?: string;

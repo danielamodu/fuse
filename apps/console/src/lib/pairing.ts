@@ -64,6 +64,28 @@ export function getPairingStatus(
   return { found: true, record: rec };
 }
 
+export function getPairingPublicInfo(pairCode: string): {
+  found: boolean;
+  expired?: boolean;
+  status?: 'PENDING' | 'APPROVED';
+  targets?: string[];
+  expiresAt?: string;
+} {
+  const store = getStore();
+  const rec = store.get(pairCode.toUpperCase());
+  if (!rec) return { found: false };
+  if (rec.expiresAtMs <= Date.now()) {
+    store.delete(rec.pairCode);
+    return { found: false, expired: true };
+  }
+  return {
+    found: true,
+    status: rec.status,
+    targets: rec.targets,
+    expiresAt: new Date(rec.expiresAtMs).toISOString(),
+  };
+}
+
 export function approvePairing(
   pairCode: string,
   data: { fuseId: string; apiKey: string; proxyUrl: string },

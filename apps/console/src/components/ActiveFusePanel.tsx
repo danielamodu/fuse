@@ -189,7 +189,7 @@ export function ActiveFusePanel({
               <div className="mb-1 flex justify-between text-[11px] text-slate-400">
                 <span>Rolling Velocity Window</span>
                 <span className="mono text-slate-200">
-                  {state.velocityHistory.length} / {policy.velocityWindow.maxTxCount} txs
+                  {(state.velocityEntries ?? []).length} / {policy.velocityWindow.maxTxCount} txs
                 </span>
               </div>
               <div className="mono mt-2 text-[11px] text-slate-300">

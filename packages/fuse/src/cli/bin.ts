@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { createInterface } from 'node:readline/promises';
 import {
   ConcordiumFuseContractClient,
   LocalFuseContractSimulator,
@@ -391,6 +392,7 @@ interface DetectedClient {
   id: string;
   label: string;
   configPath: string;
+  isInstalled: () => boolean;
 }
 
 function normalizeOrigin(rawUrl: string): string {
@@ -418,6 +420,7 @@ function normalizeProxyUrl(rawUrl: string): string {
 function getClientCandidates(): DetectedClient[] {
   const home = homedir();
   const appData = process.env.APPDATA || join(home, 'AppData', 'Roaming');
+  const localAppData = process.env.LOCALAPPDATA || join(home, 'AppData', 'Local');
   const xdg = process.env.XDG_CONFIG_HOME || join(home, '.config');
 
   const claudeDesktopPath =
@@ -427,17 +430,47 @@ function getClientCandidates(): DetectedClient[] {
         ? join(home, 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json')
         : join(xdg, 'Claude', 'claude_desktop_config.json');
 
+  const cursorMcpPath = join(home, '.cursor', 'mcp.json');
+  const windsurfMcpPath = join(home, '.codeium', 'windsurf', 'mcp_config.json');
+  const claudeCodePath = join(home, '.claude.json');
+
   return [
-    { id: 'claude', label: 'Claude Desktop', configPath: claudeDesktopPath },
-    { id: 'cursor', label: 'Cursor', configPath: join(home, '.cursor', 'mcp.json') },
-    { id: 'windsurf', label: 'Windsurf', configPath: join(home, '.codeium', 'windsurf', 'mcp_config.json') },
-    { id: 'claude-code', label: 'Claude Code', configPath: join(home, '.claude.json') },
+    {
+      id: 'claude',
+      label: 'Claude Desktop',
+      configPath: claudeDesktopPath,
+      isInstalled: () =>
+        existsSync(claudeDesktopPath) ||
+        existsSync(dirname(claudeDesktopPath)) ||
+        (process.platform === 'win32' && existsSync(join(localAppData, 'AnthropicClaude'))),
+    },
+    {
+      id: 'cursor',
+      label: 'Cursor',
+      configPath: cursorMcpPath,
+      isInstalled: () =>
+        existsSync(cursorMcpPath) || existsSync(join(home, '.cursor', 'extensions')),
+    },
+    {
+      id: 'windsurf',
+      label: 'Windsurf',
+      configPath: windsurfMcpPath,
+      isInstalled: () => existsSync(windsurfMcpPath),
+    },
+    {
+      id: 'claude-code',
+      label: 'Claude Code',
+      configPath: claudeCodePath,
+      isInstalled: () => existsSync(claudeCodePath) || existsSync(join(home, '.claude')),
+    },
   ];
 }
 
 function detectClients(target?: string, customConfigPath?: string): DetectedClient[] {
   if (customConfigPath) {
-    return [{ id: 'custom', label: 'MCP Config', configPath: customConfigPath }];
+    return [
+      { id: 'custom', label: 'MCP Config', configPath: customConfigPath, isInstalled: () => true },
+    ];
   }
   const candidates = getClientCandidates();
   if (target && target !== 'all') {
@@ -447,10 +480,40 @@ function detectClients(target?: string, customConfigPath?: string): DetectedClie
     }
     return [found];
   }
-  const detected = candidates.filter(
-    (c) => existsSync(c.configPath) || existsSync(dirname(c.configPath)),
-  );
+  const detected = candidates.filter((c) => c.isInstalled());
   return detected.length > 0 ? detected : [candidates[0]!];
+}
+
+async function promptClientSelection(clients: DetectedClient[]): Promise<DetectedClient[]> {
+  console.log('\nAI agents detected on this PC:');
+  clients.forEach((client, idx) => {
+    console.log(`  [${idx + 1}] ${client.label} (${client.configPath})`);
+  });
+
+  if (!process.stdin.isTTY || clients.length <= 1) {
+    return clients;
+  }
+
+  console.log('  [a] All detected clients');
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    const answer = (await rl.question('\nChoose agent(s) to link [default 1]: ')).trim().toLowerCase();
+    if (!answer) return [clients[0]!];
+    if (answer === 'a' || answer === 'all') return clients;
+
+    const picked = new Set<DetectedClient>();
+    for (const part of answer.split(/[\s,]+/)) {
+      const idx = Number(part) - 1;
+      if (Number.isInteger(idx) && idx >= 0 && idx < clients.length) {
+        picked.add(clients[idx]!);
+      }
+    }
+    if (picked.size > 0) return Array.from(picked);
+    console.log(`Using default: ${clients[0]!.label}`);
+    return [clients[0]!];
+  } finally {
+    rl.close();
+  }
 }
 
 function openBrowserUrl(url: string): void {
@@ -503,7 +566,10 @@ async function runAutoInstall(options: {
   serverName: string;
   wrapCommand: string[];
 }): Promise<void> {
-  const clients = detectClients(options.target, options.customConfigPath);
+  let clients = detectClients(options.target, options.customConfigPath);
+  if (!options.target && !options.customConfigPath) {
+    clients = await promptClientSelection(clients);
+  }
   const origin = normalizeOrigin(options.proxyInput);
 
   let fuseId = options.fuseId?.trim() || '';
@@ -511,7 +577,7 @@ async function runAutoInstall(options: {
   let proxyUrl = normalizeProxyUrl(options.proxyInput);
 
   if (!fuseId || !apiKey) {
-    console.log(`\nDetected AI clients: ${clients.map((c) => c.label).join(', ')}`);
+    console.log(`\nSelected: ${clients.map((c) => c.label).join(', ')}`);
     console.log(`Starting browser pairing with ${origin} ...`);
 
     const startRes = await fetch(`${origin}/api/pair/start`, {
