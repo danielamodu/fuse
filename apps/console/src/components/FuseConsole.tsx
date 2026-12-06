@@ -952,7 +952,8 @@ export function FuseConsole() {
         src="/art/console-arch.webp"
         alt=""
         aria-hidden="true"
-        decoding="async"
+        fetchPriority="high"
+        decoding="sync"
         className="pointer-events-none fixed inset-0 h-full w-full object-cover object-center opacity-[0.14] mix-blend-multiply"
       />
 
@@ -1309,8 +1310,8 @@ export function FuseConsole() {
                           <img
                             src="/art/athena-guard.webp"
                             alt="Fuse safety architecture"
-                            loading="lazy"
-                            decoding="async"
+                            fetchPriority="high"
+                            decoding="sync"
                             className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-45"
                           />
                           <div

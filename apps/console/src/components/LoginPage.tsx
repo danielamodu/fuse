@@ -217,7 +217,8 @@ export function LoginPage() {
           src="/art/hero-temple-coast.webp"
           alt=""
           aria-hidden="true"
-          decoding="async"
+          fetchPriority="high"
+          decoding="sync"
           className="absolute inset-0 h-full w-full object-cover object-center"
         />
         <div

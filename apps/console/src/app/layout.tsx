@@ -36,6 +36,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       lang="en"
       className={`${spaceGrotesk.variable} ${inter.variable} ${jetbrainsMono.variable}`}
     >
+      <head>
+        <link rel="preload" as="image" href="/art/hero-parthenon.webp" fetchPriority="high" />
+        <link rel="preload" as="image" href="/art/console-arch.webp" />
+      </head>
       <body className="min-h-screen bg-[#F3F1EC] font-sans text-[#1F1E1C] antialiased selection:bg-[#3A4FD1]/15 selection:text-[#1F1E1C]">
         {children}
       </body>

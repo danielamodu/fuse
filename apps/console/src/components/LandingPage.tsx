@@ -535,6 +535,16 @@ export function LandingPage() {
   const [heroDemo, setHeroDemo] = useState<HeroDemoState>('armed');
 
   useEffect(() => {
+    ['/art/crimson-colosseum.webp', '/art/hero-parthenon.webp', '/art/athena-guard.webp'].forEach(
+      (src) => {
+        const img = new window.Image();
+        img.src = src;
+        void img.decode?.().catch(() => {});
+      },
+    );
+  }, []);
+
+  useEffect(() => {
     if (isFeaturePaused) return;
     if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       return;
@@ -571,7 +581,7 @@ export function LandingPage() {
             src="/art/hero-parthenon.webp"
             alt="Classical halftone temple artwork representing Fuse on-chain protection"
             fetchPriority="high"
-            decoding="async"
+            decoding="sync"
             className="pointer-events-none absolute inset-0 h-full w-full object-cover object-right"
           />
           {/* Layered Atmospheric Paper Scrims for AAA readability on the left while spotlighting the Parthenon on the right */}
@@ -986,6 +996,7 @@ export function LandingPage() {
                       <img
                         src={feature.art}
                         alt={feature.title}
+                        decoding="sync"
                         className="animate-art-zoom h-full w-full object-cover object-center"
                       />
                       <div

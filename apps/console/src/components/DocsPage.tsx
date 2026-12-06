@@ -750,7 +750,8 @@ await fuse.executeTask({
         src="/art/console-arch.webp"
         alt=""
         aria-hidden="true"
-        decoding="async"
+        fetchPriority="high"
+        decoding="sync"
         className="pointer-events-none fixed inset-0 h-full w-full object-cover object-center opacity-[0.10] mix-blend-multiply"
       />
 
