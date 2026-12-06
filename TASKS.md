@@ -21,10 +21,10 @@
   - **Done when:** `pnpm install` exits 0 with `packages/fuse` + `apps/console` workspace packages, and `cargo concordium --version` + `rustup target list --installed` show `wasm32v1-none` ready.
   - **Verification:** `pnpm install && cargo concordium --version && rustup target list --installed` exits 0.
 
-- [ ] **M0-T2: Fund Concordium Testnet wallets & register CIS-8004/CIS-8 agents** *(Encode project `fuse` already created — Checkpoint 2 unlocked)*
+- [x] **M0-T2: Fund Concordium Testnet wallets & register CIS-8004/CIS-8 agents** *(Encode project `fuse` already created — Checkpoint 2 unlocked)*
   - **What to do:** Create/fund Concordium Testnet accounts (Human Operator, Agent Custody Sender, Sponsor Fee-Payer) via Concordium Browser Wallet / faucet and register our protected Agent (plus a CIS-8 external key binding example on `<12801,0>`) and our live x402 Seller on Testnet CIS-8004 (`<12802,0>`).
   - **Done when:** Testnet accounts have test CCD (and USDR if available), `.env` is populated locally (gitignored), and `agent_by_token_address` + `verify_agent_card` return valid active status for our Testnet agents.
-  - **Verification:** MCP `check_badge` (`id` param) and `verify_agent_card` on our registered Testnet agent token addresses return `valid: true` / `match: true`.
+  - **Verification:** MCP `check_badge` (`id` param) and `verify_agent_card` on our registered Testnet agent token addresses return `valid: true` / `match: true` (Live Seller token `1846` / `JyP9UuXw1zJ82Dvvozd1f` finalized on `<12802, 0>`: `register` `2e1594c7...`, `setAgentURI` `bfb1bafc...`, `badge_valid: true`, `match: true`).
 
 ---
 

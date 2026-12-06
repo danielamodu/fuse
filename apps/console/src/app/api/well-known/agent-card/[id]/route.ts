@@ -1,18 +1,38 @@
-import type { NextRequest } from 'next/server';
-import { NextResponse } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
+import { sha256Hex } from 'fuse-agent';
+import sellerCardJson from '@/lib/seller-agent-card.json';
 import { buildSellerAgentCard, getFuseRuntime } from '@/lib/runtime';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+
+const CANONICAL_SELLER_CARD_RAW = JSON.stringify(sellerCardJson, null, 2);
+const CANONICAL_SELLER_CARD_SHA256 = sha256Hex(CANONICAL_SELLER_CARD_RAW);
 
 export async function GET(
   req: NextRequest,
   context: { params: Promise<{ id: string }> },
 ): Promise<Response> {
   const { id } = await context.params;
+  if (id === 'fuse-seller') {
+    return new NextResponse(CANONICAL_SELLER_CARD_RAW, {
+      status: 200,
+      headers: {
+        'content-type': 'application/json; charset=utf-8',
+        'cache-control': 'public, max-age=60',
+        'x-agent-card-sha256': CANONICAL_SELLER_CARD_SHA256,
+      },
+    });
+  }
+
   const rt = await getFuseRuntime();
-  const origin = new URL(req.url).origin;
-  const { card, sha256Hex } = buildSellerAgentCard(
+  const origin =
+    process.env.FUSE_PUBLIC_URL?.replace(/\/$/, '') ||
+    (req.headers.get('host')?.includes('localhost')
+      ? new URL(req.url).origin
+      : 'https://app.fuse.rent');
+
+  const { card, sha256Hex: cardHash } = buildSellerAgentCard(
     origin,
     id,
     rt.sellerTokenAddress,
@@ -23,7 +43,7 @@ export async function GET(
     status: 200,
     headers: {
       'Cache-Control': 'public, max-age=60',
-      'X-Agent-Card-Sha256': sha256Hex,
+      'X-Agent-Card-Sha256': cardHash,
     },
   });
 }

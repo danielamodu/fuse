@@ -1,0 +1,70 @@
+{
+  "name": "Fuse Verified x402 Intel Seller",
+  "description": "Concordium CIS-8004 verified x402 intelligence endpoint returning live Testnet agent & Agent Card dossiers.",
+  "url": "https://app.fuse.rent/api/well-known/agent-card/fuse-seller",
+  "version": "1.0.0",
+  "defaultInputModes": [
+    "text/markdown",
+    "application/json"
+  ],
+  "defaultOutputModes": [
+    "text/markdown",
+    "application/json"
+  ],
+  "authentication": {
+    "schemes": []
+  },
+  "skills": [
+    {
+      "id": "agent-intel",
+      "name": "CIS-8004 Agent Intelligence",
+      "description": "Live Testnet CIS-8004 agent verification and x402 paid intelligence dossier",
+      "tags": [
+        "concordium",
+        "x402",
+        "cis-8004",
+        "fuse"
+      ]
+    }
+  ],
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false,
+    "extensions": [
+      {
+        "uri": "https://docs.concordium.com/a2a-extensions/concordium-badge/v1",
+        "description": "Verified by Concordium badge — on-chain agent identity in a CIS-8004 registry",
+        "required": false,
+        "params": {
+          "tokenAddress": "ccd:4221332d34e1694168c2a0c0b3fd0f27/cis-2:JyP9UuXw1zJ82Dvvozd1f",
+          "owner": {
+            "account": "ccd:4221332d34e1694168c2a0c0b3fd0f27:3PtmDAG3QwdkefD9D4N2kAnVo3yw2kS8HcwP3T6Tw1HRwkLiGB"
+          },
+          "agentWallet": "ccd:4221332d34e1694168c2a0c0b3fd0f27:3PtmDAG3QwdkefD9D4N2kAnVo3yw2kS8HcwP3T6Tw1HRwkLiGB",
+          "contracts": {
+            "cis8004": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12802.0",
+            "cis8": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12801.0"
+          },
+          "verify": "Resolve tokenAddress via CIS-8004 agent_of; confirm owner + status=Active + card SHA-256 == metadata_hash.",
+          "verification": {
+            "service": "Concordium Agent Registry",
+            "verifyUrl": "https://agent-registry-mcp.concordium.com/v1/badge-check/JyP9UuXw1zJ82Dvvozd1f",
+            "mcp": "https://agent-registry-mcp.concordium.com/mcp",
+            "docs": "https://docs.concordium.com/en/mainnet/technical-reference/agent-registry/concordium-badge.html"
+          }
+        }
+      }
+    ]
+  },
+  "provider": {
+    "organization": "Fuse Protocol",
+    "url": "https://fuse.rent"
+  },
+  "documentationUrl": "https://docs.fuse.rent",
+  "registrations": [
+    {
+      "agentId": 1846,
+      "agentRegistry": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12802.0"
+    }
+  ]
+}
