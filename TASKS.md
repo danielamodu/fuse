@@ -112,7 +112,7 @@
   - **Done when:** `next build` succeeds cleanly and all interactive flows work end-to-end in the browser under both Wallet and Sandbox modes.
   - **Verification:** `pnpm --filter @fuse/console build` exits 0; browser walkthrough of every panel shows zero console/500 errors.
 
-- [ ] **M4-T3: Restructure `apps/console` into `/` Landing, `/console` (Connect -> Agent/Human Setup -> Breaker Deck) & `/docs` per User Design Direction**
+- [x] **M4-T3: Restructure `apps/console` into `/` Landing, `/console` (Connect -> Agent/Human Setup -> Breaker Deck) & `/docs` per User Design Direction**
   - **What to do:** Replace direct dashboard root with a 3-route product architecture shaped to the user's explicit design direction:
     - `/` — Landing page (10s problem, breaker schematic, live `<13230, 0>` & x402 Testnet proof links, navigation to `/console` and `/docs`)
     - `/console` — Guided Login/Connect (Concordium Browser Wallet + Verify & Access ZK or Sandbox Operator) -> Fuse Setup (Agent vs. Human-Supervised Spend Policy) -> Live Breaker Control Deck, Attack Runner & Art. 12 Forensics
