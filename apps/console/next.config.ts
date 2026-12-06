@@ -11,6 +11,21 @@ const nextConfig: NextConfig = {
     'pg-native',
   ],
   transpilePackages: ['fuse-agent'],
+  async rewrites() {
+    const backendOrigin =
+      process.env.FUSE_BACKEND_ORIGIN?.trim() ||
+      (process.env.VERCEL === '1' ? 'https://fuse.13-60-129-92.sslip.io' : '');
+    if (!backendOrigin) return [];
+    const normalized = backendOrigin.replace(/\/$/, '');
+    return {
+      beforeFiles: [
+        {
+          source: '/api/:path*',
+          destination: `${normalized}/api/:path*`,
+        },
+      ],
+    };
+  },
   async headers() {
     return [
       {
