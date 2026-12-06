@@ -29,6 +29,7 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
+  Sparkles,
   Terminal,
   Wallet,
   XCircle,
@@ -91,6 +92,7 @@ export function FuseConsole() {
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [demoState, setDemoState] = useState<'armed' | 'paid' | 'tripped' | 'killed'>('armed');
 
   // Human-friendly New Guard form state (real CCD numbers + sliders)
   const [preset, setPreset] = useState<PolicyPreset>('agent');
@@ -1007,82 +1009,328 @@ export function FuseConsole() {
             {activeTab === 'overview' && (
               <>
                 {!state || !policy ? (
-                  <div className="corner-ticks border border-[#1F1E1C] bg-[#FFFFFF] shadow-[3px_3px_0px_#3A4FD1]">
-                    <div className="corner-ticks-bottom grid grid-cols-1 lg:grid-cols-12">
-                      <div className="flex flex-col justify-between p-8 sm:p-10 lg:col-span-7 lg:border-r lg:border-[#DAD6CD]">
-                        <div>
-                          <span className="mono inline-block bg-[#E4EBFE] px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-[#3A4FD1]">
-                            START IN 10 SECONDS
-                          </span>
-                          <h2 className="font-display mt-5 text-3xl leading-[1.12] font-medium tracking-[-0.035em] sm:text-4xl">
-                            Put spending rules and a kill switch on any AI.
-                          </h2>
-                          <p className="mt-4 max-w-xl text-sm leading-relaxed text-[#6B6F76] sm:text-base">
-                            Decide how much your AI can spend, block fake sellers automatically, and
-                            freeze everything in one click.
-                          </p>
+                  <div className="flex flex-col gap-4 lg:h-[calc(100vh-7.5rem)] lg:overflow-hidden">
+                    {/* Top Launchpad */}
+                    <div className="corner-ticks shrink-0 border border-[#1F1E1C] bg-[#FFFFFF] shadow-[3px_3px_0px_#3A4FD1]">
+                      <div className="corner-ticks-bottom grid grid-cols-1 lg:grid-cols-12">
+                        <div className="flex flex-col justify-between p-6 sm:p-7 lg:col-span-7 lg:border-r lg:border-[#DAD6CD]">
+                          <div>
+                            <span className="mono inline-block bg-[#E4EBFE] px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-[#3A4FD1]">
+                              START IN 10 SECONDS
+                            </span>
+                            <h2 className="font-display mt-3 text-2xl leading-[1.1] font-medium tracking-[-0.035em] sm:text-3xl">
+                              Put spending rules and a kill switch on any AI.
+                            </h2>
+                            <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-[#6B6F76]">
+                              Decide how much your AI can spend, block fake sellers automatically, and
+                              freeze everything in one click.
+                            </p>
 
-                          <div className="mt-8 grid grid-cols-1 gap-px border border-[#DAD6CD] bg-[#DAD6CD] sm:grid-cols-3">
-                            {[
-                              ['01', 'Set limits', 'Pick a spend cap & ask-me amount'],
-                              ['02', 'Connect AI', 'Paste 1 command into Claude or Cursor'],
-                              ['03', 'Stay in control', 'Approve big spends or hit Stop'],
-                            ].map(([num, title, desc]) => (
-                              <div key={num} className="bg-[#FBF6ED] p-4">
-                                <div className="mono text-[10px] font-bold text-[#3A4FD1]">{num}</div>
-                                <div className="font-display mt-1 text-sm font-semibold">{title}</div>
-                                <p className="mt-1 text-xs leading-relaxed text-[#6B6F76]">{desc}</p>
-                              </div>
-                            ))}
+                            <div className="mt-5 grid grid-cols-1 gap-px border border-[#DAD6CD] bg-[#DAD6CD] sm:grid-cols-3">
+                              {[
+                                ['01', 'Set limits', 'Pick a spend cap & ask-me amount'],
+                                ['02', 'Connect AI', 'Paste 1 command into Claude or Cursor'],
+                                ['03', 'Stay in control', 'Approve big spends or hit Stop'],
+                              ].map(([num, title, desc]) => (
+                                <div key={num} className="bg-[#FBF6ED] p-3">
+                                  <div className="mono text-[10px] font-bold text-[#3A4FD1]">{num}</div>
+                                  <div className="font-display mt-0.5 text-sm font-semibold">{title}</div>
+                                  <p className="mt-0.5 text-xs leading-snug text-[#6B6F76]">{desc}</p>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className="mt-5 flex flex-wrap items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab('create')}
+                              className="inline-flex h-10 items-center gap-2 rounded-full bg-[#1F1E1C] px-6 text-sm font-medium text-white transition-colors hover:bg-[#3A4FD1]"
+                            >
+                              <Plus className="h-4 w-4" />
+                              Create your first guard
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab('receipts')}
+                              className="inline-flex h-10 items-center gap-2 rounded-full border border-[#DAD6CD] bg-[#FBF6ED] px-5 text-xs font-semibold text-[#1F1E1C] transition-colors hover:border-[#1F1E1C]"
+                            >
+                              Verified sellers
+                            </button>
                           </div>
                         </div>
 
-                        <div className="mt-8 flex flex-wrap items-center gap-3">
+                        <div className="relative flex min-h-[210px] flex-col justify-between overflow-hidden bg-[#1F1E1C] p-6 text-[#F3F1EC] lg:col-span-5">
+                          <img
+                            src="/art/athena-guard.webp"
+                            alt="Fuse safety architecture"
+                            loading="lazy"
+                            decoding="async"
+                            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-45"
+                          />
+                          <div
+                            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#1F1E1C]/90 via-[#1F1E1C]/35 to-[#1F1E1C]/20"
+                            aria-hidden="true"
+                          />
+                          <div className="relative z-10 flex items-center justify-between">
+                            <span className="mono border border-white/25 bg-[#1F1E1C]/85 px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-white">
+                              CONCORDIUM TESTNET
+                            </span>
+                            <span className="mono text-xs font-semibold text-[#C9D6FE]">
+                              &lt;{sandboxInfo?.contractAddress?.index ?? '13230'}, {sandboxInfo?.contractAddress?.subindex ?? '0'}&gt;
+                            </span>
+                          </div>
+                          <div className="relative z-10 mt-8 border border-white/20 bg-[#1F1E1C]/90 p-4">
+                            <div className="mono text-[10px] font-bold uppercase tracking-wider text-[#DEF2DB]">
+                              ZERO WALLET KEYS EXPOSED
+                            </div>
+                            <div className="font-display mt-1 text-base font-medium text-white">
+                              Your wallet stays sealed inside Fuse, never inside the AI.
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Bottom Interactive Strip (fills desktop viewport with zero scroll) */}
+                    <div className="grid grid-cols-1 gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-12">
+                      {/* Left 7 cols: Mini Circuit Breaker Sandbox */}
+                      <div className="flex flex-col justify-between border border-[#1F1E1C] bg-[#FFFFFF] p-5 lg:col-span-7">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <Sparkles className="h-3.5 w-3.5 text-[#3A4FD1]" />
+                            <span className="mono text-[10px] font-bold uppercase tracking-widest text-[#3A4FD1]">
+                              INTERACTIVE SANDBOX — TEST HOW FUSE WORKS
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setDemoState('paid')}
+                              className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+                                demoState === 'paid'
+                                  ? 'bg-[#356343] text-white'
+                                  : 'border border-[#DAD6CD] bg-[#FBF6ED] text-[#1F1E1C] hover:border-[#1F1E1C]'
+                              }`}
+                            >
+                              Safe Payment
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDemoState('tripped')}
+                              className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+                                demoState === 'tripped'
+                                  ? 'bg-[#B45309] text-white'
+                                  : 'border border-[#DAD6CD] bg-[#FBF6ED] text-[#1F1E1C] hover:border-[#1F1E1C]'
+                              }`}
+                            >
+                              Scam Attack
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDemoState(demoState === 'killed' ? 'armed' : 'killed')}
+                              className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+                                demoState === 'killed'
+                                  ? 'bg-[#A62822] text-white'
+                                  : 'border border-[#A62822]/40 bg-[#FBEAEB] text-[#A62822] hover:bg-[#A62822] hover:text-white'
+                              }`}
+                            >
+                              {demoState === 'killed' ? 'Reset Breaker' : 'Kill Switch'}
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Interactive Breaker Wire Diagram */}
+                        <div className="my-3 flex items-center justify-between gap-3 border border-[#DAD6CD] bg-[#FBF6ED] px-4 py-4">
+                          <div className="shrink-0 border border-[#DAD6CD] bg-white px-3 py-2">
+                            <div className="mono text-[9px] font-bold uppercase tracking-wider text-[#6B6F76]">
+                              AI AGENT
+                            </div>
+                            <div className="font-display text-xs font-semibold text-[#1F1E1C]">
+                              {demoState === 'tripped' ? 'Rogue Script' : 'Claude / Bot'}
+                            </div>
+                          </div>
+
+                          <div className="relative flex flex-1 items-center justify-center">
+                            <div
+                              className={`h-[2px] w-full ${
+                                demoState === 'tripped' || demoState === 'killed'
+                                  ? 'border-t-2 border-dashed border-[#A62822] bg-transparent'
+                                  : demoState === 'paid'
+                                    ? 'bg-[#356343]'
+                                    : 'bg-[#3A4FD1]/40'
+                              }`}
+                            />
+                            {(demoState === 'armed' || demoState === 'paid') && (
+                              <span
+                                className={`animate-packet absolute top-1/2 left-0 h-2.5 w-2.5 -translate-y-1/2 rounded-full ${
+                                  demoState === 'paid' ? 'bg-[#356343]' : 'bg-[#3A4FD1]'
+                                }`}
+                              />
+                            )}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDemoState((cur) =>
+                                  cur === 'armed'
+                                    ? 'paid'
+                                    : cur === 'paid'
+                                      ? 'tripped'
+                                      : cur === 'tripped'
+                                        ? 'killed'
+                                        : 'armed',
+                                )
+                              }
+                              title="Click to cycle breaker state"
+                              className={`relative z-10 shrink-0 cursor-pointer border px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-widest shadow-sm transition-all ${
+                                demoState === 'armed'
+                                  ? 'border-[#3A4FD1] bg-[#E4EBFE] text-[#3A4FD1] hover:bg-[#3A4FD1] hover:text-white'
+                                  : demoState === 'paid'
+                                    ? 'border-[#356343] bg-[#DEF2DB] text-[#356343]'
+                                    : 'animate-breaker-snap border-[#A62822] bg-[#FBEAEB] text-[#A62822]'
+                              }`}
+                            >
+                              {demoState === 'armed'
+                                ? 'ARMED ●'
+                                : demoState === 'paid'
+                                  ? 'CLEARED ✓'
+                                  : demoState === 'tripped'
+                                    ? 'TRIPPED !'
+                                    : 'KILLED ×'}
+                            </button>
+                          </div>
+
+                          <div className="shrink-0 border border-[#DAD6CD] bg-white px-3 py-2 text-right">
+                            <div className="mono text-[9px] font-bold uppercase tracking-wider text-[#6B6F76]">
+                              YOUR WALLET
+                            </div>
+                            <div className="font-display text-xs font-semibold text-[#1F1E1C]">
+                              {demoState === 'tripped' || demoState === 'killed'
+                                ? 'Protected (0 CCD lost)'
+                                : demoState === 'paid'
+                                  ? '0.01 CCD Paid'
+                                  : 'Sealed on Testnet'}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-3 text-xs">
+                          <p className="text-[#6B6F76]">
+                            {demoState === 'armed' && (
+                              <>
+                                <strong className="text-[#1F1E1C]">Ready:</strong> Click any scenario above or tap the center breaker switch.
+                              </>
+                            )}
+                            {demoState === 'paid' && (
+                              <>
+                                <strong className="text-[#356343]">Approved inside limits:</strong> Verified seller received 0.01 CCD with an on-chain receipt.
+                              </>
+                            )}
+                            {demoState === 'tripped' && (
+                              <>
+                                <strong className="text-[#B45309]">Blocked in 1ms:</strong> Fake seller tried taking 5.00 CCD. Fuse snapped open and saved your wallet.
+                              </>
+                            )}
+                            {demoState === 'killed' && (
+                              <>
+                                <strong className="text-[#A62822]">Frozen everywhere:</strong> Kill switch locked the guard on Concordium until you unfreeze it.
+                              </>
+                            )}
+                          </p>
                           <button
                             type="button"
-                            onClick={() => setActiveTab('create')}
-                            className="inline-flex h-11 items-center gap-2 rounded-full bg-[#1F1E1C] px-7 text-sm font-medium text-white transition-colors hover:bg-[#3A4FD1]"
+                            onClick={() => setDemoState('armed')}
+                            className="mono shrink-0 text-[10px] font-bold uppercase tracking-wider text-[#3A4FD1] hover:underline"
                           >
-                            <Plus className="h-4 w-4" />
-                            Create your first guard
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setActiveTab('receipts')}
-                            className="inline-flex h-11 items-center gap-2 rounded-full border border-[#DAD6CD] bg-[#FBF6ED] px-5 text-xs font-semibold text-[#1F1E1C] transition-colors hover:border-[#1F1E1C]"
-                          >
-                            Verified sellers
+                            Reset
                           </button>
                         </div>
                       </div>
 
-                      <div className="relative flex min-h-[260px] flex-col justify-between overflow-hidden bg-[#1F1E1C] p-8 text-[#F3F1EC] lg:col-span-5">
-                        <img
-                          src="/art/athena-guard.webp"
-                          alt="Fuse safety architecture"
-                          loading="lazy"
-                          decoding="async"
-                          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-45"
-                        />
-                        <div
-                          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#1F1E1C]/90 via-[#1F1E1C]/35 to-[#1F1E1C]/20"
-                          aria-hidden="true"
-                        />
-                        <div className="relative z-10 flex items-center justify-between">
-                          <span className="mono border border-white/25 bg-[#1F1E1C]/85 px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-white">
-                            CONCORDIUM TESTNET
+                      {/* Right 5 cols: 1-Tap Quick-Start Templates */}
+                      <div className="flex flex-col justify-between border border-[#DAD6CD] bg-[#FFFFFF] p-5 lg:col-span-5">
+                        <div className="flex items-center justify-between">
+                          <span className="mono text-[10px] font-bold uppercase tracking-widest text-[#6B6F76]">
+                            1-TAP GUARD TEMPLATES
                           </span>
-                          <span className="mono text-xs font-semibold text-[#C9D6FE]">
-                            &lt;{sandboxInfo?.contractAddress?.index ?? '13230'}, {sandboxInfo?.contractAddress?.subindex ?? '0'}&gt;
-                          </span>
+                          <span className="mono text-[10px] text-[#3A4FD1]">Click to pre-fill</span>
                         </div>
-                        <div className="relative z-10 mt-16 border border-white/20 bg-[#1F1E1C]/90 p-5">
-                          <div className="mono text-[10px] font-bold uppercase tracking-wider text-[#DEF2DB]">
-                            ZERO WALLET KEYS EXPOSED
-                          </div>
-                          <div className="font-display mt-1.5 text-lg font-medium text-white">
-                            Your wallet stays sealed inside Fuse, never inside the AI.
-                          </div>
+
+                        <div className="my-2.5 flex flex-col divide-y divide-[#DAD6CD] border border-[#DAD6CD]">
+                          {[
+                            {
+                              id: 'tpl-claude',
+                              name: 'Claude / Cursor Guard',
+                              desc: '0.05 max/tx · 0.25 budget · asks above 0.02',
+                              tag: 'POPULAR',
+                              apply: () => {
+                                setPreset('agent');
+                                setMaxPerTxCcd(0.05);
+                                setMaxTotalCcd(0.25);
+                                setStepUpCcd(0.02);
+                                setFormMaxTxCount(5);
+                                setFormWindowSec(60);
+                                setFormTripOnScope(false);
+                                setActiveTab('create');
+                              },
+                            },
+                            {
+                              id: 'tpl-research',
+                              name: 'Research & API Bot',
+                              desc: '0.03 max/tx · 0.15 budget · 10 calls/min',
+                              tag: 'FAST',
+                              apply: () => {
+                                setPreset('agent');
+                                setMaxPerTxCcd(0.03);
+                                setMaxTotalCcd(0.15);
+                                setStepUpCcd(0.01);
+                                setFormMaxTxCount(10);
+                                setFormWindowSec(60);
+                                setFormTripOnScope(false);
+                                setActiveTab('create');
+                              },
+                            },
+                            {
+                              id: 'tpl-strict',
+                              name: 'Strict Human Approval',
+                              desc: '0.02 max/tx · 0.10 budget · freezes on unknown site',
+                              tag: 'STRICT',
+                              apply: () => {
+                                setPreset('human');
+                                setMaxPerTxCcd(0.02);
+                                setMaxTotalCcd(0.1);
+                                setStepUpCcd(0.005);
+                                setFormMaxTxCount(3);
+                                setFormWindowSec(120);
+                                setFormTripOnScope(true);
+                                setActiveTab('create');
+                              },
+                            },
+                          ].map((tpl) => (
+                            <button
+                              key={tpl.id}
+                              type="button"
+                              onClick={tpl.apply}
+                              className="group flex items-center justify-between gap-3 bg-[#FBF6ED] px-3.5 py-2.5 text-left transition-colors hover:bg-[#E4EBFE]/60"
+                            >
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-display text-xs font-semibold text-[#1F1E1C]">
+                                    {tpl.name}
+                                  </span>
+                                  <span className="mono bg-white px-1.5 py-0.5 text-[9px] font-bold text-[#3A4FD1] ring-1 ring-[#DAD6CD]">
+                                    {tpl.tag}
+                                  </span>
+                                </div>
+                                <div className="truncate text-[11px] text-[#6B6F76]">{tpl.desc}</div>
+                              </div>
+                              <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#6B6F76] transition-transform group-hover:translate-x-0.5 group-hover:text-[#3A4FD1]" />
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="mono text-[10px] text-[#6B6F76]">
+                          Pre-fills caps — you still review before arming.
                         </div>
                       </div>
                     </div>
