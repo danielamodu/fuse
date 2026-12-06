@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ArrowRight, Check, FlaskConical, Loader2, Wallet } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Loader2, Wallet } from 'lucide-react';
 import { connectConcordiumWallet, shortenHash, signWithConcordiumWallet } from '@/lib/wallet';
 import { readSession, writeSession } from '@/lib/session';
 import { triggerHaptic } from '@/lib/ux';
@@ -12,7 +12,7 @@ const WALLET_INSTALL_URL = 'https://chromewebstore.google.com/search/concordium%
 
 export function LoginPage() {
   const router = useRouter();
-  const [busy, setBusy] = useState<'wallet' | 'sandbox' | null>(null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [connected, setConnected] = useState<string | null>(null);
   const [homeHref, setHomeHref] = useState('/');
@@ -29,7 +29,7 @@ export function LoginPage() {
   async function handleWallet() {
     triggerHaptic('light');
     setError(null);
-    setBusy('wallet');
+    setBusy(true);
     try {
       const { provider, accountAddress } = await connectConcordiumWallet();
 
@@ -57,23 +57,16 @@ export function LoginPage() {
       setConnected(accountAddress);
       setTimeout(() => router.push('/console'), 650);
     } catch (err) {
-      setBusy(null);
+      setBusy(false);
       const msg = err instanceof Error ? err.message : '';
       setError(
         msg.includes('No Concordium accounts')
           ? 'No account was shared. Open the wallet and allow access to an account.'
           : msg.includes('verification') || msg.includes('rejected') || msg.includes('denied')
-            ? `Wallet sign-in cancelled or failed (${msg}). Try signing again or use Sandbox.`
-            : "We couldn't find the Concordium Browser Wallet. Install it, or try the sandbox instead.",
+            ? `Wallet sign-in cancelled or failed (${msg}). Try signing again in your Concordium Wallet.`
+            : "We couldn't find the Concordium Browser Wallet. Install the extension to continue.",
       );
     }
-  }
-
-  function handleSandbox() {
-    triggerHaptic('light');
-    setBusy('sandbox');
-    writeSession('sandbox');
-    router.push('/console');
   }
 
   return (
@@ -104,7 +97,7 @@ export function LoginPage() {
             className="animate-hero-rise mt-4 text-base leading-relaxed text-[#54524E]"
             style={{ animationDelay: '140ms' }}
           >
-            Pick how you want to start. It takes about 10 seconds.
+            Connect your Concordium Wallet to manage your agent circuit breakers.
           </p>
 
           <div
@@ -115,17 +108,14 @@ export function LoginPage() {
             <button
               type="button"
               onClick={handleWallet}
-              disabled={busy !== null}
+              disabled={busy}
               className="pressable group relative w-full border border-[#1F1E1C] bg-[#FFFFFF] p-5 text-left shadow-[3px_3px_0px_#3A4FD1] hover:-translate-y-0.5 hover:shadow-[5px_5px_0px_#3A4FD1] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:translate-y-0"
             >
-              <span className="mono absolute top-0 right-0 bg-[#E4EBFE] px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-[#3A4FD1]">
-                Recommended
-              </span>
               <div className="flex items-start gap-4">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center bg-[#3A4FD1] text-white">
                   {connected ? (
                     <Check className="h-5 w-5" />
-                  ) : busy === 'wallet' ? (
+                  ) : busy ? (
                     <Loader2 className="h-5 w-5 animate-spin" />
                   ) : (
                     <Wallet className="h-5 w-5" />
@@ -135,7 +125,7 @@ export function LoginPage() {
                   <span className="font-display block text-lg font-medium tracking-[-0.02em]">
                     {connected
                       ? `Connected ${shortenHash(connected)}`
-                      : busy === 'wallet'
+                      : busy
                         ? 'Check your wallet...'
                         : 'Continue with Concordium Wallet'}
                   </span>
@@ -164,39 +154,6 @@ export function LoginPage() {
                 </a>
               </div>
             )}
-
-            <div className="mono flex items-center gap-4 py-1 text-[10px] font-semibold uppercase tracking-widest text-[#6B6F76]">
-              <span className="h-px flex-1 bg-[#DAD6CD]" />
-              or
-              <span className="h-px flex-1 bg-[#DAD6CD]" />
-            </div>
-
-            {/* Sandbox */}
-            <button
-              type="button"
-              onClick={handleSandbox}
-              disabled={busy !== null}
-              className="pressable group w-full border border-[#DAD6CD] bg-[#FBF6ED] p-5 text-left hover:-translate-y-0.5 hover:border-[#1F1E1C] hover:bg-[#FFFFFF] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:translate-y-0"
-            >
-              <div className="flex items-start gap-4">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center border border-[#1F1E1C] bg-[#FFE7C7] text-[#1F1E1C]">
-                  {busy === 'sandbox' ? (
-                    <Loader2 className="h-5 w-5 animate-spin" />
-                  ) : (
-                    <FlaskConical className="h-5 w-5" />
-                  )}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="font-display block text-lg font-medium tracking-[-0.02em]">
-                    Try the sandbox
-                  </span>
-                  <span className="mt-1 block text-sm leading-relaxed text-[#6B6F76]">
-                    No wallet needed. Uses demo Testnet accounts so you can play safely.
-                  </span>
-                </span>
-                <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-[#1F1E1C] transition-transform duration-300 group-hover:translate-x-1" />
-              </div>
-            </button>
           </div>
 
           <p
