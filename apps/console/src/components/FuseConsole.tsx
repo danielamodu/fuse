@@ -63,7 +63,7 @@ import {
 
 type ConsoleTab = 'overview' | 'create' | 'connect' | 'approvals' | 'attacks' | 'receipts';
 type PolicyPreset = 'agent' | 'human';
-type ConnectSnippetTab = 'wrap' | 'claude' | 'sdk';
+type ConnectSnippetTab = 'install' | 'mcp' | 'sdk';
 
 function toMicro(ccd: number): string {
   return Math.max(1000, Math.round(ccd * 1_000_000)).toString();
@@ -115,7 +115,9 @@ export function FuseConsole() {
   const [alertTestMsg, setAlertTestMsg] = useState<string | null>(null);
   const [showAdvanced, setShowAdvanced] = useState(false);
 
-  const [snippetTab, setSnippetTab] = useState<ConnectSnippetTab>('wrap');
+  const [snippetTab, setSnippetTab] = useState<ConnectSnippetTab>('install');
+  const [pairCode, setPairCode] = useState<string | null>(null);
+  const [pairStatus, setPairStatus] = useState<'idle' | 'approving' | 'approved'>('idle');
   const isOnline = useOnlineStatus();
   const [hydratedPrefs, setHydratedPrefs] = useState(false);
 
@@ -125,6 +127,8 @@ export function FuseConsole() {
 
   useEffect(() => {
     setFormAllowedOrigin(window.location.origin);
+    const pairParam = new URLSearchParams(window.location.search).get('pair')?.trim();
+    if (pairParam) setPairCode(pairParam.toUpperCase());
     const savedTab = readStoredJson<ConsoleTab>('fuse.console.tab', 'overview');
     const savedSidebar = readStoredJson<boolean>('fuse.console.sidebar', true);
     const savedFuse = readStoredJson<string | null>('fuse.console.selectedFuse', null);
@@ -880,27 +884,33 @@ export function FuseConsole() {
   const snippetFuseId = selectedFuseId ?? '<GUARD_ID>';
   const snippetApiKey = currentApiKey || '<API_KEY>';
 
-  const wrapSnippet = `FUSE_PROXY_URL=${originUrl} \\\nFUSE_ID=${snippetFuseId} \\\nFUSE_API_KEY=${snippetApiKey} \\\nnpx fuse-agent wrap -- npx -y @modelcontextprotocol/server-filesystem .`;
+  const installSnippet = `npx fuse-agent --fuse ${snippetFuseId} --api-key ${snippetApiKey}`;
 
-  const claudeSnippet = JSON.stringify(
-    {
-      mcpServers: {
-        'guarded-tools': {
-          command: 'npx',
-          args: ['fuse-agent', 'wrap', '--', 'npx', '-y', '@modelcontextprotocol/server-filesystem', '.'],
-          env: {
-            FUSE_PROXY_URL: originUrl,
-            FUSE_ID: snippetFuseId,
-            FUSE_API_KEY: snippetApiKey,
-          },
-        },
-      },
-    },
-    null,
-    2,
-  );
+  const mcpUrlSnippet = `${originUrl}/api/mcp?fuseId=${encodeURIComponent(snippetFuseId)}&apiKey=${encodeURIComponent(snippetApiKey)}`;
 
-  const sdkSnippet = `import { createFuseFetch } from 'fuse-agent';\n\nconst fetchWithFuse = createFuseFetch({\n  proxyUrl: '${originUrl}',\n  fuseId: '${snippetFuseId}',\n  apiKey: '${snippetApiKey}',\n});\n\nconst res = await fetchWithFuse('${originUrl}/api/x402/agent-intel/${encodeURIComponent(boundAgentToken || '12802,0:1')}');`;
+  const sdkSnippet = `import { createFuseFetch } from 'fuse-agent';\n\nconst fetchWithFuse = createFuseFetch({\n  proxyUrl: '${originUrl}/api',\n  fuseId: '${snippetFuseId}',\n  apiKey: '${snippetApiKey}',\n});\n\nconst res = await fetchWithFuse('${originUrl}/api/x402/agent-intel/${encodeURIComponent(boundAgentToken || 'JyP9UuXw1zJ82Dvvozd1f')}');`;
+
+  async function handleApprovePairing() {
+    if (!pairCode || !selectedFuseId || !currentApiKey) return;
+    setPairStatus('approving');
+    setActionError(null);
+    try {
+      const res = await fetch(`/api/pair/${encodeURIComponent(pairCode)}/approve`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fuseId: selectedFuseId, apiKey: currentApiKey }),
+      });
+      if (!res.ok) {
+        const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errJson.error ?? `Pairing failed (${res.status})`);
+      }
+      setPairStatus('approved');
+      window.history.replaceState({}, '', window.location.pathname);
+    } catch (err) {
+      setPairStatus('idle');
+      setActionError(err instanceof Error ? err.message : 'CLI pairing approval failed');
+    }
+  }
 
   const navItems: Array<{
     id: ConsoleTab;
@@ -1250,6 +1260,64 @@ export function FuseConsole() {
             </div>
           )}
 
+          {pairCode && (
+            <div
+              role="region"
+              aria-label="CLI Pairing"
+              className={`mb-3 flex shrink-0 flex-wrap items-center justify-between gap-3 border px-4 py-3 text-xs ${
+                pairStatus === 'approved'
+                  ? 'border-[#6E8A6A] bg-[#EAF2E8] text-[#2F472C]'
+                  : 'border-[#3A4FD1] bg-[#E4EBFE] text-[#1F1E1C]'
+              }`}
+            >
+              <div>
+                <span className="mono font-bold uppercase tracking-wider">
+                  {pairStatus === 'approved'
+                    ? `CLI Paired (${pairCode})`
+                    : `Terminal Pairing Request (${pairCode})`}
+                </span>
+                <p className="mt-0.5 text-[#3F3E3B]">
+                  {pairStatus === 'approved'
+                    ? 'Your local AI client config has been linked. Return to your terminal and restart Claude or Cursor.'
+                    : selectedFuseId && currentApiKey
+                      ? `Approve linking guard ${shortenHash(selectedFuseId)} to your local AI client.`
+                      : 'Create a new guard (or paste its fuse_sk_... key in Connect AI) to finish pairing.'}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {pairStatus !== 'approved' &&
+                  (selectedFuseId && currentApiKey ? (
+                    <button
+                      type="button"
+                      disabled={pairStatus === 'approving'}
+                      onClick={handleApprovePairing}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#3A4FD1] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#3245AC] disabled:opacity-60"
+                    >
+                      {pairStatus === 'approving' ? 'Linking...' : 'Approve & Link CLI'}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('create')}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#1F1E1C] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#3A4FD1]"
+                    >
+                      Create Guard First
+                    </button>
+                  ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPairCode(null);
+                    window.history.replaceState({}, '', window.location.pathname);
+                  }}
+                  className="mono text-[10px] font-bold uppercase underline"
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          )}
+
           <div key={activeTab} className="animate-panel-enter flex min-h-0 flex-1 flex-col">
             {/* ================= OVERVIEW ================= */}
             {activeTab === 'overview' && (
@@ -1275,7 +1343,7 @@ export function FuseConsole() {
                             <div className="mt-5 grid grid-cols-1 gap-px border border-[#DAD6CD] bg-[#DAD6CD] sm:grid-cols-3">
                               {[
                                 ['01', 'Set limits', 'Pick a spend cap & ask-me amount'],
-                                ['02', 'Connect AI', 'Paste 1 command into Claude or Cursor'],
+                                ['02', 'Connect AI', 'Run npx fuse-agent or paste 1 URL'],
                                 ['03', 'Stay in control', 'Approve big spends or hit Stop'],
                               ].map(([num, title, desc]) => (
                                 <div key={num} className="bg-[#FBF6ED] p-3">
@@ -2292,8 +2360,8 @@ export function FuseConsole() {
                       <div className="inline-flex rounded-full bg-white/10 p-1">
                         {(
                           [
-                            ['wrap', 'Wrap any AI tool'],
-                            ['claude', 'Claude / Cursor'],
+                            ['install', '1-Command Install'],
+                            ['mcp', 'Remote MCP URL'],
                             ['sdk', 'Code SDK'],
                           ] as const
                         ).map(([id, label]) => (
@@ -2315,10 +2383,10 @@ export function FuseConsole() {
                         onClick={() =>
                           copyText(
                             'snippet',
-                            snippetTab === 'wrap'
-                              ? wrapSnippet
-                              : snippetTab === 'claude'
-                                ? claudeSnippet
+                            snippetTab === 'install'
+                              ? installSnippet
+                              : snippetTab === 'mcp'
+                                ? mcpUrlSnippet
                                 : sdkSnippet,
                           )
                         }
@@ -2330,7 +2398,7 @@ export function FuseConsole() {
                     </div>
 
                     <pre className="mono mt-4 min-h-0 flex-1 overflow-auto text-xs leading-relaxed text-[#E4EBFE]">
-                      {snippetTab === 'wrap' ? wrapSnippet : snippetTab === 'claude' ? claudeSnippet : sdkSnippet}
+                      {snippetTab === 'install' ? installSnippet : snippetTab === 'mcp' ? mcpUrlSnippet : sdkSnippet}
                     </pre>
                   </div>
                 </div>

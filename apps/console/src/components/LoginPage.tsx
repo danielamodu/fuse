@@ -23,7 +23,9 @@ export function LoginPage() {
     } else if (window.location.hostname === 'app.fuse.rest') {
       setHomeHref('https://fuse.rest');
     }
-    if (readSession()) router.replace('/console');
+    const pair = new URLSearchParams(window.location.search).get('pair');
+    const nextUrl = pair ? `/console?pair=${encodeURIComponent(pair)}` : '/console';
+    if (readSession()) router.replace(nextUrl);
   }, [router]);
 
   async function handleWallet() {
@@ -55,7 +57,9 @@ export function LoginPage() {
 
       writeSession('wallet', accountAddress);
       setConnected(accountAddress);
-      setTimeout(() => router.push('/console'), 650);
+      const pair = new URLSearchParams(window.location.search).get('pair');
+      const nextUrl = pair ? `/console?pair=${encodeURIComponent(pair)}` : '/console';
+      setTimeout(() => router.push(nextUrl), 650);
     } catch (err) {
       setBusy(false);
       const msg = err instanceof Error ? err.message : '';

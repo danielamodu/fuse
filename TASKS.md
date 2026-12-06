@@ -222,3 +222,8 @@
   - **What to do:** Author multi-stage `Dockerfile`, `docker-compose.yml` (`postgres:16-alpine` + `fuse` + `caddy:2-alpine`), `deploy/Caddyfile`, and `deploy/ec2-setup.sh` so a fresh Ubuntu 24.04 EC2 instance can run persistent Fuse + Postgres behind automatic HTTPS.
   - **Done when:** Deployment manifests match Next.js + Postgres + Caddy production configuration cleanly.
   - **Verification:** File inspection + `@fuse/console` production build succeeds cleanly.
+
+- [x] **M7-T5: Zero-Friction Agent Onboarding (`npx fuse-agent` Auto-Installer, Browser Pairing & Remote `/api/mcp`)**
+  - **What to do:** Add bare `npx fuse-agent` / `fuse-agent install` CLI auto-detector (Claude Desktop, Cursor, Windsurf, Claude Code) with browser pairing flow (`/api/pair/start`, `/api/pair/[code]`, `/api/pair/[code]/approve`), Remote Streamable HTTP JSON-RPC MCP endpoint (`/api/mcp`), and update `LandingPage.tsx` (`npx fuse-agent`) + `FuseConsole.tsx` (`?pair=` approval banner + 1-Command Install / Remote MCP URL / Code SDK Connect AI tabs).
+  - **Done when:** `npx fuse-agent` / `install` writes valid `mcpServers` configs cleanly, `/api/mcp` serves MCP `tools/list` & `tools/call`, `/api/pair/*` pairs CLI with Console, and all tests/builds pass live on EC2.
+  - **Verification:** `pnpm --filter fuse-agent build && pnpm test && pnpm --filter @fuse/console build` exit `0`, plus live `GET/POST https://app.fuse.rent/api/mcp` and `POST https://app.fuse.rent/api/pair/start` return `200`.

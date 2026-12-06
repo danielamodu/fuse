@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
@@ -93,6 +93,41 @@ describe('M3-T3: fuse CLI smoke tests', () => {
       const parsedVerify = JSON.parse(verifyRes.stdout) as { valid: boolean; totalEvents: number };
       expect(parsedVerify.valid).toBe(true);
       expect(parsedVerify.totalEvents).toBe(1);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('installs linked mcpServers config cleanly without overwriting existing servers', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'fuse-install-'));
+    try {
+      const cfgPath = join(dir, 'claude_desktop_config.json');
+      await writeFile(
+        cfgPath,
+        JSON.stringify({ mcpServers: { existing: { command: 'node', args: ['other.js'] } } }),
+        'utf8',
+      );
+      await execFileAsync('node', [
+        CLI_BIN,
+        'install',
+        '--config',
+        cfgPath,
+        '--fuse',
+        'test-id',
+        '--api-key',
+        'fuse_sk_test',
+        '--proxy',
+        'https://app.fuse.rent',
+      ]);
+      const updated = JSON.parse(await readFile(cfgPath, 'utf8')) as {
+        mcpServers: Record<string, { command: string; args: string[]; env?: Record<string, string> }>;
+      };
+      expect(updated.mcpServers.existing).toEqual({ command: 'node', args: ['other.js'] });
+      expect(updated.mcpServers.fuse?.env).toEqual({
+        FUSE_PROXY_URL: 'https://app.fuse.rent/api',
+        FUSE_ID: 'test-id',
+        FUSE_API_KEY: 'fuse_sk_test',
+      });
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

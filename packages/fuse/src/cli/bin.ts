@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-import { readFile, writeFile } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
 import {
   ConcordiumFuseContractClient,
   LocalFuseContractSimulator,
@@ -61,9 +65,11 @@ function printHelp(): void {
   console.log(`fuse — On-Chain Concordium Circuit Breaker & MCP Guard CLI
 
 Usage:
+  fuse-agent [install] [claude|cursor|windsurf|claude-code|all] [--fuse <fuseId> --api-key <fuse_sk_...>]
   fuse <command> [options]
 
 Commands:
+  install [target] [--fuse <fuseId>] [--api-key <fuse_sk_...>] [--proxy <url>] [--config <path>] [-- <mcp-cmd>...]
   agent verify <payTo> [--token <cis8004>] [--origin <url>] [--network testnet|mainnet]
   contract status <fuseId> [--contract-index <n>] [--subindex <n>]
   policy create --agent-token <tok> --agent-account <acc> --origins <csv> [--max-total <n>] [--max-per-tx <n>] [--asset CCD|USDR] [--out <file>]
@@ -110,8 +116,21 @@ async function main() {
   const cmd = positionals[0];
   const sub = positionals[1];
 
-  if (!cmd || flags.help || cmd === 'help') {
+  if (flags.help || cmd === 'help') {
     printHelp();
+    return;
+  }
+
+  if (!cmd || cmd === 'install') {
+    await runAutoInstall({
+      target: cmd === 'install' ? sub : undefined,
+      fuseId: typeof flags.fuse === 'string' ? flags.fuse : process.env.FUSE_ID,
+      apiKey: typeof flags['api-key'] === 'string' ? flags['api-key'] : process.env.FUSE_API_KEY,
+      proxyInput: String(flags.proxy ?? process.env.FUSE_PROXY_URL ?? 'https://app.fuse.rent'),
+      customConfigPath: typeof flags.config === 'string' ? flags.config : undefined,
+      serverName: typeof flags.name === 'string' ? flags.name : 'fuse',
+      wrapCommand: passthrough,
+    });
     return;
   }
 
@@ -367,3 +386,204 @@ main().catch((err) => {
   console.error(err instanceof Error ? err.message : String(err));
   process.exit(1);
 });
+
+interface DetectedClient {
+  id: string;
+  label: string;
+  configPath: string;
+}
+
+function normalizeOrigin(rawUrl: string): string {
+  const clean = rawUrl.trim().replace(/\/+$/, '');
+  return clean.endsWith('/api') ? clean.slice(0, -4) : clean;
+}
+
+function normalizeProxyUrl(rawUrl: string): string {
+  const clean = rawUrl.trim().replace(/\/+$/, '');
+  if (clean.endsWith('/api')) return clean;
+  if (/^https?:\/\/(localhost|127\.0\.0\.1):(?!3000\b)/.test(clean)) {
+    return clean;
+  }
+  try {
+    const parsed = new URL(clean);
+    if (!parsed.pathname || parsed.pathname === '/') {
+      return `${parsed.origin}/api`;
+    }
+  } catch {
+    // Keep verbatim if non-standard string
+  }
+  return clean;
+}
+
+function getClientCandidates(): DetectedClient[] {
+  const home = homedir();
+  const appData = process.env.APPDATA || join(home, 'AppData', 'Roaming');
+  const xdg = process.env.XDG_CONFIG_HOME || join(home, '.config');
+
+  const claudeDesktopPath =
+    process.platform === 'win32'
+      ? join(appData, 'Claude', 'claude_desktop_config.json')
+      : process.platform === 'darwin'
+        ? join(home, 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json')
+        : join(xdg, 'Claude', 'claude_desktop_config.json');
+
+  return [
+    { id: 'claude', label: 'Claude Desktop', configPath: claudeDesktopPath },
+    { id: 'cursor', label: 'Cursor', configPath: join(home, '.cursor', 'mcp.json') },
+    { id: 'windsurf', label: 'Windsurf', configPath: join(home, '.codeium', 'windsurf', 'mcp_config.json') },
+    { id: 'claude-code', label: 'Claude Code', configPath: join(home, '.claude.json') },
+  ];
+}
+
+function detectClients(target?: string, customConfigPath?: string): DetectedClient[] {
+  if (customConfigPath) {
+    return [{ id: 'custom', label: 'MCP Config', configPath: customConfigPath }];
+  }
+  const candidates = getClientCandidates();
+  if (target && target !== 'all') {
+    const found = candidates.find((c) => c.id === target);
+    if (!found) {
+      throw new Error(`Unknown target "${target}". Expected one of: claude, cursor, windsurf, claude-code, all`);
+    }
+    return [found];
+  }
+  const detected = candidates.filter(
+    (c) => existsSync(c.configPath) || existsSync(dirname(c.configPath)),
+  );
+  return detected.length > 0 ? detected : [candidates[0]!];
+}
+
+function openBrowserUrl(url: string): void {
+  try {
+    if (process.platform === 'win32') {
+      spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore' }).unref();
+    } else if (process.platform === 'darwin') {
+      spawn('open', [url], { detached: true, stdio: 'ignore' }).unref();
+    } else {
+      spawn('xdg-open', [url], { detached: true, stdio: 'ignore' }).unref();
+    }
+  } catch {
+    // User can open the printed URL manually in headless shells
+  }
+}
+
+async function upsertMcpServerConfig(
+  configPath: string,
+  serverName: string,
+  entry: Record<string, unknown>,
+): Promise<void> {
+  let root: Record<string, unknown> = {};
+  if (existsSync(configPath)) {
+    const raw = (await readFile(configPath, 'utf8')).trim();
+    if (raw) {
+      const parsed = JSON.parse(raw) as unknown;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        root = parsed as Record<string, unknown>;
+      }
+    }
+  }
+  const existingServers =
+    root.mcpServers && typeof root.mcpServers === 'object' && !Array.isArray(root.mcpServers)
+      ? (root.mcpServers as Record<string, unknown>)
+      : {};
+  root.mcpServers = {
+    ...existingServers,
+    [serverName]: entry,
+  };
+  await mkdir(dirname(configPath), { recursive: true });
+  await writeFile(configPath, `${JSON.stringify(root, null, 2)}\n`, 'utf8');
+}
+
+async function runAutoInstall(options: {
+  target?: string;
+  fuseId?: string;
+  apiKey?: string;
+  proxyInput: string;
+  customConfigPath?: string;
+  serverName: string;
+  wrapCommand: string[];
+}): Promise<void> {
+  const clients = detectClients(options.target, options.customConfigPath);
+  const origin = normalizeOrigin(options.proxyInput);
+
+  let fuseId = options.fuseId?.trim() || '';
+  let apiKey = options.apiKey?.trim() || '';
+  let proxyUrl = normalizeProxyUrl(options.proxyInput);
+
+  if (!fuseId || !apiKey) {
+    console.log(`\nDetected AI clients: ${clients.map((c) => c.label).join(', ')}`);
+    console.log(`Starting browser pairing with ${origin} ...`);
+
+    const startRes = await fetch(`${origin}/api/pair/start`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ targets: clients.map((c) => c.label) }),
+    });
+    if (!startRes.ok) {
+      throw new Error(`Failed to start pairing (${startRes.status}): ${await startRes.text()}`);
+    }
+    const started = (await startRes.json()) as {
+      pairCode: string;
+      pairSecret: string;
+      approveUrl: string;
+    };
+
+    console.log(`\nOpen this URL to approve with your Concordium Wallet:\n  ${started.approveUrl}\n`);
+    openBrowserUrl(started.approveUrl);
+    console.log('Waiting for wallet approval in Fuse Console (up to 5 minutes)...');
+
+    const deadline = Date.now() + 5 * 60_000;
+    while (Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 2000));
+      const pollRes = await fetch(
+        `${origin}/api/pair/${encodeURIComponent(started.pairCode)}?secret=${encodeURIComponent(started.pairSecret)}`,
+      );
+      if (pollRes.status === 410 || pollRes.status === 404) {
+        throw new Error('Pairing session expired. Re-run `npx fuse-agent` to try again.');
+      }
+      if (!pollRes.ok) continue;
+      const polled = (await pollRes.json()) as {
+        status: string;
+        fuseId?: string;
+        apiKey?: string;
+        proxyUrl?: string;
+      };
+      if (polled.status === 'APPROVED' && polled.fuseId && polled.apiKey) {
+        fuseId = polled.fuseId;
+        apiKey = polled.apiKey;
+        if (polled.proxyUrl) proxyUrl = normalizeProxyUrl(polled.proxyUrl);
+        break;
+      }
+    }
+    if (!fuseId || !apiKey) {
+      throw new Error('Timed out waiting for Fuse Console approval.');
+    }
+  }
+
+  const env = {
+    FUSE_PROXY_URL: proxyUrl,
+    FUSE_ID: fuseId,
+    FUSE_API_KEY: apiKey,
+  };
+  const entry =
+    options.wrapCommand.length > 0
+      ? {
+          command: 'npx',
+          args: ['-y', 'fuse-agent', 'wrap', '--', ...options.wrapCommand],
+          env,
+        }
+      : {
+          command: 'npx',
+          args: ['-y', '-p', 'fuse-agent', 'fuse-mcp'],
+          env,
+        };
+
+  for (const client of clients) {
+    await upsertMcpServerConfig(client.configPath, options.serverName, entry);
+    console.log(`✓ Linked ${client.label}: ${client.configPath}`);
+  }
+
+  console.log(`\nRemote MCP URL (optional zero-CLI import):`);
+  console.log(`  ${origin}/api/mcp?fuseId=${encodeURIComponent(fuseId)}&apiKey=${encodeURIComponent(apiKey)}`);
+  console.log('\nRestart your AI client (Claude / Cursor) to activate Fuse.\n');
+}

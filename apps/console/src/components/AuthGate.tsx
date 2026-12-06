@@ -12,7 +12,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
     if (readSession()) {
       setAllowed(true);
     } else {
-      window.location.replace('/login');
+      const pair = new URLSearchParams(window.location.search).get('pair');
+      window.location.replace(pair ? `/login?pair=${encodeURIComponent(pair)}` : '/login');
     }
   }, []);
 
