@@ -67,6 +67,7 @@ export const FusePolicyV1Schema = z.object({
   tripOnScopeViolation: z.boolean().default(false),
   requireVerifiedCounterparty: z.boolean().default(true),
   allowedPayTo: z.array(z.string().min(10)).optional(),
+  alertWebhookUrl: z.string().url().optional(),
   issuedAt: z.string().datetime(),
   expiresAt: z.string().datetime(),
   nonce: z.string().min(8),

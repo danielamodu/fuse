@@ -5,6 +5,7 @@ import {
   encodePaymentSignatureHeader,
 } from '@x402/core/http';
 import type { PaymentRequired, PaymentRequirements } from '@x402/core/types';
+import type { AlertDispatcher } from '../core/alerts.js';
 import type { FuseContractClient } from '../contract/fuse-contract.js';
 import {
   canonicalJson,
@@ -40,6 +41,7 @@ export interface FuseProxyEngineConfig {
   accountResolver?: ConcordiumAccountResolver;
   fetchImpl?: typeof fetch;
   requireOnChainSync?: boolean;
+  alertDispatcher?: AlertDispatcher;
 }
 
 export interface ProxiedFetchInput {
@@ -94,6 +96,7 @@ export class FuseProxyEngine {
   readonly registry: ConcordiumRegistryClient;
   readonly contractClient: FuseContractClient;
   readonly x402Signer: FuseX402Signer;
+  readonly alertDispatcher?: AlertDispatcher;
   private readonly accountResolver?: ConcordiumAccountResolver;
   private readonly fetchImpl: typeof fetch;
   private readonly requireOnChainSync: boolean;
@@ -104,6 +107,7 @@ export class FuseProxyEngine {
     this.registry = config.registry;
     this.contractClient = config.contractClient;
     this.x402Signer = config.x402Signer;
+    this.alertDispatcher = config.alertDispatcher;
     this.accountResolver = config.accountResolver;
     this.fetchImpl = config.fetchImpl ?? fetch;
     this.requireOnChainSync = config.requireOnChainSync ?? false;
@@ -206,6 +210,22 @@ export class FuseProxyEngine {
       if (task.status === 'EXECUTING' || task.status === 'PENDING') {
         await this.store.updateTask(task.taskId, { status: 'CANCELLED' });
       }
+    }
+
+    if (this.alertDispatcher) {
+      await this.alertDispatcher
+        .dispatch(
+          {
+            kind: 'FUSE_KILLED',
+            fuseId,
+            agentTokenAddress: current.signedPolicy.payload.agentTokenAddress,
+            principalAccount: current.signedPolicy.payload.principalAccount,
+            reason: 'Emergency Kill Switch triggered by operator',
+            onChainTxHash,
+          },
+          current.signedPolicy.payload.alertWebhookUrl,
+        )
+        .catch(() => {});
     }
 
     return { state: updated, onChainTxHash };
@@ -665,6 +685,24 @@ export class FuseProxyEngine {
       if (taskId) {
         await this.store.updateTask(taskId, { status: 'PENDING', reason: stepUpReason });
       }
+      if (this.alertDispatcher) {
+        await this.alertDispatcher
+          .dispatch(
+            {
+              kind: 'STEP_UP_REQUIRED',
+              fuseId: state.fuseId,
+              agentTokenAddress: policy.agentTokenAddress,
+              principalAccount: policy.principalAccount,
+              reason: quoteEval.reason ?? stepUpReason,
+              amount: reqOpt.amount,
+              asset: reqOpt.asset,
+              targetUrl: input.url,
+              approvalId: pending.approvalId,
+            },
+            policy.alertWebhookUrl,
+          )
+          .catch(() => {});
+      }
       return {
         status: 202,
         headers: {
@@ -950,6 +988,24 @@ export class FuseProxyEngine {
     });
     if (taskId) {
       await this.store.updateTask(taskId, { status: 'TRIPPED', tripCode: code, reason, amount: quoteInfo?.amount });
+    }
+    if (this.alertDispatcher) {
+      await this.alertDispatcher
+        .dispatch(
+          {
+            kind: 'FUSE_TRIPPED',
+            fuseId: state.fuseId,
+            agentTokenAddress: policy.agentTokenAddress,
+            principalAccount: policy.principalAccount,
+            reason: `${code}: ${reason}`,
+            amount: quoteInfo?.amount,
+            asset: quoteInfo?.asset,
+            targetUrl: input.url,
+            onChainTxHash,
+          },
+          policy.alertWebhookUrl,
+        )
+        .catch(() => {});
     }
     return evt;
   }

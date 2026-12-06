@@ -5,10 +5,22 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 async function forwardToHono(req: NextRequest): Promise<Response> {
-  const { honoApp } = await getFuseRuntime();
+  const { honoApp, sessionManager } = await getFuseRuntime();
   const url = new URL(req.url);
   const strippedPath = url.pathname.replace(/^\/api(?=\/|$)/, '') || '/';
   const targetUrl = new URL(`${strippedPath}${url.search}`, url.origin);
+
+  if (
+    req.method === 'GET' &&
+    strippedPath === '/fuses' &&
+    !targetUrl.searchParams.has('owner')
+  ) {
+    const cookieToken = req.cookies.get('fuse_session')?.value;
+    const session = sessionManager.verifyToken(cookieToken);
+    if (session && session.mode === 'wallet') {
+      targetUrl.searchParams.set('owner', session.accountAddress);
+    }
+  }
 
   const headers = new Headers(req.headers);
   headers.delete('host');

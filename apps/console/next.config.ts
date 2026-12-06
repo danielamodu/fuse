@@ -7,8 +7,10 @@ const nextConfig: NextConfig = {
     '@concordium/rust-bindings',
     '@x402/concordium',
     '@grpc/grpc-js',
+    'pg',
+    'pg-native',
   ],
-  transpilePackages: ['fuse'],
+  transpilePackages: ['fuse-agent'],
 };
 
 export default nextConfig;

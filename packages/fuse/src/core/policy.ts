@@ -48,6 +48,7 @@ export interface IssueFusePolicyInput {
   tripOnScopeViolation?: boolean;
   requireVerifiedCounterparty?: boolean;
   allowedPayTo?: string[];
+  alertWebhookUrl?: string;
   ttlSeconds?: number;
   issuedAt?: string;
   expiresAt?: string;
@@ -94,6 +95,7 @@ export function issueFusePolicy(input: IssueFusePolicyInput): SignedFusePolicyV1
     tripOnScopeViolation: input.tripOnScopeViolation ?? false,
     requireVerifiedCounterparty: input.requireVerifiedCounterparty ?? true,
     allowedPayTo: input.allowedPayTo,
+    alertWebhookUrl: input.alertWebhookUrl,
     issuedAt,
     expiresAt,
     nonce,

@@ -187,7 +187,11 @@ export function createFuseProxyApp(
   // --- Operator Plane (Public read for Console UI; mutations strictly require OperatorAuthEnvelope) ---
 
   app.get('/fuses', async (c) => {
-    const fuses = await engine.store.listFuses();
+    const ownerFilter = c.req.query('owner')?.trim();
+    const allFuses = await engine.store.listFuses();
+    const fuses = ownerFilter
+      ? allFuses.filter((f) => f.signedPolicy.payload.principalAccount === ownerFilter)
+      : allFuses;
     return c.json({
       fuses: fuses.map((f) => ({
         fuseId: f.fuseId,
@@ -329,6 +333,27 @@ export function createFuseProxyApp(
       }
       return c.json({ error: 'ANCHOR_FAILED', message: String(err) }, 400);
     }
+  });
+
+  app.post('/fuses/:id/alerts/test', async (c) => {
+    const fuseId = c.req.param('id');
+    const state = await engine.store.getFuse(fuseId);
+    if (!state) return c.json({ error: 'FUSE_NOT_FOUND' }, 404);
+    if (!engine.alertDispatcher) {
+      return c.json({ ok: false, error: 'ALERT_DISPATCHER_NOT_CONFIGURED' }, 400);
+    }
+    const body = (await c.req.json().catch(() => ({}))) as { webhookUrl?: string };
+    const result = await engine.alertDispatcher.dispatch(
+      {
+        kind: 'TEST_ALERT',
+        fuseId: state.fuseId,
+        agentTokenAddress: state.signedPolicy.payload.agentTokenAddress,
+        principalAccount: state.signedPolicy.payload.principalAccount,
+        reason: 'Operator triggered test notification from Fuse Console',
+      },
+      body.webhookUrl ?? state.signedPolicy.payload.alertWebhookUrl,
+    );
+    return c.json({ ok: true, result });
   });
 
   return app;

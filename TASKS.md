@@ -175,7 +175,7 @@
   - **Done when:** Single public HTTPS URL serves Console, `/api/x402/agent-intel/...`, `/api/x402/injection-trap`, and Facilitator with zero split-deployment errors.
   - **Verification:** Live `curl` + `fuse fetch` against the public URL succeeds with a finalized testnet tx hash; unauthenticated `/api/proxy/fetch` returns `401`.
 
-- [ ] **M6-T2: Write `README.md`, Architecture Diagram, Concordium Components List, Mainnet Path & Pitch Slides**
+- [x] **M6-T2: Write `README.md`, Architecture Diagram, Concordium Components List, Mainnet Path & Pitch Slides**
   - **What to do:** Write crisp root `README.md` (10s problem, 3-component diagram, `fuse wrap` quickstart, Checkpoint 2 Concordium Components List, all 3 `ccdexplorer.io` proof links, GTM / Path to Mainnet for 75M CCD Grants) and concise pitch slides.
   - **Done when:** Fresh clone with zero `.env` secrets passes `cargo test && pnpm build && pnpm test`, and every claim matches verified outputs.
   - **Verification:** Clean build & offline test suite pass; all links in `README.md` resolve.
@@ -198,3 +198,27 @@
   - **What to do:** Upgrade interaction feel, spring motion, state persistence/restoration, race-condition/optimistic reliability, ergonomics (Fitts's/Steering laws, hold-to-confirm hysteresis with pointer capture), optical/tabular typography, accessibility (`:focus-visible`, keyboard shortcuts, `aria-live`), and AI autonomy calibration across `globals.css`, `src/lib/ux.ts`, `FuseConsole.tsx`, `DocsPage.tsx`, `LandingPage.tsx`, `SiteNav.tsx`, and `LoginPage.tsx`.
   - **Done when:** All UI surfaces use shared spring/press/scroll/tabular primitives, console guards hold-to-stop with hysteresis + pointer capture, abort-guarded fetches prevent stale races, optimistic kill/approve updates work cleanly, and docs/console persist & restore state without hydration mismatch.
   - **Verification:** `pnpm --filter @fuse/console typecheck && pnpm --filter @fuse/console build` exit 0; production server returns HTTP `200` on `/`, `/login`, `/console`, and `/docs`.
+
+---
+
+## Milestone 7: Production Persistence, Auth, Custody, Alerts & EC2 Infra
+
+- [x] **M7-T1: PostgreSQL Persistence Store (`packages/fuse`, `apps/console`)**
+  - **What to do:** Add `pg` dependency to `packages/fuse`, implement `PostgresFuseStore extends MemoryFuseStore` in `packages/fuse/src/core/postgres-store.ts` with idempotent `fuse_guards`/`fuse_tasks` DDL and transactional upserts, and wire `DATABASE_URL` selection into `apps/console/src/lib/runtime.ts`.
+  - **Done when:** `PostgresFuseStore` hydrates and persists guards/tasks across mocked or live Postgres instances, and `runtime.ts` exposes `storageMode: 'postgres' | 'json'`.
+  - **Verification:** Unit test in `tests/production-infra.test.ts` + `pnpm --filter fuse-agent build && pnpm test`.
+
+- [x] **M7-T2: Real-Time Webhook, Slack, Discord & Telegram Alert Dispatcher (`packages/fuse`)**
+  - **What to do:** Create `packages/fuse/src/core/alerts.ts` (`AlertDispatcher`), add optional `alertWebhookUrl` to `FusePolicyV1Schema`, wire automatic alerts on `PENDING_HUMAN_APPROVAL`, `tripFuse`, and `killFuse` in `FuseProxyEngine`, and add `POST /fuses/:id/alerts/test` in `server.ts`.
+  - **Done when:** Non-blocking webhook/Telegram alerts fire on critical breaker events and can be test-triggered via HTTP.
+  - **Verification:** Unit tests in `tests/production-infra.test.ts` verifying payload formatting and timeout safety.
+
+- [x] **M7-T3: Wallet-Scoped Session Auth & Per-Guard Encrypted Custody Vault (`packages/fuse`, `apps/console`)**
+  - **What to do:** Create `packages/fuse/src/core/auth-custody.ts` (`SessionManager` challenge/HMAC token + `CustodyVault` AES-256-GCM keypair encryption), add `/api/auth/challenge`, `/api/auth/verify`, `/api/health`, and support `?owner=` filtering on `GET /fuses`.
+  - **Done when:** Wallet challenge/verify issues signed `HttpOnly` session cookies, per-guard keypairs roundtrip with AES-256-GCM, and `/api/health` reports runtime/storage/contract health.
+  - **Verification:** Unit tests in `tests/production-infra.test.ts` + `@fuse/console` typecheck & build exit 0.
+
+- [x] **M7-T4: AWS EC2 Single-Host Deployment Package (`Dockerfile`, `docker-compose.yml`, `deploy/`)**
+  - **What to do:** Author multi-stage `Dockerfile`, `docker-compose.yml` (`postgres:16-alpine` + `fuse` + `caddy:2-alpine`), `deploy/Caddyfile`, and `deploy/ec2-setup.sh` so a fresh Ubuntu 24.04 EC2 instance can run persistent Fuse + Postgres behind automatic HTTPS.
+  - **Done when:** Deployment manifests match Next.js + Postgres + Caddy production configuration cleanly.
+  - **Verification:** File inspection + `@fuse/console` production build succeeds cleanly.

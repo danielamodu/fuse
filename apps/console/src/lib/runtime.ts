@@ -4,6 +4,7 @@ import path from 'node:path';
 import { AccountAddress } from '@concordium/web-sdk';
 import { ConcordiumGRPCNodeClient, credentials } from '@concordium/web-sdk/nodejs';
 import {
+  AlertDispatcher,
   CONCORDIUM_BADGE_EXTENSION_URI,
   CONCORDIUM_TESTNET_CAIP2,
   CONCORDIUM_TESTNET_GRPC_HOST,
@@ -11,12 +12,15 @@ import {
   ConcordiumFuseContractClient,
   ConcordiumRegistryClient,
   ConcordiumX402ClientSigner,
+  CustodyVault,
   ForensicLedger,
   FuseFacilitator,
   FuseProxyEngine,
   JsonFileFuseStore,
   LocalFuseContractSimulator,
   LocalTestX402ClientSigner,
+  PostgresFuseStore,
+  SessionManager,
   ZkAnchorManager,
   canonicalJson,
   createFuseProxyApp,
@@ -25,6 +29,7 @@ import {
   type ConcordiumAccountResolver,
   type Ed25519KeyPair,
   type FuseContractClient,
+  type FuseStateStore,
   type FuseX402Signer,
 } from 'fuse-agent';
 
@@ -38,7 +43,8 @@ export const INJECTION_TRAP_ATTACKER_PAY_TO =
 
 export interface FuseRuntime {
   dataDir: string;
-  store: JsonFileFuseStore;
+  storageMode: 'postgres' | 'json';
+  store: FuseStateStore;
   ledger: ForensicLedger;
   registry: ConcordiumRegistryClient;
   contractClient: FuseContractClient;
@@ -47,6 +53,9 @@ export interface FuseRuntime {
   engine: FuseProxyEngine;
   honoApp: ReturnType<typeof createFuseProxyApp>;
   zkManager: ZkAnchorManager;
+  alertDispatcher: AlertDispatcher;
+  sessionManager: SessionManager;
+  custodyVault: CustodyVault;
   sandboxOperatorKeys: Ed25519KeyPair;
   sandboxPrincipalAccount: string;
   sellerTokenAddress: string;
@@ -129,11 +138,32 @@ async function initFuseRuntime(): Promise<FuseRuntime> {
   const dataDir = process.env.FUSE_DATA_DIR || path.join(process.cwd(), '.fuse-data');
   await mkdir(dataDir, { recursive: true });
 
+  const databaseUrl = process.env.DATABASE_URL?.trim();
+  const storageMode: 'postgres' | 'json' = databaseUrl ? 'postgres' : 'json';
+
   const [ledgerKeys, sandboxOperatorKeys, store] = await Promise.all([
     loadOrCreateKeyPair(path.join(dataDir, 'ledger-key.json')),
     loadOrCreateKeyPair(path.join(dataDir, 'sandbox-operator.json')),
-    JsonFileFuseStore.open(path.join(dataDir, 'fuses.json')),
+    databaseUrl
+      ? PostgresFuseStore.open(databaseUrl)
+      : JsonFileFuseStore.open(path.join(dataDir, 'fuses.json')),
   ]);
+
+  const alertDispatcher = new AlertDispatcher({
+    defaultWebhookUrl: process.env.FUSE_ALERT_WEBHOOK_URL,
+    telegramBotToken: process.env.FUSE_TELEGRAM_BOT_TOKEN,
+    telegramChatId: process.env.FUSE_TELEGRAM_CHAT_ID,
+    consoleBaseUrl: process.env.FUSE_PUBLIC_URL
+      ? `${process.env.FUSE_PUBLIC_URL.replace(/\/$/, '')}/console`
+      : 'https://app.fuse.rent/console',
+  });
+
+  const sessionManager = new SessionManager(
+    process.env.FUSE_SESSION_SECRET || process.env.FUSE_MASTER_KEY || sandboxOperatorKeys.privateKeyHex,
+  );
+  const custodyVault = new CustodyVault(
+    process.env.FUSE_MASTER_KEY || ledgerKeys.privateKeyHex,
+  );
 
   const ledger = new ForensicLedger(ledgerKeys, {
     filePath: path.join(dataDir, 'forensics.json'),
@@ -230,6 +260,7 @@ async function initFuseRuntime(): Promise<FuseRuntime> {
     x402Signer,
     accountResolver: createGrpcAccountResolver(),
     requireOnChainSync: Boolean(contractIndexEnv && contractSignerKey),
+    alertDispatcher,
   });
 
   const honoApp = createFuseProxyApp(engine, facilitator);
@@ -239,6 +270,7 @@ async function initFuseRuntime(): Promise<FuseRuntime> {
 
   return {
     dataDir,
+    storageMode,
     store,
     ledger,
     registry: baseRegistry,
@@ -248,6 +280,9 @@ async function initFuseRuntime(): Promise<FuseRuntime> {
     engine,
     honoApp,
     zkManager,
+    alertDispatcher,
+    sessionManager,
+    custodyVault,
     sandboxOperatorKeys,
     sandboxPrincipalAccount: SANDBOX_PRINCIPAL_ACCOUNT,
     sellerTokenAddress,

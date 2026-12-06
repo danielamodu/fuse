@@ -1,0 +1,8 @@
+api.fuse.rent, app.fuse.rent {
+  encode gzip zstd
+  reverse_proxy fuse:3000
+}
+
+:80 {
+  reverse_proxy fuse:3000
+}
