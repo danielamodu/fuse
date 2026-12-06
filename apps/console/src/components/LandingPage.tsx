@@ -118,6 +118,7 @@ function CountUp({
 }
 
 type FeatureKey = 'scams' | 'limits' | 'killswitch';
+const FEATURE_KEYS: FeatureKey[] = ['scams', 'limits', 'killswitch'];
 type FlowScenarioKey = 'settled' | 'injection' | 'stepup' | 'kill';
 type HeroDemoState = 'armed' | 'paid' | 'tripped' | 'killed';
 
@@ -529,8 +530,23 @@ const SAFETY_CARDS = [
 export function LandingPage() {
   const [copiedWrap, setCopiedWrap] = useState(false);
   const [activeFeature, setActiveFeature] = useState<FeatureKey>('scams');
+  const [isFeaturePaused, setIsFeaturePaused] = useState(false);
   const [activeFlow, setActiveFlow] = useState<FlowScenarioKey>('settled');
   const [heroDemo, setHeroDemo] = useState<HeroDemoState>('armed');
+
+  useEffect(() => {
+    if (isFeaturePaused) return;
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setActiveFeature((cur) => {
+        const idx = FEATURE_KEYS.indexOf(cur);
+        return FEATURE_KEYS[(idx + 1) % FEATURE_KEYS.length]!;
+      });
+    }, 5200);
+    return () => window.clearInterval(timer);
+  }, [isFeaturePaused]);
 
   async function handleCopyWrap() {
     await navigator.clipboard.writeText(WRAP_COMMAND);
@@ -899,32 +915,57 @@ export function LandingPage() {
           </div>
 
           <Reveal delayMs={100}>
-            <div className="grid grid-cols-1 lg:grid-cols-12">
+            <div
+              className="grid grid-cols-1 lg:grid-cols-12"
+              onMouseEnter={() => setIsFeaturePaused(true)}
+              onMouseLeave={() => setIsFeaturePaused(false)}
+              onFocusCapture={() => setIsFeaturePaused(true)}
+              onBlurCapture={() => setIsFeaturePaused(false)}
+            >
               {/* Left Selector */}
               <div className="divide-y divide-[#DAD6CD] border-b border-[#DAD6CD] lg:col-span-5 lg:border-r lg:border-b-0">
-                {(Object.keys(FEATURES) as FeatureKey[]).map((key) => {
+                {FEATURE_KEYS.map((key) => {
                   const item = FEATURES[key];
                   const isSelected = activeFeature === key;
                   return (
                     <button
                       key={key}
                       type="button"
-                      onClick={() => setActiveFeature(key)}
-                      className={`relative w-full overflow-hidden p-8 text-left transition-colors duration-500 sm:p-11 lg:p-12 ${
+                      aria-pressed={isSelected}
+                      onClick={() => {
+                        triggerHaptic('light');
+                        setActiveFeature(key);
+                      }}
+                      className={`group pressable relative w-full cursor-pointer overflow-hidden p-8 text-left transition-colors duration-300 sm:p-11 lg:p-12 ${
                         isSelected ? 'bg-[#FFFFFF]' : 'bg-[#F3F1EC] hover:bg-[#FBF6ED]'
                       }`}
                     >
                       <span
-                        className={`pointer-events-none absolute top-0 left-0 h-full w-[3px] origin-top bg-[#3A4FD1] transition-transform duration-500 ease-out ${
-                          isSelected ? 'scale-y-100' : 'scale-y-0'
-                        }`}
+                        className="pointer-events-none absolute top-0 left-0 h-full w-[3px] bg-[#DAD6CD]/60"
                         aria-hidden="true"
                       />
-                      <span
-                        className={`mono inline-block px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${item.badgeBg} ${item.badgeText}`}
-                      >
-                        {item.badge}
-                      </span>
+                      {isSelected && (
+                        <span
+                          key={`rail-${activeFeature}`}
+                          className="animate-feature-rail pointer-events-none absolute top-0 left-0 h-full w-[3px] bg-[#3A4FD1]"
+                          style={{ animationPlayState: isFeaturePaused ? 'paused' : 'running' }}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`mono inline-block px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${item.badgeBg} ${item.badgeText}`}
+                        >
+                          {item.badge}
+                        </span>
+                        <ChevronRight
+                          className={`h-4 w-4 shrink-0 transition-all duration-200 ${
+                            isSelected
+                              ? 'translate-x-0.5 text-[#3A4FD1] opacity-100'
+                              : 'text-[#6B6F76] opacity-40 group-hover:translate-x-0.5 group-hover:text-[#3A4FD1] group-hover:opacity-100'
+                          }`}
+                        />
+                      </div>
                       <h3 className="font-display mt-4 text-lg font-medium text-[#1F1E1C] sm:text-xl">
                         {item.title}
                       </h3>
@@ -954,9 +995,14 @@ export function LandingPage() {
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DAD6CD] bg-[#FBF6ED] px-5 py-4 sm:px-7">
-                      <span className="mono text-xs font-semibold uppercase tracking-wider text-[#1F1E1C]">
-                        FUSE RECEIPT
-                      </span>
+                      <div className="flex items-center gap-2.5">
+                        <span className="mono text-xs font-semibold uppercase tracking-wider text-[#1F1E1C]">
+                          FUSE RECEIPT
+                        </span>
+                        <span className="mono tabular border border-[#DAD6CD] bg-white px-2 py-0.5 text-[10px] font-semibold text-[#6B6F76]">
+                          0{FEATURE_KEYS.indexOf(activeFeature) + 1} / 0{FEATURE_KEYS.length}
+                        </span>
+                      </div>
                       <span
                         className={`mono px-2.5 py-0.5 text-[10px] font-bold uppercase ${
                           feature.statusTone === 'crimson'
