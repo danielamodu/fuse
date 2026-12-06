@@ -36,6 +36,11 @@
 
   --crimson-100: #FFE4E1;
   --crimson-600: #C23B3B;
+
+  /* Motion & Tactile Timing */
+  --ease-spring: cubic-bezier(0.22, 1.28, 0.36, 1);
+  --ease-snappy: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-press: cubic-bezier(0.2, 0, 0, 1);
 }
 
 html {
@@ -48,7 +53,70 @@ body {
   color: var(--graphite-900);
   font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  text-rendering: optimizeLegibility;
+  font-kerning: normal;
+  font-optical-sizing: auto;
+  overscroll-behavior-y: contain;
   overflow-x: clip;
+}
+
+/* Ergonomics, touch tolerance & accessible focus visibility */
+button,
+a,
+[role="button"],
+summary {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+input[type="range"] {
+  touch-action: pan-y;
+}
+
+:where(button, a, input, select, textarea, [role="button"], [tabindex]):focus-visible {
+  outline: 2px solid var(--indigo-600);
+  outline-offset: 2px;
+}
+
+/* Tactile spring press feedback (compositor-only transform) */
+.pressable {
+  transition:
+    transform 160ms var(--ease-spring),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 160ms var(--ease-snappy);
+}
+
+.pressable:active:not(:disabled) {
+  transform: scale(0.982);
+  transition-timing-function: var(--ease-press);
+}
+
+/* Contained inertial scrolling & scroll anchoring */
+.scroll-contain {
+  overscroll-behavior: contain;
+  overflow-anchor: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Horizontal mobile pill strips with clean snap */
+.snap-strip {
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.snap-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.snap-strip > * {
+  scroll-snap-align: start;
+}
+
+/* Strict aligned numerals for counters, caps & latency */
+.tabular {
+  font-variant-numeric: tabular-nums;
 }
 
 .font-display {
@@ -385,5 +453,11 @@ body {
     opacity: 1;
     transform: none;
     transition: none;
+  }
+
+  .pressable,
+  .pressable:active:not(:disabled) {
+    transition: none;
+    transform: none;
   }
 }
