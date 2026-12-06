@@ -527,10 +527,14 @@ const SAFETY_CARDS = [
   },
 ];
 
+const FEATURE_CYCLE_MS = 4000;
+
 export function LandingPage() {
   const [copiedWrap, setCopiedWrap] = useState(false);
   const [activeFeature, setActiveFeature] = useState<FeatureKey>('scams');
   const [isFeaturePaused, setIsFeaturePaused] = useState(false);
+  const [featureProgress, setFeatureProgress] = useState(0);
+  const featureElapsedRef = useRef(0);
   const [activeFlow, setActiveFlow] = useState<FlowScenarioKey>('settled');
   const [heroDemo, setHeroDemo] = useState<HeroDemoState>('armed');
 
@@ -546,17 +550,38 @@ export function LandingPage() {
 
   useEffect(() => {
     if (isFeaturePaused) return;
-    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      return;
-    }
-    const timer = window.setInterval(() => {
-      setActiveFeature((cur) => {
-        const idx = FEATURE_KEYS.indexOf(cur);
-        return FEATURE_KEYS[(idx + 1) % FEATURE_KEYS.length]!;
-      });
-    }, 5200);
-    return () => window.clearInterval(timer);
+    let rafId = 0;
+    let lastTs = performance.now();
+
+    const tick = (now: number) => {
+      const dt = Math.min(now - lastTs, 120);
+      lastTs = now;
+      featureElapsedRef.current += dt;
+
+      if (featureElapsedRef.current >= FEATURE_CYCLE_MS) {
+        featureElapsedRef.current = 0;
+        setFeatureProgress(0);
+        setActiveFeature((cur) => {
+          const idx = FEATURE_KEYS.indexOf(cur);
+          return FEATURE_KEYS[(idx + 1) % FEATURE_KEYS.length]!;
+        });
+      } else {
+        setFeatureProgress((featureElapsedRef.current / FEATURE_CYCLE_MS) * 100);
+      }
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
   }, [isFeaturePaused]);
+
+  function handleSelectFeature(key: FeatureKey) {
+    triggerHaptic('light');
+    featureElapsedRef.current = 0;
+    setFeatureProgress(0);
+    setActiveFeature(key);
+  }
 
   async function handleCopyWrap() {
     await navigator.clipboard.writeText(WRAP_COMMAND);
@@ -925,13 +950,7 @@ export function LandingPage() {
           </div>
 
           <Reveal delayMs={100}>
-            <div
-              className="grid grid-cols-1 lg:grid-cols-12"
-              onMouseEnter={() => setIsFeaturePaused(true)}
-              onMouseLeave={() => setIsFeaturePaused(false)}
-              onFocusCapture={() => setIsFeaturePaused(true)}
-              onBlurCapture={() => setIsFeaturePaused(false)}
-            >
+            <div className="grid grid-cols-1 lg:grid-cols-12">
               {/* Left Selector */}
               <div className="divide-y divide-[#DAD6CD] border-b border-[#DAD6CD] lg:col-span-5 lg:border-r lg:border-b-0">
                 {FEATURE_KEYS.map((key) => {
@@ -942,10 +961,7 @@ export function LandingPage() {
                       key={key}
                       type="button"
                       aria-pressed={isSelected}
-                      onClick={() => {
-                        triggerHaptic('light');
-                        setActiveFeature(key);
-                      }}
+                      onClick={() => handleSelectFeature(key)}
                       className={`group pressable relative w-full cursor-pointer overflow-hidden p-8 text-left transition-colors duration-300 sm:p-11 lg:p-12 ${
                         isSelected ? 'bg-[#FFFFFF]' : 'bg-[#F3F1EC] hover:bg-[#FBF6ED]'
                       }`}
@@ -956,9 +972,8 @@ export function LandingPage() {
                       />
                       {isSelected && (
                         <span
-                          key={`rail-${activeFeature}`}
-                          className="animate-feature-rail pointer-events-none absolute top-0 left-0 h-full w-[3px] bg-[#3A4FD1]"
-                          style={{ animationPlayState: isFeaturePaused ? 'paused' : 'running' }}
+                          className="pointer-events-none absolute top-0 left-0 h-full w-[3px] origin-top bg-[#3A4FD1]"
+                          style={{ transform: `scaleY(${featureProgress / 100})` }}
                           aria-hidden="true"
                         />
                       )}
@@ -989,7 +1004,13 @@ export function LandingPage() {
 
               {/* Right Spacious Human-Readable Live Receipt */}
               <div className="flex flex-col justify-center bg-[#EFEBE2] p-6 sm:p-14 lg:col-span-7 lg:p-20">
-                <div className="corner-ticks border border-[#1F1E1C] bg-[#FFFFFF]">
+                <div
+                  className="corner-ticks border border-[#1F1E1C] bg-[#FFFFFF]"
+                  onMouseEnter={() => setIsFeaturePaused(true)}
+                  onMouseLeave={() => setIsFeaturePaused(false)}
+                  onFocusCapture={() => setIsFeaturePaused(true)}
+                  onBlurCapture={() => setIsFeaturePaused(false)}
+                >
                   <div key={activeFeature} className="corner-ticks-bottom animate-panel-enter">
                     {/* Framed halftone art strip */}
                     <div className="animate-art-wipe relative h-24 overflow-hidden border-b border-[#DAD6CD] sm:h-28">
