@@ -42,9 +42,9 @@ export function SiteFooter() {
                   </Link>
                 </li>
                 <li>
-                  <Link href="/docs" className="hover:underline">
+                  <a href="https://docs.fuse.rent" className="hover:underline">
                     Documentation
-                  </Link>
+                  </a>
                 </li>
               </ul>
             </div>

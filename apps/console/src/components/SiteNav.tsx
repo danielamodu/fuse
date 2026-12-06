@@ -31,9 +31,9 @@ export function SiteNav() {
           <Link href="/#proofs" className="transition-colors hover:text-[#3A4FD1]">
             Proofs
           </Link>
-          <Link href="/docs" className="transition-colors hover:text-[#3A4FD1]">
+          <a href="https://docs.fuse.rent" className="transition-colors hover:text-[#3A4FD1]">
             Docs
-          </Link>
+          </a>
           <a
             href="https://github.com/danielamodu/fuse"
             target="_blank"
@@ -90,13 +90,13 @@ export function SiteNav() {
             >
               Proofs
             </Link>
-            <Link
-              href="/docs"
+            <a
+              href="https://docs.fuse.rent"
               onClick={() => setMobileOpen(false)}
               className="px-4 py-3 text-sm font-medium text-[#1F1E1C]"
             >
               Docs
-            </Link>
+            </a>
             <a
               href="https://github.com/danielamodu/fuse"
               target="_blank"
