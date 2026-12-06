@@ -376,5 +376,18 @@ describe('M3-T1: Embedded x402 Facilitator & Custody-Isolated Signing Proxy', ()
 
     const taskChain = verifyForensicChain(taskEvents, issuerKeys.publicKeyHex);
     expect(taskChain.valid).toBe(true);
+
+    // Task records via GET /fuses/:id/tasks must reach terminal status (none stuck EXECUTING)
+    const tasksRes = await fetch(`${proxyOrigin}/fuses/${encodeURIComponent(taskFuse.state.fuseId)}/tasks`, {
+      headers: { authorization: `Bearer ${taskFuse.apiKey}` },
+    });
+    expect(tasksRes.status).toBe(200);
+    const tasksJson = (await tasksRes.json()) as {
+      tasks: Array<{ taskId: string; status: string }>;
+    };
+    const byId = Object.fromEntries(tasksJson.tasks.map((t) => [t.taskId, t.status]));
+    expect(byId['task_demo_0001']).toBe('SETTLED');
+    expect(byId['task_demo_0002']).toBe('SETTLED');
+    expect(byId['task_demo_0003']).toBe('TRIPPED');
   });
 });

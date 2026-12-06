@@ -89,6 +89,7 @@ export function createFuseProxyApp(
       headers?: Record<string, string>;
       body?: string;
       toolName?: string;
+      approvalId?: string;
     };
 
     const result = await engine.executeTask({
@@ -99,6 +100,7 @@ export function createFuseProxyApp(
       headers: body.headers,
       body: body.body,
       toolName: body.toolName,
+      approvalId: body.approvalId ?? c.req.header('x-fuse-approval-id'),
       taskId: body.taskId,
     });
 
@@ -156,6 +158,18 @@ export function createFuseProxyApp(
     if (!state) return c.json({ error: 'FUSE_NOT_FOUND' }, 404);
     const bundle = await engine.ledger.exportArticle12Bundle(fuseId);
     return c.json(bundle);
+  });
+
+  app.get('/fuses/:id/tasks', async (c) => {
+    const fuseId = c.req.param('id');
+    const apiKey = extractBearer(c.req.header('authorization'));
+    if (!(await engine.store.authenticateApiKey(fuseId, apiKey))) {
+      return c.json({ error: 'UNAUTHORIZED_AGENT_KEY' }, 401);
+    }
+    const state = await engine.store.getFuse(fuseId);
+    if (!state) return c.json({ error: 'FUSE_NOT_FOUND' }, 404);
+    const tasks = await engine.listTasks(fuseId);
+    return c.json({ fuseId, tasks });
   });
 
   app.get('/fuses/:id/approvals/:approvalId', async (c) => {

@@ -377,6 +377,10 @@ export class FuseProxyEngine {
     return { root, receipt };
   }
 
+  async listTasks(fuseId: string) {
+    return this.store.listTasks(fuseId);
+  }
+
   async executeProxiedFetch(input: ProxiedFetchInput): Promise<ProxiedFetchOutput> {
     return this.executeCore(input, undefined);
   }
@@ -518,6 +522,9 @@ export class FuseProxyEngine {
           reasonCode: 'REDIRECT_CROSS_ORIGIN_BLOCKED',
           reason,
         });
+        if (taskId) {
+          await this.store.updateTask(taskId, { status: 'BLOCKED', reason });
+        }
         return this.blockResponse(
           403,
           'BLOCKED',
@@ -530,6 +537,7 @@ export class FuseProxyEngine {
 
     if (firstRes.status !== 402) {
       const bodyText = await firstRes.text();
+      const freeReason = `Upstream returned HTTP ${firstRes.status} (no payment required)`;
       const evt = await this.ledger.append({
         fuseId: state.fuseId,
         taskId,
@@ -544,8 +552,11 @@ export class FuseProxyEngine {
         requestDigest: sha256Hex(canonicalJson({ url: input.url, method, body: input.body ?? '' })),
         responseDigest: sha256Hex(bodyText),
         network: policy.network,
-        reason: `Upstream returned HTTP ${firstRes.status} (no payment required)`,
+        reason: freeReason,
       });
+      if (taskId) {
+        await this.store.updateTask(taskId, { status: 'SETTLED', reason: freeReason });
+      }
       return {
         status: firstRes.status,
         headers: headersToRecord(firstRes.headers, {
@@ -632,6 +643,7 @@ export class FuseProxyEngine {
         counterpartyTokenAddress: counterparty.agentTokenAddress,
         expiresAt: new Date(Date.now() + 300_000).toISOString(),
       });
+      const stepUpReason = `Paused for human approval ${pending.approvalId}`;
       const evt = await this.ledger.append({
         fuseId: state.fuseId,
         taskId,
@@ -648,8 +660,11 @@ export class FuseProxyEngine {
         asset: reqOpt.asset,
         network: policy.network,
         reasonCode: 'STEP_UP_APPROVAL_REQUIRED',
-        reason: `Paused for human approval ${pending.approvalId}`,
+        reason: stepUpReason,
       });
+      if (taskId) {
+        await this.store.updateTask(taskId, { status: 'PENDING', reason: stepUpReason });
+      }
       return {
         status: 202,
         headers: {
@@ -698,6 +713,9 @@ export class FuseProxyEngine {
         reasonCode: code,
         reason,
       });
+      if (taskId) {
+        await this.store.updateTask(taskId, { status: 'BLOCKED', reason });
+      }
       return this.blockResponse(403, 'BLOCKED', code, reason, evt.eventHash, counterparty);
     }
 
