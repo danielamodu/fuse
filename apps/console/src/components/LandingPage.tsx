@@ -527,7 +527,7 @@ const SAFETY_CARDS = [
   },
 ];
 
-const FEATURE_CYCLE_MS = 4000;
+const FEATURE_CYCLE_MS = 6000;
 
 export function LandingPage() {
   const [copiedWrap, setCopiedWrap] = useState(false);
@@ -589,7 +589,6 @@ export function LandingPage() {
     setTimeout(() => setCopiedWrap(false), 1800);
   }
 
-  const feature = FEATURES[activeFeature];
   const flow = FLOW_SCENARIOS[activeFlow];
 
   const isBreakerClosed = heroDemo === 'armed' || heroDemo === 'paid';
@@ -962,7 +961,7 @@ export function LandingPage() {
                       type="button"
                       aria-pressed={isSelected}
                       onClick={() => handleSelectFeature(key)}
-                      className={`group pressable relative w-full cursor-pointer overflow-hidden p-8 text-left transition-colors duration-300 sm:p-11 lg:p-12 ${
+                      className={`group pressable relative w-full cursor-pointer overflow-hidden p-8 text-left transition-colors duration-500 ease-out sm:p-11 lg:p-12 ${
                         isSelected ? 'bg-[#FFFFFF]' : 'bg-[#F3F1EC] hover:bg-[#FBF6ED]'
                       }`}
                     >
@@ -970,13 +969,13 @@ export function LandingPage() {
                         className="pointer-events-none absolute top-0 left-0 h-full w-[3px] bg-[#DAD6CD]/60"
                         aria-hidden="true"
                       />
-                      {isSelected && (
-                        <span
-                          className="pointer-events-none absolute top-0 left-0 h-full w-[3px] origin-top bg-[#3A4FD1]"
-                          style={{ transform: `scaleY(${featureProgress / 100})` }}
-                          aria-hidden="true"
-                        />
-                      )}
+                      <span
+                        className={`pointer-events-none absolute top-0 left-0 h-full w-[3px] origin-top bg-[#3A4FD1] transition-opacity duration-500 ease-out ${
+                          isSelected ? 'opacity-100' : 'opacity-0'
+                        }`}
+                        style={{ transform: `scaleY(${isSelected ? featureProgress / 100 : 0})` }}
+                        aria-hidden="true"
+                      />
                       <div className="flex items-center justify-between gap-2">
                         <span
                           className={`mono inline-block px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${item.badgeBg} ${item.badgeText}`}
@@ -1011,71 +1010,88 @@ export function LandingPage() {
                   onFocusCapture={() => setIsFeaturePaused(true)}
                   onBlurCapture={() => setIsFeaturePaused(false)}
                 >
-                  <div key={activeFeature} className="corner-ticks-bottom animate-panel-enter">
-                    {/* Framed halftone art strip */}
-                    <div className="animate-art-wipe relative h-24 overflow-hidden border-b border-[#DAD6CD] sm:h-28">
-                      <img
-                        src={feature.art}
-                        alt={feature.title}
-                        decoding="sync"
-                        className="animate-art-zoom h-full w-full object-cover object-center"
-                      />
-                      <div
-                        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#1F1E1C]/20 via-transparent to-[#1F1E1C]/20"
-                        aria-hidden="true"
-                      />
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DAD6CD] bg-[#FBF6ED] px-5 py-4 sm:px-7">
-                      <div className="flex items-center gap-2.5">
-                        <span className="mono text-xs font-semibold uppercase tracking-wider text-[#1F1E1C]">
-                          FUSE RECEIPT
-                        </span>
-                        <span className="mono tabular border border-[#DAD6CD] bg-white px-2 py-0.5 text-[10px] font-semibold text-[#6B6F76]">
-                          0{FEATURE_KEYS.indexOf(activeFeature) + 1} / 0{FEATURE_KEYS.length}
-                        </span>
-                      </div>
-                      <span
-                        className={`mono px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                          feature.statusTone === 'crimson'
-                            ? 'bg-[#FFE4E1] text-[#C23B3B]'
-                            : feature.statusTone === 'sage'
-                              ? 'bg-[#DEF2DB] text-[#2E402C]'
-                              : 'bg-[#E4EBFE] text-[#3A4FD1]'
-                        }`}
-                      >
-                        {feature.statusLabel}
-                      </span>
-                    </div>
-
-                    <div className="divide-y divide-[#DAD6CD] px-5 sm:px-7">
-                      {feature.rows.map((row, rowIdx) => (
+                  <div className="corner-ticks-bottom grid overflow-hidden">
+                    {FEATURE_KEYS.map((key, idx) => {
+                      const item = FEATURES[key];
+                      const isCurrent = activeFeature === key;
+                      return (
                         <div
-                          key={row.label}
-                          className="animate-row-in flex flex-col gap-1 py-5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:py-6"
-                          style={{ animationDelay: `${180 + rowIdx * 90}ms` }}
+                          key={key}
+                          aria-hidden={!isCurrent}
+                          className={`col-start-1 row-start-1 flex flex-col justify-between bg-[#FFFFFF] transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                            isCurrent
+                              ? 'pointer-events-auto z-10 translate-y-0 scale-100 opacity-100'
+                              : 'pointer-events-none z-0 translate-y-1.5 scale-[0.992] opacity-0'
+                          }`}
                         >
-                          <span className="text-xs text-[#6B6F76] sm:text-sm">{row.label}</span>
-                          <span
-                            className={`text-sm font-semibold ${
-                              row.highlight ? 'text-[#1F1E1C]' : 'mono text-[#1F1E1C]'
-                            }`}
-                          >
-                            {row.value}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
+                          {/* Framed halftone art strip */}
+                          <div className="relative h-24 overflow-hidden border-b border-[#DAD6CD] sm:h-28">
+                            <img
+                              src={item.art}
+                              alt={item.title}
+                              decoding="sync"
+                              className={`h-full w-full object-cover object-center transition-transform duration-1000 ease-out ${
+                                isCurrent ? 'scale-100' : 'scale-105'
+                              }`}
+                            />
+                            <div
+                              className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#1F1E1C]/20 via-transparent to-[#1F1E1C]/20"
+                              aria-hidden="true"
+                            />
+                          </div>
 
-                    <div className="flex flex-col items-start justify-between gap-3 border-t border-[#DAD6CD] bg-[#F3F1EC] px-5 py-4 text-xs text-[#6B6F76] sm:flex-row sm:items-center sm:px-7">
-                      <span>{feature.footerNote}</span>
-                      <Link
-                        href="/console"
-                        className="mono inline-flex shrink-0 items-center gap-1 font-semibold text-[#3A4FD1] hover:underline"
-                      >
-                        Try this in Console <Play className="h-3 w-3" />
-                      </Link>
-                    </div>
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DAD6CD] bg-[#FBF6ED] px-5 py-4 sm:px-7">
+                            <div className="flex items-center gap-2.5">
+                              <span className="mono text-xs font-semibold uppercase tracking-wider text-[#1F1E1C]">
+                                FUSE RECEIPT
+                              </span>
+                              <span className="mono tabular border border-[#DAD6CD] bg-white px-2 py-0.5 text-[10px] font-semibold text-[#6B6F76]">
+                                0{idx + 1} / 0{FEATURE_KEYS.length}
+                              </span>
+                            </div>
+                            <span
+                              className={`mono px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                                item.statusTone === 'crimson'
+                                  ? 'bg-[#FFE4E1] text-[#C23B3B]'
+                                  : item.statusTone === 'sage'
+                                    ? 'bg-[#DEF2DB] text-[#2E402C]'
+                                    : 'bg-[#E4EBFE] text-[#3A4FD1]'
+                              }`}
+                            >
+                              {item.statusLabel}
+                            </span>
+                          </div>
+
+                          <div className="divide-y divide-[#DAD6CD] px-5 sm:px-7">
+                            {item.rows.map((row) => (
+                              <div
+                                key={row.label}
+                                className="flex flex-col gap-1 py-5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:py-6"
+                              >
+                                <span className="text-xs text-[#6B6F76] sm:text-sm">{row.label}</span>
+                                <span
+                                  className={`text-sm font-semibold ${
+                                    row.highlight ? 'text-[#1F1E1C]' : 'mono text-[#1F1E1C]'
+                                  }`}
+                                >
+                                  {row.value}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+
+                          <div className="flex flex-col items-start justify-between gap-3 border-t border-[#DAD6CD] bg-[#F3F1EC] px-5 py-4 text-xs text-[#6B6F76] sm:flex-row sm:items-center sm:px-7">
+                            <span>{item.footerNote}</span>
+                            <Link
+                              href="/console"
+                              className="mono inline-flex shrink-0 items-center gap-1 font-semibold text-[#3A4FD1] hover:underline"
+                            >
+                              Try this in Console <Play className="h-3 w-3" />
+                            </Link>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               </div>
