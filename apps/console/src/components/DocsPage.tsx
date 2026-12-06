@@ -30,6 +30,9 @@ type DocPageId =
 type SimKey = 'safe' | 'trap' | 'stepup' | 'kill';
 type McpPresetKey = 'filesystem' | 'browser' | 'postgres' | 'custom';
 type ApiKey = 'create' | 'task' | 'fetch' | 'tasks' | 'approve' | 'kill' | 'audit';
+type FirewallCaseKey = 'valid' | 'bad_payto' | 'bad_hash' | 'redirect';
+type TaskStepKey = 'executing' | 'settled' | 'pending' | 'denied' | 'cancelled';
+type SdkTabKey = 'task' | 'fetch' | 'errors';
 
 interface DocPageMeta {
   id: DocPageId;
@@ -146,7 +149,7 @@ const SIM_SCENARIOS: Record<
     taskStatus: 'TRIPPED',
     tone: 'crimson',
     verdict:
-      'A malicious webpage attempted to redirect payment to an unverified address. Fuse blocks execution before signing, logs 0.00 CCD spent, and trips the contract on Concordium.',
+      'A malicious webpage attempted to redirect payment to an unverified address. Fuse blocks execution before signing, logs 0.00 CCD spent, and trips <13230, 0>.',
     headers: [
       'X-Fuse-Outcome: TRIPPED',
       'Reason-Code: COUNTERPARTY_UNVERIFIED',
@@ -186,6 +189,139 @@ const SIM_SCENARIOS: Record<
     explorerLabel: 'Inspect Testnet kill_fuse',
     explorerUrl:
       'https://ccdexplorer.io/testnet/transaction/ce84dcce1875a4c50b4b41124ce478fdf3983d9a7965bd3af0cc1a7b5518eedf',
+  },
+};
+
+const FIREWALL_CASES: Record<
+  FirewallCaseKey,
+  {
+    label: string;
+    verdict: 'VERIFIED' | 'TRIPPED' | 'BLOCKED';
+    tone: 'sage' | 'crimson' | 'amber';
+    summary: string;
+    trace: string;
+  }
+> = {
+  valid: {
+    label: 'Verified Seller',
+    verdict: 'VERIFIED',
+    tone: 'sage',
+    summary: 'Token active, quote.payTo matches on-chain agent_wallet, and agent_uri SHA-256 hash matches.',
+    trace: `{
+  "agentToken": "12802,0:1",
+  "registryStatus": "active",
+  "payToMatch": true,
+  "agentUriSha256Match": true,
+  "verdict": "PASS -> proceed to settle"
+}`,
+  },
+  bad_payto: {
+    label: 'Spoofed PayTo',
+    verdict: 'TRIPPED',
+    tone: 'crimson',
+    summary: '402 quote requested payment to an attacker address instead of the registered agent_wallet.',
+    trace: `{
+  "agentToken": "12802,0:1",
+  "quotePayTo": "4xAttackerWallet...",
+  "registryWallet": "3PtmD...L1GB",
+  "verdict": "TRIP_FUSE (COUNTERPARTY_WALLET_MISMATCH)"
+}`,
+  },
+  bad_hash: {
+    label: 'Tampered Card',
+    verdict: 'TRIPPED',
+    tone: 'crimson',
+    summary: 'Hosted agent card JSON changed off-chain and no longer matches on-chain agent_uri_hash.',
+    trace: `{
+  "agentToken": "12802,0:1",
+  "expectedSha256": "9c11a4f8...",
+  "actualSha256": "00ff81e2...",
+  "verdict": "TRIP_FUSE (CARD_HASH_MISMATCH)"
+}`,
+  },
+  redirect: {
+    label: '3xx Redirect Trap',
+    verdict: 'BLOCKED',
+    tone: 'amber',
+    summary: 'Allowlisted host attempted a 302 redirect to an external unapproved domain.',
+    trace: `{
+  "initialOrigin": "https://app.fuse.rent",
+  "redirectLocation": "https://evil-drainer.example/pay",
+  "redirectPolicy": "manual",
+  "verdict": "HTTP 403 BLOCKED_REDIRECT_ORIGIN"
+}`,
+  },
+};
+
+const TASK_STEPS: Record<
+  TaskStepKey,
+  {
+    label: string;
+    status: string;
+    tone: 'sage' | 'crimson' | 'amber';
+    explanation: string;
+    payload: string;
+  }
+> = {
+  executing: {
+    label: '01 · Claimed & Active',
+    status: 'EXECUTING',
+    tone: 'sage',
+    explanation: 'Task row created atomically, on-chain <13230, 0> queried as Active, and budget slot reserved.',
+    payload: `{
+  "taskId": "task_intel_001",
+  "status": "EXECUTING",
+  "reservedMicroCcd": "10000",
+  "onChainState": "Active"
+}`,
+  },
+  settled: {
+    label: '02 · Settled (Free / Paid)',
+    status: 'SETTLED',
+    tone: 'sage',
+    explanation: 'Either free 200 OK resolved cleanly (0 CCD spent) or verified x402 payment settled & anchored.',
+    payload: `{
+  "taskId": "task_intel_001",
+  "status": "SETTLED",
+  "spentMicroCcd": "10000",
+  "txHash": "714a5845...cdb6"
+}`,
+  },
+  pending: {
+    label: '03 · Paused for Human',
+    status: 'PENDING',
+    tone: 'amber',
+    explanation: 'Price exceeded stepUpThresholdAmount. Reservation released until operator approves & retries.',
+    payload: `{
+  "taskId": "task_intel_001",
+  "status": "PENDING",
+  "httpStatus": 202,
+  "approvalId": "apr_81a9f0c2"
+}`,
+  },
+  denied: {
+    label: '04 · Denied Retry Lock',
+    status: 'BLOCKED',
+    tone: 'crimson',
+    explanation: 'If operator clicks Deny on apr_81a9f0c2, retrying the same approvalId fails closed with HTTP 403.',
+    payload: `{
+  "taskId": "task_intel_001",
+  "status": "BLOCKED",
+  "httpStatus": 403,
+  "reasonCode": "STEP_UP_DENIED"
+}`,
+  },
+  cancelled: {
+    label: '05 · Killed On-Chain',
+    status: 'CANCELLED',
+    tone: 'crimson',
+    explanation: 'Operator kill_fuse cancels every PENDING or EXECUTING task immediately and blocks further calls.',
+    payload: `{
+  "taskId": "task_intel_001",
+  "status": "CANCELLED",
+  "onChainState": "Killed",
+  "killTxHash": "ce84dcce...eedf"
+}`,
   },
 };
 
@@ -389,10 +525,20 @@ export function DocsPage() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  // Interactive page workbenches
   const [simKey, setSimKey] = useState<SimKey>('safe');
+  const [policyMaxTx, setPolicyMaxTx] = useState(0.05);
+  const [policyBudget, setPolicyBudget] = useState(0.25);
+  const [policyStepUp, setPolicyStepUp] = useState(0.02);
+  const [policyStrictOrigin, setPolicyStrictOrigin] = useState(false);
+  const [firewallCase, setFirewallCase] = useState<FirewallCaseKey>('valid');
+  const [taskStep, setTaskStep] = useState<TaskStepKey>('executing');
   const [mcpPreset, setMcpPreset] = useState<McpPresetKey>('filesystem');
+  const [mcpCodeTab, setMcpCodeTab] = useState<'cli' | 'claude'>('cli');
   const [customFuseId, setCustomFuseId] = useState('');
   const [customApiKey, setCustomApiKey] = useState('');
+  const [sdkTab, setSdkTab] = useState<SdkTabKey>('task');
   const [apiTab, setApiTab] = useState<ApiKey>('task');
 
   useEffect(() => {
@@ -432,6 +578,8 @@ export function DocsPage() {
   const nextPage = currentIdx < DOC_PAGES.length - 1 ? DOC_PAGES[currentIdx + 1] : null;
 
   const sim = SIM_SCENARIOS[simKey];
+  const fw = FIREWALL_CASES[firewallCase];
+  const ts = TASK_STEPS[taskStep];
   const preset = MCP_PRESETS[mcpPreset];
   const fuseIdVal = customFuseId.trim() || 'YOUR_GUARD_ID';
   const apiKeyVal = customApiKey.trim() || 'fuse_sk_YOUR_KEY';
@@ -456,21 +604,79 @@ export function DocsPage() {
     2,
   );
 
-  const policyExample = JSON.stringify(
+  const livePolicyJson = JSON.stringify(
     {
       agentTokenAddress: '12802,0:1',
       asset: 'CCD',
-      maxPerTxAmount: '50000',
-      maxTotalAmount: '250000',
-      stepUpThresholdAmount: '20000',
+      maxPerTxAmount: String(Math.round(policyMaxTx * 1_000_000)),
+      maxTotalAmount: String(Math.round(policyBudget * 1_000_000)),
+      stepUpThresholdAmount:
+        policyStepUp > 0 ? String(Math.round(policyStepUp * 1_000_000)) : null,
       velocityLimit: { maxTxCount: 5, windowSec: 60 },
       allowedOrigins: ['https://app.fuse.rent'],
       requireCounterpartyVerification: true,
-      tripOnScopeViolation: false,
+      tripOnScopeViolation: policyStrictOrigin,
     },
     null,
     2,
   );
+
+  const sdkSnippets: Record<SdkTabKey, { label: string; code: string }> = {
+    task: {
+      label: 'FuseClient.executeTask()',
+      code: `import { FuseClient } from 'fuse';
+
+const fuse = new FuseClient({
+  proxyUrl: 'https://app.fuse.rent',
+  fuseId: '${fuseIdVal}',
+  apiKey: '${apiKeyVal}',
+});
+
+const result = await fuse.executeTask({
+  taskId: 'task_intel_001',
+  url: 'https://app.fuse.rent/api/x402/agent-intel/12802,0:1',
+  method: 'GET',
+});
+
+console.log(result.fuseOutcome, result.settlement?.txHash);`,
+    },
+    fetch: {
+      label: 'createFuseFetch() Drop-in',
+      code: `import { FuseClient, createFuseFetch } from 'fuse';
+
+const fuse = new FuseClient({
+  proxyUrl: 'https://app.fuse.rent',
+  fuseId: '${fuseIdVal}',
+  apiKey: '${apiKeyVal}',
+});
+
+// Drop-in replacement for global fetch()
+const guardedFetch = createFuseFetch(fuse);
+
+const res = await guardedFetch(
+  'https://app.fuse.rent/api/x402/agent-intel/12802,0:1'
+);`,
+    },
+    errors: {
+      label: 'Handling 202 & 403 Outcomes',
+      code: `const res = await fuse.executeTask({
+  taskId: 'task_high_value',
+  url: 'https://app.fuse.rent/api/x402/agent-intel/12802,0:1?amount=40000',
+});
+
+if (res.fuseOutcome === 'PENDING_HUMAN_APPROVAL') {
+  // Paused in Console -> Approvals tab until operator signs
+  console.log('Waiting for approval:', res.approvalId);
+}
+
+// Once approved by human wallet, retry once with approvalId:
+await fuse.executeTask({
+  taskId: 'task_high_value',
+  url: 'https://app.fuse.rent/api/x402/agent-intel/12802,0:1?amount=40000',
+  approvalId: res.approvalId,
+});`,
+    },
+  };
 
   const api = API_ENDPOINTS[apiTab];
 
@@ -488,7 +694,6 @@ export function DocsPage() {
       {/* DOCKED LEFT SIDEBAR (Desktop) */}
       <aside className="sticky top-0 z-30 hidden h-screen w-64 shrink-0 flex-col justify-between border-r border-[#DAD6CD] bg-[#FFFFFF]/95 backdrop-blur-sm md:flex">
         <div className="flex min-h-0 flex-1 flex-col">
-          {/* Brand Header */}
           <div className="flex h-14 shrink-0 items-center justify-between border-b border-[#DAD6CD] px-4">
             <button
               type="button"
@@ -503,7 +708,6 @@ export function DocsPage() {
             </span>
           </div>
 
-          {/* Search */}
           <div className="shrink-0 border-b border-[#DAD6CD] p-3">
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#6B6F76]" />
@@ -517,7 +721,6 @@ export function DocsPage() {
             </div>
           </div>
 
-          {/* Grouped Multi-Page Nav */}
           <nav className="flex-1 space-y-4 overflow-y-auto p-3">
             {GROUP_ORDER.map((groupName) => {
               const items = visiblePages.filter((p) => p.group === groupName);
@@ -556,7 +759,6 @@ export function DocsPage() {
           </nav>
         </div>
 
-        {/* Sidebar Footer */}
         <div className="shrink-0 space-y-2 border-t border-[#DAD6CD] p-3 text-xs text-[#6B6F76]">
           <a
             href="https://ccdexplorer.io/testnet/contract/13230/0"
@@ -632,9 +834,8 @@ export function DocsPage() {
         </div>
       )}
 
-      {/* MAIN WORKSPACE */}
+      {/* FULL-WIDTH MAIN WORKSPACE */}
       <div className="relative z-10 flex min-w-0 flex-1 flex-col">
-        {/* Top Header */}
         <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between border-b border-[#DAD6CD] bg-[#F3F1EC]/90 px-4 backdrop-blur-sm sm:px-8">
           <div className="flex min-w-0 items-center gap-2.5">
             <button
@@ -671,211 +872,210 @@ export function DocsPage() {
           </div>
         </header>
 
-        {/* PAGE BODY */}
-        <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-8 sm:py-10">
-          <div key={activePage} className="animate-panel-enter space-y-6">
-            {/* ========== PAGE 1: OVERVIEW ========== */}
+        {/* EDGE-TO-EDGE FULL-WIDTH WORKSPACE */}
+        <main className="w-full flex-1 p-5 sm:p-6 lg:p-8">
+          <div key={activePage} className="animate-panel-enter space-y-5">
+            {/* ========== PAGE 1: OVERVIEW (12-COL SPLIT WORKSPACE) ========== */}
             {activePage === 'overview' && (
               <>
-                <div className="corner-ticks border border-[#1F1E1C] bg-white shadow-[3px_3px_0px_#3A4FD1]">
-                  <div className="corner-ticks-bottom p-6 sm:p-8">
-                    <span className="mono inline-block bg-[#E4EBFE] px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-[#3A4FD1]">
-                      GETTING STARTED · OVERVIEW
-                    </span>
-                    <h1 className="font-display mt-4 text-3xl leading-[1.12] font-medium tracking-[-0.035em] sm:text-4xl">
-                      Cryptographic circuit breakers for AI agents.
-                    </h1>
-                    <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#6B6F76] sm:text-base">
-                      Fuse keeps private keys completely outside AI prompts and runtimes. Agents only
-                      hold a scoped Bearer token (<code className="mono bg-[#FBF6ED] px-1.5 py-0.5 text-xs text-[#1F1E1C]">fuse_sk_...</code>).
-                      Every request passes through a deterministic 5-stage proxy checked against
-                      Concordium contract <code className="mono bg-[#FBF6ED] px-1.5 py-0.5 text-xs text-[#1F1E1C]">&lt;13230, 0&gt;</code> and CIS-8004 identity records.
-                    </p>
+                <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                  {/* Left 7 Cols: Architecture + 5-Stage Pipeline */}
+                  <div className="corner-ticks flex flex-col justify-between border border-[#1F1E1C] bg-white p-6 shadow-[3px_3px_0px_#3A4FD1] lg:col-span-7">
+                    <div className="corner-ticks-bottom">
+                      <span className="mono inline-block bg-[#E4EBFE] px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-[#3A4FD1]">
+                        GETTING STARTED · OVERVIEW
+                      </span>
+                      <h1 className="font-display mt-3 text-3xl leading-[1.1] font-medium tracking-[-0.035em]">
+                        Cryptographic circuit breakers for AI agents.
+                      </h1>
+                      <p className="mt-2.5 text-sm leading-relaxed text-[#6B6F76]">
+                        Fuse keeps private keys outside LLM prompts. Agents only hold a scoped token (<code className="mono bg-[#FBF6ED] px-1.5 py-0.5 text-xs text-[#1F1E1C]">fuse_sk_...</code>). Every request runs through 5 deterministic gates checked against Concordium <code className="mono bg-[#FBF6ED] px-1.5 py-0.5 text-xs text-[#1F1E1C]">&lt;13230, 0&gt;</code> and CIS-8004 identity records.
+                      </p>
 
-                    <div className="mt-6 grid grid-cols-1 gap-px border border-[#DAD6CD] bg-[#DAD6CD] sm:grid-cols-5">
-                      {[
-                        ['01 · AGENT', 'Calls HTTP / MCP with fuse_sk_ key'],
-                        ['02 · CHAIN', 'Checks <13230, 0> is ACTIVE'],
-                        ['03 · LIMITS', 'Enforces cap, budget & rate'],
-                        ['04 · SELLER', 'Verifies CIS-8004 + SHA-256 card'],
-                        ['05 · SETTLE', 'Sponsors tx + chains Art. 12 log'],
-                      ].map(([stage, desc]) => (
-                        <div key={stage} className="bg-[#FBF6ED] p-3.5">
-                          <div className="mono text-[10px] font-bold text-[#3A4FD1]">{stage}</div>
-                          <p className="mt-1 text-xs leading-snug text-[#54524E]">{desc}</p>
-                        </div>
-                      ))}
+                      <div className="mt-5 grid grid-cols-1 gap-px border border-[#DAD6CD] bg-[#DAD6CD] sm:grid-cols-5">
+                        {[
+                          ['01 · AGENT', 'Calls HTTP / MCP with fuse_sk_'],
+                          ['02 · CHAIN', 'Checks <13230, 0> ACTIVE'],
+                          ['03 · LIMITS', 'Enforces cap, budget & rate'],
+                          ['04 · SELLER', 'Verifies CIS-8004 + SHA-256'],
+                          ['05 · SETTLE', 'Sponsors tx + Art. 12 log'],
+                        ].map(([stage, desc]) => (
+                          <div key={stage} className="bg-[#FBF6ED] p-3">
+                            <div className="mono text-[10px] font-bold text-[#3A4FD1]">{stage}</div>
+                            <p className="mt-1 text-xs leading-snug text-[#54524E]">{desc}</p>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                {/* Threat Model */}
-                <div className="border border-[#DAD6CD] bg-white p-6">
-                  <h2 className="font-display text-lg font-semibold">Threat Model</h2>
-                  <div className="mt-4 overflow-x-auto border border-[#DAD6CD]">
-                    <table className="w-full text-left text-xs">
-                      <thead className="mono border-b border-[#DAD6CD] bg-[#FBF6ED] text-[10px] font-bold uppercase tracking-wider text-[#6B6F76]">
-                        <tr>
-                          <th className="px-4 py-2.5">Threat</th>
-                          <th className="px-4 py-2.5">What Fuse Enforces</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#DAD6CD]">
-                        {[
-                          [
-                            'Prompt Injection Drain',
-                            'Fails CIS-8004 counterparty verification and trips <13230, 0> with 0 CCD spent.',
-                          ],
-                          [
-                            'Runaway Retry Loop',
-                            'Sliding velocity window (maxTxCount / windowSec) and total budget ceiling block excess calls.',
-                          ],
-                          [
-                            'Key Extraction from Context',
-                            'Agent never has access to wallet mnemonics or signing keys — only a revocable proxy token.',
-                          ],
-                          [
-                            'Open Redirect Origin Spoof',
-                            'Manual redirect inspection rejects 3xx redirects leaving allowlisted origins.',
-                          ],
-                        ].map(([t, e]) => (
-                          <tr key={t}>
-                            <td className="px-4 py-2.5 font-semibold text-[#1F1E1C]">{t}</td>
-                            <td className="px-4 py-2.5 text-[#54524E]">{e}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                {/* Interactive Simulator */}
-                <div className="border border-[#DAD6CD] bg-white p-6">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
+                  {/* Right 5 Cols: Interactive Simulator */}
+                  <div className="flex flex-col justify-between border border-[#DAD6CD] bg-white p-6 lg:col-span-5">
                     <div>
                       <span className="mono text-[10px] font-bold uppercase tracking-widest text-[#3A4FD1]">
                         INTERACTIVE SIMULATOR
                       </span>
                       <h2 className="font-display mt-1 text-lg font-semibold">
-                        Trace proxy outcomes
+                        Trace live proxy outcomes
                       </h2>
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        {(Object.keys(SIM_SCENARIOS) as SimKey[]).map((k) => (
+                          <button
+                            key={k}
+                            type="button"
+                            onClick={() => setSimKey(k)}
+                            className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                              simKey === k
+                                ? 'border-[#1F1E1C] bg-[#1F1E1C] text-white'
+                                : 'border-[#DAD6CD] bg-[#FBF6ED] text-[#1F1E1C] hover:border-[#3A4FD1]'
+                            }`}
+                          >
+                            {SIM_SCENARIOS[k].label}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div key={simKey} className="animate-panel-enter mt-4 border border-[#DAD6CD] bg-[#FBF6ED] p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DAD6CD] pb-2.5">
+                          <span
+                            className={`mono px-2 py-0.5 text-[10px] font-bold uppercase ${
+                              sim.tone === 'sage'
+                                ? 'bg-[#DEF2DB] text-[#2E402C]'
+                                : sim.tone === 'amber'
+                                  ? 'bg-[#FFE7C7] text-[#6F4A03]'
+                                  : 'bg-[#FFE4E1] text-[#C23B3B]'
+                            }`}
+                          >
+                            {sim.http} · {sim.outcome}
+                          </span>
+                          <span className="mono text-[10px] font-semibold text-[#54524E]">
+                            Task: {sim.taskStatus}
+                          </span>
+                        </div>
+                        <p className="mt-2.5 text-xs leading-relaxed text-[#1F1E1C]">{sim.verdict}</p>
+                        <div className="mono mt-3 space-y-1 bg-[#1F1E1C] p-3 text-[11px] text-[#F3F1EC]">
+                          {sim.headers.map((h) => (
+                            <div key={h}>{h}</div>
+                          ))}
+                        </div>
+                      </div>
                     </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {(Object.keys(SIM_SCENARIOS) as SimKey[]).map((k) => (
-                        <button
-                          key={k}
-                          type="button"
-                          onClick={() => setSimKey(k)}
-                          className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
-                            simKey === k
-                              ? 'border-[#1F1E1C] bg-[#1F1E1C] text-white'
-                              : 'border-[#DAD6CD] bg-[#FBF6ED] text-[#1F1E1C] hover:border-[#3A4FD1]'
-                          }`}
-                        >
-                          {SIM_SCENARIOS[k].label}
-                        </button>
-                      ))}
+
+                    {sim.explorerUrl && (
+                      <a
+                        href={sim.explorerUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mono mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#3A4FD1] hover:underline"
+                      >
+                        {sim.explorerLabel}
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    )}
+                  </div>
+                </div>
+
+                {/* Bottom Row: Threat Model + Architecture Card */}
+                <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                  <div className="border border-[#DAD6CD] bg-white p-6 lg:col-span-8">
+                    <h2 className="font-display text-lg font-semibold">Threat Model &amp; Defenses</h2>
+                    <div className="mt-3 overflow-x-auto border border-[#DAD6CD]">
+                      <table className="w-full text-left text-xs">
+                        <thead className="mono border-b border-[#DAD6CD] bg-[#FBF6ED] text-[10px] font-bold uppercase tracking-wider text-[#6B6F76]">
+                          <tr>
+                            <th className="px-4 py-2.5">Threat</th>
+                            <th className="px-4 py-2.5">What Fuse Enforces</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#DAD6CD]">
+                          {[
+                            ['Prompt Injection Drain', 'Fails CIS-8004 verification and trips <13230, 0> with 0 CCD lost.'],
+                            ['Runaway Retry Loop', 'Sliding velocity cap + total budget ceiling halt excess iterations.'],
+                            ['Key Exfiltration', 'Agent only holds a revocable fuse_sk_ token — zero signing keys in env.'],
+                            ['Open Redirect Spoof', 'Manual redirect check rejects 3xx hops to unapproved domains.'],
+                          ].map(([t, e]) => (
+                            <tr key={t}>
+                              <td className="px-4 py-2.5 font-semibold text-[#1F1E1C]">{t}</td>
+                              <td className="px-4 py-2.5 text-[#54524E]">{e}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
                   </div>
 
-                  <div key={simKey} className="animate-panel-enter mt-4 border border-[#DAD6CD] bg-[#FBF6ED] p-5">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DAD6CD] pb-3">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={`mono px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                            sim.tone === 'sage'
-                              ? 'bg-[#DEF2DB] text-[#2E402C]'
-                              : sim.tone === 'amber'
-                                ? 'bg-[#FFE7C7] text-[#6F4A03]'
-                                : 'bg-[#FFE4E1] text-[#C23B3B]'
-                          }`}
-                        >
-                          {sim.http} · {sim.outcome}
-                        </span>
-                        <span className="mono border border-[#DAD6CD] bg-white px-2.5 py-0.5 text-[10px] font-semibold">
-                          Task: {sim.taskStatus}
-                        </span>
-                      </div>
-                      {sim.explorerUrl && (
-                        <a
-                          href={sim.explorerUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="mono inline-flex items-center gap-1 text-xs font-semibold text-[#3A4FD1] hover:underline"
-                        >
-                          {sim.explorerLabel}
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
-                      )}
+                  <div className="relative flex min-h-[220px] flex-col justify-between overflow-hidden bg-[#1F1E1C] p-6 text-[#F3F1EC] lg:col-span-4">
+                    <img
+                      src="/art/athena-guard.webp"
+                      alt="Fuse architecture"
+                      loading="lazy"
+                      decoding="async"
+                      className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-40"
+                    />
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#1F1E1C] via-[#1F1E1C]/50 to-transparent" />
+                    <div className="relative z-10 flex items-center justify-between">
+                      <span className="mono border border-white/25 bg-[#1F1E1C]/85 px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest">
+                        CONCORDIUM TESTNET
+                      </span>
+                      <span className="mono text-xs text-white/80">&lt;13230, 0&gt;</span>
                     </div>
-                    <p className="mt-3 text-sm text-[#1F1E1C]">{sim.verdict}</p>
-                    <div className="mono mt-3 space-y-1 bg-[#1F1E1C] p-3.5 text-xs text-[#F3F1EC]">
-                      {sim.headers.map((h) => (
-                        <div key={h}>{h}</div>
-                      ))}
+                    <div className="relative z-10 border border-white/20 bg-[#1F1E1C]/90 p-4">
+                      <div className="mono text-[10px] font-bold uppercase tracking-wider text-white/70">
+                        NON-CUSTODIAL CONTRACT
+                      </div>
+                      <p className="font-display mt-1 text-base font-medium text-white">
+                        Contract holds zero funds — pure state machine &amp; Art. 12 anchor.
+                      </p>
                     </div>
                   </div>
                 </div>
               </>
             )}
 
-            {/* ========== PAGE 2: QUICKSTART ========== */}
+            {/* ========== PAGE 2: QUICKSTART (12-COL SPLIT) ========== */}
             {activePage === 'quickstart' && (
-              <>
-                <div className="border border-[#DAD6CD] bg-white p-6 sm:p-8">
-                  <span className="mono inline-block bg-[#E4EBFE] px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-[#3A4FD1]">
-                    GETTING STARTED · QUICKSTART
-                  </span>
-                  <h1 className="font-display mt-4 text-3xl font-medium tracking-[-0.03em]">
-                    Protect any AI agent in 3 steps
-                  </h1>
-                  <p className="mt-2 max-w-2xl text-sm text-[#6B6F76]">
-                    Deploy a spending guard without changing your LLM prompts or exposing Concordium private keys.
-                  </p>
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                <div className="space-y-5 border border-[#DAD6CD] bg-white p-6 lg:col-span-7">
+                  <div>
+                    <span className="mono inline-block bg-[#E4EBFE] px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-[#3A4FD1]">
+                      GETTING STARTED · QUICKSTART
+                    </span>
+                    <h1 className="font-display mt-3 text-3xl font-medium tracking-[-0.03em]">
+                      Protect any AI agent in 3 steps
+                    </h1>
+                    <p className="mt-1.5 text-sm text-[#6B6F76]">
+                      Add spending rules, scam verification, and an emergency stop button without modifying prompts.
+                    </p>
+                  </div>
 
-                  <div className="mt-6 grid grid-cols-1 gap-px border border-[#DAD6CD] bg-[#DAD6CD] sm:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-px border border-[#DAD6CD] bg-[#DAD6CD] sm:grid-cols-3">
                     {[
-                      ['STEP 01', 'Create a Guard', 'Open /console, set per-tx & total CCD sliders, sign once, and copy your fuse_sk_... key.'],
-                      ['STEP 02', 'Wrap or Integrate', 'Run npx fuse wrap around any MCP server, or call fuse.executeTask() in TypeScript.'],
-                      ['STEP 03', 'Supervise Live', 'Approve big spends in Approvals, verify hashes, or freeze everything via Emergency Stop.'],
+                      ['STEP 01', 'Create Guard', 'Set per-tx & total CCD sliders in /console and copy your fuse_sk_ key.'],
+                      ['STEP 02', 'Wrap or Call', 'Wrap Claude/Cursor via npx fuse wrap, or call fuse.executeTask().'],
+                      ['STEP 03', 'Stay in Control', 'Approve big spends or click Emergency Stop to lock <13230, 0>.'],
                     ].map(([step, title, desc]) => (
-                      <div key={step} className="bg-[#FBF6ED] p-5">
+                      <div key={step} className="bg-[#FBF6ED] p-4">
                         <div className="mono text-[10px] font-bold text-[#3A4FD1]">{step}</div>
-                        <h2 className="font-display mt-1.5 text-base font-semibold">{title}</h2>
-                        <p className="mt-1.5 text-xs leading-relaxed text-[#54524E]">{desc}</p>
+                        <h2 className="font-display mt-1 text-sm font-semibold">{title}</h2>
+                        <p className="mt-1 text-xs leading-relaxed text-[#54524E]">{desc}</p>
                       </div>
                     ))}
                   </div>
 
-                  <div className="mt-6 flex items-center justify-between gap-3 border border-[#1F1E1C] bg-[#1F1E1C] px-5 py-3.5 text-[#F3F1EC]">
-                    <code className="mono text-xs sm:text-sm">npm install fuse</code>
-                    <button
-                      type="button"
-                      onClick={() => copy('install', 'npm install fuse')}
-                      className="mono inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1 text-[11px] font-semibold text-[#1F1E1C] hover:bg-[#E4EBFE]"
-                    >
-                      {copiedKey === 'install' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                      {copiedKey === 'install' ? 'Copied' : 'Copy'}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="border border-[#DAD6CD] bg-white p-6">
-                  <h2 className="font-display text-lg font-semibold">Environment Variables</h2>
-                  <div className="mt-4 overflow-x-auto border border-[#DAD6CD]">
+                  <div className="overflow-x-auto border border-[#DAD6CD]">
                     <table className="w-full text-left text-xs">
                       <thead className="mono border-b border-[#DAD6CD] bg-[#FBF6ED] text-[10px] font-bold uppercase tracking-wider text-[#6B6F76]">
                         <tr>
-                          <th className="px-4 py-2.5">Variable</th>
-                          <th className="px-4 py-2.5">Example</th>
+                          <th className="px-4 py-2.5">Env Variable</th>
+                          <th className="px-4 py-2.5">Value</th>
                           <th className="px-4 py-2.5">Purpose</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#DAD6CD]">
                         {[
-                          ['FUSE_PROXY_URL', 'https://app.fuse.rent', 'Policy proxy and custody signer URL'],
+                          ['FUSE_PROXY_URL', 'https://app.fuse.rent', 'Policy proxy and custody signer endpoint'],
                           ['FUSE_ID', '0x91ab...', 'On-chain Fuse identifier on <13230, 0>'],
-                          ['FUSE_API_KEY', 'fuse_sk_...', 'Scoped bearer key with zero key custody'],
+                          ['FUSE_API_KEY', 'fuse_sk_...', 'Scoped bearer key with zero wallet custody'],
                         ].map(([v, ex, role]) => (
                           <tr key={v}>
                             <td className="mono px-4 py-2.5 font-bold text-[#1F1E1C]">{v}</td>
@@ -887,24 +1087,73 @@ export function DocsPage() {
                     </table>
                   </div>
                 </div>
-              </>
+
+                <div className="flex flex-col justify-between border border-[#1F1E1C] bg-[#1F1E1C] p-6 text-[#F3F1EC] shadow-[3px_3px_0px_#3A4FD1] lg:col-span-5">
+                  <div>
+                    <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                      <span className="mono text-xs text-white/60">1. Install Package</span>
+                      <button
+                        type="button"
+                        onClick={() => copy('install', 'npm install fuse')}
+                        className="mono inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[10px] font-bold text-[#1F1E1C]"
+                      >
+                        {copiedKey === 'install' ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                        {copiedKey === 'install' ? 'Copied' : 'Copy'}
+                      </button>
+                    </div>
+                    <pre className="mono mt-3 text-sm text-[#F3F1EC]">npm install fuse</pre>
+
+                    <div className="mt-6 flex items-center justify-between border-b border-white/10 pb-3">
+                      <span className="mono text-xs text-white/60">2. Export Env &amp; Run</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          copy(
+                            'qsEnv',
+                            'export FUSE_PROXY_URL=https://app.fuse.rent\nexport FUSE_ID=YOUR_GUARD_ID\nexport FUSE_API_KEY=fuse_sk_YOUR_KEY\nnpx fuse wrap -- npx -y @playwright/mcp@latest',
+                          )
+                        }
+                        className="mono inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[10px] font-bold text-[#1F1E1C]"
+                      >
+                        {copiedKey === 'qsEnv' ? 'Copied!' : 'Copy'}
+                      </button>
+                    </div>
+                    <pre className="mono mt-3 overflow-x-auto text-xs leading-relaxed text-[#F3F1EC]">{`export FUSE_PROXY_URL=https://app.fuse.rent
+export FUSE_ID=YOUR_GUARD_ID
+export FUSE_API_KEY=fuse_sk_YOUR_KEY
+
+npx fuse wrap -- npx -y @playwright/mcp@latest`}</pre>
+                  </div>
+
+                  <div className="mt-6 border-t border-white/10 pt-4">
+                    <Link
+                      href="/console"
+                      className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full bg-[#3A4FD1] px-5 text-xs font-semibold text-white transition-colors hover:bg-white hover:text-[#1F1E1C]"
+                    >
+                      Open Console to Generate Keys
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+                </div>
+              </div>
             )}
 
-            {/* ========== PAGE 3: POLICY & SPEND CAPS ========== */}
+            {/* ========== PAGE 3: POLICY & SPEND CAPS (12-COL SPLIT + INTERACTIVE JSON BUILDER) ========== */}
             {activePage === 'policy' && (
-              <>
-                <div className="border border-[#DAD6CD] bg-white p-6 sm:p-8">
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                {/* Left 7 Cols: Policy Schema Table */}
+                <div className="border border-[#DAD6CD] bg-white p-6 lg:col-span-7">
                   <span className="mono inline-block bg-[#E4EBFE] px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-[#3A4FD1]">
                     CORE SECURITY · POLICY ENGINE
                   </span>
-                  <h1 className="font-display mt-4 text-3xl font-medium tracking-[-0.03em]">
+                  <h1 className="font-display mt-3 text-3xl font-medium tracking-[-0.03em]">
                     Policy Schema &amp; Spend Caps
                   </h1>
-                  <p className="mt-2 max-w-2xl text-sm text-[#6B6F76]">
-                    Every policy amount uses exact BigInt micro-units (<code className="mono bg-[#FBF6ED] px-1.5 py-0.5 text-xs text-[#1F1E1C]">1 CCD = 1,000,000 microCCD</code>) so floating-point precision drift is impossible.
+                  <p className="mt-2 text-sm text-[#6B6F76]">
+                    Every amount uses exact integer micro-units (<code className="mono bg-[#FBF6ED] px-1.5 py-0.5 text-xs text-[#1F1E1C]">1 CCD = 1,000,000 microCCD</code>) so floating-point precision drift cannot bypass a cap.
                   </p>
 
-                  <div className="mt-6 overflow-x-auto border border-[#DAD6CD]">
+                  <div className="mt-5 overflow-x-auto border border-[#DAD6CD]">
                     <table className="w-full text-left text-xs">
                       <thead className="mono border-b border-[#DAD6CD] bg-[#FBF6ED] text-[10px] font-bold uppercase tracking-wider text-[#6B6F76]">
                         <tr>
@@ -916,13 +1165,13 @@ export function DocsPage() {
                       <tbody className="divide-y divide-[#DAD6CD]">
                         {[
                           ['agentTokenAddress', 'string', 'Bound CIS-8004 identity token (e.g. 12802,0:1)'],
-                          ['maxPerTxAmount', 'string (BigInt)', 'Ceiling per individual payment; larger quotes trip the fuse'],
-                          ['maxTotalAmount', 'string (BigInt)', 'Cumulative ceiling including settled + reserved tasks'],
-                          ['stepUpThresholdAmount', 'string | null', 'Requires wallet approval above this amount (returns 202)'],
-                          ['velocityLimit', '{ maxTxCount, windowSec }', 'Sliding window rate cap blocking runaway retry loops'],
-                          ['allowedOrigins', 'string[]', 'Strict destination HTTP origins permitted for proxy calls'],
-                          ['requireCounterpartyVerification', 'boolean', 'Mandates live CIS-8004 seller check prior to payment'],
-                          ['tripOnScopeViolation', 'boolean', 'Automatically trips guard on out-of-scope domain attempts'],
+                          ['maxPerTxAmount', 'string (BigInt)', 'Ceiling per single payment; larger quotes trip the guard'],
+                          ['maxTotalAmount', 'string (BigInt)', 'Cumulative cap across settled + in-flight tasks'],
+                          ['stepUpThresholdAmount', 'string | null', 'Pauses above threshold with HTTP 202 awaiting signature'],
+                          ['velocityLimit', '{ maxTxCount, windowSec }', 'Sliding rate guard halting runaway loops'],
+                          ['allowedOrigins', 'string[]', 'Explicit destination HTTP origins allowed for calls'],
+                          ['requireCounterpartyVerification', 'boolean', 'Mandates live CIS-8004 seller verification before paying'],
+                          ['tripOnScopeViolation', 'boolean', 'Trips guard on-chain if agent calls an unknown origin'],
                         ].map(([f, t, r]) => (
                           <tr key={f}>
                             <td className="mono px-4 py-2.5 font-bold text-[#1F1E1C]">{f}</td>
@@ -935,122 +1184,315 @@ export function DocsPage() {
                   </div>
                 </div>
 
-                <div className="border border-[#1F1E1C] bg-[#1F1E1C] p-6 text-[#F3F1EC]">
-                  <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                    <span className="mono text-xs text-white/60">Sample FusePolicy JSON</span>
-                    <button
-                      type="button"
-                      onClick={() => copy('policyJson', policyExample)}
-                      className="mono inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[10px] font-bold text-[#1F1E1C]"
-                    >
-                      {copiedKey === 'policyJson' ? 'Copied!' : 'Copy'}
-                    </button>
-                  </div>
-                  <pre className="mono mt-3 overflow-x-auto text-xs leading-relaxed text-[#F3F1EC]">
-                    {policyExample}
-                  </pre>
-                </div>
-              </>
-            )}
+                {/* Right 5 Cols: Interactive Live Policy Builder */}
+                <div className="flex flex-col justify-between border border-[#1F1E1C] bg-white p-6 shadow-[3px_3px_0px_#3A4FD1] lg:col-span-5">
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <span className="mono text-[10px] font-bold uppercase tracking-widest text-[#3A4FD1]">
+                        LIVE POLICY BUILDER
+                      </span>
+                      <span className="mono text-[10px] text-[#6B6F76]">1 CCD = 1,000,000 micro</span>
+                    </div>
+                    <h2 className="font-display mt-1 text-lg font-semibold">
+                      Test cap conversions live
+                    </h2>
 
-            {/* ========== PAGE 4: CIS-8004 FIREWALL ========== */}
-            {activePage === 'firewall' && (
-              <>
-                <div className="border border-[#DAD6CD] bg-white p-6 sm:p-8">
-                  <span className="mono inline-block bg-[#E4EBFE] px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-[#3A4FD1]">
-                    CORE SECURITY · COUNTERPARTY FIREWALL
-                  </span>
-                  <h1 className="font-display mt-4 text-3xl font-medium tracking-[-0.03em]">
-                    CIS-8004 &amp; CIS-8 Counterparty Verification
-                  </h1>
-                  <p className="mt-2 max-w-2xl text-sm text-[#6B6F76]">
-                    When a seller returns <code className="mono bg-[#FBF6ED] px-1.5 py-0.5 text-xs text-[#1F1E1C]">HTTP 402 Payment Required</code> with <code className="mono bg-[#FBF6ED] px-1.5 py-0.5 text-xs text-[#1F1E1C]">@x402/concordium</code> requirements, Fuse validates the payee against Concordium&apos;s CIS-8004 Registry (<code className="mono bg-[#FBF6ED] px-1.5 py-0.5 text-xs text-[#1F1E1C]">&lt;12802, 0&gt;</code>) before signing anything.
-                  </p>
-
-                  <div className="mt-6 grid grid-cols-1 gap-px border border-[#DAD6CD] bg-[#DAD6CD] sm:grid-cols-5">
-                    {[
-                      ['01 · TOKEN', 'Extracts seller CIS-8004 token ID from response headers or quote'],
-                      ['02 · VIEW', 'Calls get_agent_info on Concordium Testnet registry'],
-                      ['03 · ACTIVE', 'Confirms seller agent is active and not suspended'],
-                      ['04 · WALLET', 'Asserts quote.payTo strictly matches on-chain agent_wallet'],
-                      ['05 · CARD HASH', 'Fetches agent_uri JSON and verifies SHA-256 matches hash'],
-                    ].map(([st, desc]) => (
-                      <div key={st} className="bg-[#FBF6ED] p-4">
-                        <div className="mono text-[10px] font-bold text-[#3A4FD1]">{st}</div>
-                        <p className="mt-1.5 text-xs leading-snug text-[#54524E]">{desc}</p>
+                    <div className="mt-4 space-y-3">
+                      <div className="border border-[#DAD6CD] bg-[#FBF6ED] p-3">
+                        <div className="flex items-center justify-between text-xs font-medium">
+                          <span>Max per payment</span>
+                          <span className="mono font-bold text-[#3A4FD1]">{policyMaxTx} CCD</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0.01}
+                          max={0.5}
+                          step={0.01}
+                          value={policyMaxTx}
+                          onChange={(e) => {
+                            const v = Number(e.target.value);
+                            setPolicyMaxTx(v);
+                            if (policyBudget < v) setPolicyBudget(v);
+                          }}
+                          className="mt-2 w-full accent-[#3A4FD1]"
+                        />
                       </div>
-                    ))}
+
+                      <div className="border border-[#DAD6CD] bg-[#FBF6ED] p-3">
+                        <div className="flex items-center justify-between text-xs font-medium">
+                          <span>Total budget cap</span>
+                          <span className="mono font-bold text-[#3A4FD1]">{policyBudget} CCD</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0.05}
+                          max={2}
+                          step={0.05}
+                          value={policyBudget}
+                          onChange={(e) => setPolicyBudget(Number(e.target.value))}
+                          className="mt-2 w-full accent-[#3A4FD1]"
+                        />
+                      </div>
+
+                      <div className="border border-[#DAD6CD] bg-[#FBF6ED] p-3">
+                        <div className="flex items-center justify-between text-xs font-medium">
+                          <span>Ask human above</span>
+                          <span className="mono font-bold text-[#3A4FD1]">
+                            {policyStepUp > 0 ? `${policyStepUp} CCD` : 'Off'}
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={0.2}
+                          step={0.005}
+                          value={policyStepUp}
+                          onChange={(e) => setPolicyStepUp(Number(e.target.value))}
+                          className="mt-2 w-full accent-[#3A4FD1]"
+                        />
+                      </div>
+
+                      <label className="flex items-center gap-2.5 border border-[#DAD6CD] bg-[#FBF6ED] p-3 text-xs">
+                        <input
+                          type="checkbox"
+                          checked={policyStrictOrigin}
+                          onChange={(e) => setPolicyStrictOrigin(e.target.checked)}
+                          className="h-4 w-4 accent-[#3A4FD1]"
+                        />
+                        <span>Trip contract on unapproved domain call</span>
+                      </label>
+                    </div>
                   </div>
-                </div>
 
-                <div className="border border-[#DAD6CD] bg-white p-6">
-                  <h2 className="font-display text-lg font-semibold">3xx Open-Redirect Guard</h2>
-                  <p className="mt-2 text-sm text-[#54524E]">
-                    All proxy fetches run with <code className="mono bg-[#FBF6ED] px-1.5 py-0.5 text-xs text-[#1F1E1C]">redirect: &apos;manual&apos;</code>. If an allowlisted website responds with a 3xx redirect pointing to an untrusted origin, Fuse terminates the request immediately as <code className="mono bg-[#FBF6ED] px-1.5 py-0.5 text-xs text-[#1F1E1C]">BLOCKED</code> (or trips on-chain when <code className="mono bg-[#FBF6ED] px-1.5 py-0.5 text-xs text-[#1F1E1C]">tripOnScopeViolation</code> is enabled).
-                  </p>
-                </div>
-              </>
-            )}
-
-            {/* ========== PAGE 5: TASK-SCOPED EXECUTION ========== */}
-            {activePage === 'tasks' && (
-              <div className="border border-[#DAD6CD] bg-white p-6 sm:p-8">
-                <span className="mono inline-block bg-[#E4EBFE] px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-[#3A4FD1]">
-                  CORE SECURITY · TASKS
-                </span>
-                <h1 className="font-display mt-4 text-3xl font-medium tracking-[-0.03em]">
-                  Task-Scoped Execution &amp; Budget Locking
-                </h1>
-                <p className="mt-2 max-w-2xl text-sm text-[#6B6F76]">
-                  Every call sent through <code className="mono bg-[#FBF6ED] px-1.5 py-0.5 text-xs text-[#1F1E1C]">POST /api/proxy/task</code> tracks an explicit lifecycle so concurrent agent requests cannot race past total budget limits.
-                </p>
-
-                <div className="mt-6 overflow-x-auto border border-[#DAD6CD]">
-                  <table className="w-full text-left text-xs">
-                    <thead className="mono border-b border-[#DAD6CD] bg-[#FBF6ED] text-[10px] font-bold uppercase tracking-wider text-[#6B6F76]">
-                      <tr>
-                        <th className="px-4 py-2.5">Task Status</th>
-                        <th className="px-4 py-2.5">When It Happens</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#DAD6CD]">
-                      {[
-                        ['EXECUTING', 'Task claimed and active state verified on Concordium <13230, 0>'],
-                        ['SETTLED', 'Upstream returned free 200 OK or verified x402 payment settled cleanly'],
-                        ['PENDING', 'Quote exceeded stepUpThresholdAmount (returns 202 with approvalId)'],
-                        ['BLOCKED', 'Origin allowlist or 3xx redirect check denied the call safely'],
-                        ['TRIPPED', 'Budget, velocity, or CIS-8004 verification failed and tripped the breaker'],
-                        ['CANCELLED', 'Operator triggered kill_fuse — cancels all pending & executing tasks'],
-                      ].map(([s, d]) => (
-                        <tr key={s}>
-                          <td className="mono px-4 py-2.5 font-bold text-[#3A4FD1]">{s}</td>
-                          <td className="px-4 py-2.5 text-[#54524E]">{d}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                  <div className="mt-4 bg-[#1F1E1C] p-4 text-[#F3F1EC]">
+                    <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                      <span className="mono text-[10px] text-white/60">Compiled Policy JSON</span>
+                      <button
+                        type="button"
+                        onClick={() => copy('policyJson', livePolicyJson)}
+                        className="mono rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold text-[#1F1E1C]"
+                      >
+                        {copiedKey === 'policyJson' ? 'Copied!' : 'Copy'}
+                      </button>
+                    </div>
+                    <pre className="mono mt-2.5 overflow-x-auto text-[11px] leading-relaxed text-[#F3F1EC]">
+                      {livePolicyJson}
+                    </pre>
+                  </div>
                 </div>
               </div>
             )}
 
-            {/* ========== PAGE 6: MCP WRAPPER BUILDER ========== */}
-            {activePage === 'mcp' && (
-              <>
-                <div className="border border-[#DAD6CD] bg-white p-6 sm:p-8">
+            {/* ========== PAGE 4: CIS-8004 FIREWALL (12-COL SPLIT + INTERACTIVE INSPECTOR) ========== */}
+            {activePage === 'firewall' && (
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                <div className="space-y-5 border border-[#DAD6CD] bg-white p-6 lg:col-span-7">
+                  <div>
+                    <span className="mono inline-block bg-[#E4EBFE] px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-[#3A4FD1]">
+                      CORE SECURITY · COUNTERPARTY FIREWALL
+                    </span>
+                    <h1 className="font-display mt-3 text-3xl font-medium tracking-[-0.03em]">
+                      CIS-8004 &amp; CIS-8 Seller Verification
+                    </h1>
+                    <p className="mt-2 text-sm text-[#6B6F76]">
+                      When a seller responds with <code className="mono bg-[#FBF6ED] px-1.5 py-0.5 text-xs text-[#1F1E1C]">HTTP 402 Payment Required</code>, Fuse validates the payee against Concordium CIS-8004 Registry (<code className="mono bg-[#FBF6ED] px-1.5 py-0.5 text-xs text-[#1F1E1C]">&lt;12802, 0&gt;</code>) before signing anything.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-px border border-[#DAD6CD] bg-[#DAD6CD] sm:grid-cols-5">
+                    {[
+                      ['01 · TOKEN', 'Reads seller CIS-8004 token ID'],
+                      ['02 · VIEW', 'Queries get_agent_info on-chain'],
+                      ['03 · ACTIVE', 'Verifies active & unrevoked'],
+                      ['04 · WALLET', 'Matches quote.payTo == wallet'],
+                      ['05 · CARD HASH', 'Asserts agent_uri SHA-256'],
+                    ].map(([st, desc]) => (
+                      <div key={st} className="bg-[#FBF6ED] p-3.5">
+                        <div className="mono text-[10px] font-bold text-[#3A4FD1]">{st}</div>
+                        <p className="mt-1 text-xs leading-snug text-[#54524E]">{desc}</p>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="border border-[#DAD6CD] bg-[#FBF6ED] p-5">
+                    <h2 className="font-display text-base font-semibold">3xx Open-Redirect Guard</h2>
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#54524E]">
+                      All proxy fetches run with <code className="mono bg-white px-1.5 py-0.5 text-[11px]">redirect: &apos;manual&apos;</code>. If an allowlisted host redirects to an external origin, Fuse rejects the hop before any secret or payment leaves the proxy.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Right 5 Cols: Interactive Seller Check Inspector */}
+                <div className="flex flex-col justify-between border border-[#1F1E1C] bg-white p-6 shadow-[3px_3px_0px_#3A4FD1] lg:col-span-5">
+                  <div>
+                    <span className="mono text-[10px] font-bold uppercase tracking-widest text-[#3A4FD1]">
+                      INTERACTIVE VERIFIER
+                    </span>
+                    <h2 className="font-display mt-1 text-lg font-semibold">
+                      Inspect firewall verdicts
+                    </h2>
+
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {(Object.keys(FIREWALL_CASES) as FirewallCaseKey[]).map((k) => (
+                        <button
+                          key={k}
+                          type="button"
+                          onClick={() => setFirewallCase(k)}
+                          className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                            firewallCase === k
+                              ? 'border-[#1F1E1C] bg-[#1F1E1C] text-white'
+                              : 'border-[#DAD6CD] bg-[#FBF6ED] text-[#1F1E1C] hover:border-[#3A4FD1]'
+                          }`}
+                        >
+                          {FIREWALL_CASES[k].label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div key={firewallCase} className="animate-panel-enter mt-4 border border-[#DAD6CD] bg-[#FBF6ED] p-4">
+                      <span
+                        className={`mono inline-block px-2 py-0.5 text-[10px] font-bold uppercase ${
+                          fw.tone === 'sage'
+                            ? 'bg-[#DEF2DB] text-[#2E402C]'
+                            : fw.tone === 'amber'
+                              ? 'bg-[#FFE7C7] text-[#6F4A03]'
+                              : 'bg-[#FFE4E1] text-[#C23B3B]'
+                        }`}
+                      >
+                        {fw.verdict}
+                      </span>
+                      <p className="mt-2.5 text-xs leading-relaxed text-[#1F1E1C]">{fw.summary}</p>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 bg-[#1F1E1C] p-4 text-[#F3F1EC]">
+                    <div className="mono border-b border-white/10 pb-2 text-[10px] text-white/60">
+                      Verification Trace Output
+                    </div>
+                    <pre className="mono mt-2.5 overflow-x-auto text-[11px] leading-relaxed text-[#F3F1EC]">
+                      {fw.trace}
+                    </pre>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ========== PAGE 5: TASK-SCOPED EXECUTION (12-COL SPLIT + STATE TRACER) ========== */}
+            {activePage === 'tasks' && (
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                <div className="border border-[#DAD6CD] bg-white p-6 lg:col-span-7">
                   <span className="mono inline-block bg-[#E4EBFE] px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-[#3A4FD1]">
-                    DEVELOPER GUIDES · MCP WRAPPER
+                    CORE SECURITY · TASKS
                   </span>
-                  <h1 className="font-display mt-4 text-3xl font-medium tracking-[-0.03em]">
-                    Wrap Claude, Cursor, or any MCP Server
+                  <h1 className="font-display mt-3 text-3xl font-medium tracking-[-0.03em]">
+                    Task-Scoped Execution &amp; Budget Locking
                   </h1>
-                  <p className="mt-2 max-w-2xl text-sm text-[#6B6F76]">
-                    <code className="mono bg-[#FBF6ED] px-1.5 py-0.5 text-xs text-[#1F1E1C]">npx fuse wrap</code> proxies stdio JSON-RPC traffic, exposes safety tools, and blocks upstream tool execution instantly if your guard is Tripped or Killed.
+                  <p className="mt-2 text-sm text-[#6B6F76]">
+                    Calls routed via <code className="mono bg-[#FBF6ED] px-1.5 py-0.5 text-xs text-[#1F1E1C]">POST /api/proxy/task</code> reserve budget atomically so concurrent requests cannot race past total caps.
                   </p>
 
-                  <div className="mt-6 grid grid-cols-1 gap-4 border border-[#DAD6CD] bg-[#FBF6ED] p-5 sm:grid-cols-3">
+                  <div className="mt-5 overflow-x-auto border border-[#DAD6CD]">
+                    <table className="w-full text-left text-xs">
+                      <thead className="mono border-b border-[#DAD6CD] bg-[#FBF6ED] text-[10px] font-bold uppercase tracking-wider text-[#6B6F76]">
+                        <tr>
+                          <th className="px-4 py-2.5">Status</th>
+                          <th className="px-4 py-2.5">Trigger Condition</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#DAD6CD]">
+                        {[
+                          ['EXECUTING', 'Task claimed and active state verified on Concordium <13230, 0>'],
+                          ['SETTLED', 'Upstream returned free 200 OK or verified x402 payment settled cleanly'],
+                          ['PENDING', 'Price exceeded stepUpThresholdAmount (returns 202 with approvalId)'],
+                          ['BLOCKED', 'Origin allowlist, 3xx redirect, or denied approval locked the retry'],
+                          ['TRIPPED', 'Budget, velocity, or CIS-8004 verification failed and tripped the breaker'],
+                          ['CANCELLED', 'Operator triggered kill_fuse — cancels all pending & executing tasks'],
+                        ].map(([s, d]) => (
+                          <tr key={s}>
+                            <td className="mono px-4 py-2.5 font-bold text-[#3A4FD1]">{s}</td>
+                            <td className="px-4 py-2.5 text-[#54524E]">{d}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* Right 5 Cols: Interactive Lifecycle Tracer */}
+                <div className="flex flex-col justify-between border border-[#1F1E1C] bg-white p-6 shadow-[3px_3px_0px_#3A4FD1] lg:col-span-5">
+                  <div>
+                    <span className="mono text-[10px] font-bold uppercase tracking-widest text-[#3A4FD1]">
+                      INTERACTIVE LIFECYCLE
+                    </span>
+                    <h2 className="font-display mt-1 text-lg font-semibold">
+                      Step through task transitions
+                    </h2>
+
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {(Object.keys(TASK_STEPS) as TaskStepKey[]).map((k) => (
+                        <button
+                          key={k}
+                          type="button"
+                          onClick={() => setTaskStep(k)}
+                          className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                            taskStep === k
+                              ? 'border-[#1F1E1C] bg-[#1F1E1C] text-white'
+                              : 'border-[#DAD6CD] bg-[#FBF6ED] text-[#1F1E1C] hover:border-[#3A4FD1]'
+                          }`}
+                        >
+                          {TASK_STEPS[k].label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div key={taskStep} className="animate-panel-enter mt-4 border border-[#DAD6CD] bg-[#FBF6ED] p-4">
+                      <span
+                        className={`mono inline-block px-2 py-0.5 text-[10px] font-bold uppercase ${
+                          ts.tone === 'sage'
+                            ? 'bg-[#DEF2DB] text-[#2E402C]'
+                            : ts.tone === 'amber'
+                              ? 'bg-[#FFE7C7] text-[#6F4A03]'
+                              : 'bg-[#FFE4E1] text-[#C23B3B]'
+                        }`}
+                      >
+                        STATUS: {ts.status}
+                      </span>
+                      <p className="mt-2.5 text-xs leading-relaxed text-[#1F1E1C]">{ts.explanation}</p>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 bg-[#1F1E1C] p-4 text-[#F3F1EC]">
+                    <div className="mono border-b border-white/10 pb-2 text-[10px] text-white/60">
+                      GET /api/fuses/:id/tasks Record
+                    </div>
+                    <pre className="mono mt-2.5 overflow-x-auto text-[11px] leading-relaxed text-[#F3F1EC]">
+                      {ts.payload}
+                    </pre>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ========== PAGE 6: MCP WRAPPER (6 / 6 SPLIT) ========== */}
+            {activePage === 'mcp' && (
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                <div className="space-y-5 border border-[#DAD6CD] bg-white p-6 lg:col-span-6">
+                  <div>
+                    <span className="mono inline-block bg-[#E4EBFE] px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-[#3A4FD1]">
+                      DEVELOPER GUIDES · MCP WRAPPER
+                    </span>
+                    <h1 className="font-display mt-3 text-3xl font-medium tracking-[-0.03em]">
+                      Wrap Claude, Cursor, or any MCP Server
+                    </h1>
+                    <p className="mt-2 text-sm text-[#6B6F76]">
+                      <code className="mono bg-[#FBF6ED] px-1.5 py-0.5 text-xs text-[#1F1E1C]">npx fuse wrap</code> proxies stdio JSON-RPC traffic and cuts off upstream tools immediately if tripped or killed.
+                    </p>
+                  </div>
+
+                  <div className="space-y-3 border border-[#DAD6CD] bg-[#FBF6ED] p-4">
                     <div>
                       <span className="mono text-[10px] font-bold uppercase text-[#6B6F76]">
-                        1. Pick Server
+                        1. Pick Server Preset
                       </span>
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         {(Object.keys(MCP_PRESETS) as McpPresetKey[]).map((k) => (
@@ -1070,139 +1512,112 @@ export function DocsPage() {
                       </div>
                     </div>
 
-                    <label className="block">
-                      <span className="mono text-[10px] font-bold uppercase text-[#6B6F76]">
-                        2. Guard ID
-                      </span>
-                      <input
-                        type="text"
-                        value={customFuseId}
-                        onChange={(e) => setCustomFuseId(e.target.value)}
-                        placeholder="YOUR_GUARD_ID"
-                        className="mono mt-2 w-full border border-[#DAD6CD] bg-white px-3 py-2 text-xs outline-none focus:border-[#3A4FD1]"
-                      />
-                    </label>
-
-                    <label className="block">
-                      <span className="mono text-[10px] font-bold uppercase text-[#6B6F76]">
-                        3. API Key
-                      </span>
-                      <input
-                        type="text"
-                        value={customApiKey}
-                        onChange={(e) => setCustomApiKey(e.target.value)}
-                        placeholder="fuse_sk_YOUR_KEY"
-                        className="mono mt-2 w-full border border-[#DAD6CD] bg-white px-3 py-2 text-xs outline-none focus:border-[#3A4FD1]"
-                      />
-                    </label>
-                  </div>
-
-                  <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-2">
-                    <div className="border border-[#1F1E1C] bg-[#1F1E1C] p-5 text-[#F3F1EC]">
-                      <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                        <span className="mono flex items-center gap-2 text-xs text-white/60">
-                          <Terminal className="h-3.5 w-3.5" />
-                          Terminal Command
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <label className="block">
+                        <span className="mono text-[10px] font-bold uppercase text-[#6B6F76]">
+                          2. Guard ID
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => copy('wrapCmd', wrapCmd)}
-                          className="mono rounded-full bg-white px-3 py-1 text-[10px] font-bold text-[#1F1E1C]"
-                        >
-                          {copiedKey === 'wrapCmd' ? 'Copied!' : 'Copy'}
-                        </button>
-                      </div>
-                      <pre className="mono mt-3 overflow-x-auto text-xs leading-relaxed text-[#F3F1EC]">
-                        {wrapCmd}
-                      </pre>
-                    </div>
+                        <input
+                          type="text"
+                          value={customFuseId}
+                          onChange={(e) => setCustomFuseId(e.target.value)}
+                          placeholder="YOUR_GUARD_ID"
+                          className="mono mt-1 w-full border border-[#DAD6CD] bg-white px-3 py-1.5 text-xs outline-none focus:border-[#3A4FD1]"
+                        />
+                      </label>
 
-                    <div className="border border-[#1F1E1C] bg-[#1F1E1C] p-5 text-[#F3F1EC]">
-                      <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                        <span className="mono text-xs text-white/60">
-                          claude_desktop_config.json
+                      <label className="block">
+                        <span className="mono text-[10px] font-bold uppercase text-[#6B6F76]">
+                          3. API Key
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => copy('claudeCfg', claudeConfig)}
-                          className="mono rounded-full bg-white px-3 py-1 text-[10px] font-bold text-[#1F1E1C]"
-                        >
-                          {copiedKey === 'claudeCfg' ? 'Copied!' : 'Copy'}
-                        </button>
-                      </div>
-                      <pre className="mono mt-3 overflow-x-auto text-xs leading-relaxed text-[#F3F1EC]">
-                        {claudeConfig}
-                      </pre>
+                        <input
+                          type="text"
+                          value={customApiKey}
+                          onChange={(e) => setCustomApiKey(e.target.value)}
+                          placeholder="fuse_sk_YOUR_KEY"
+                          className="mono mt-1 w-full border border-[#DAD6CD] bg-white px-3 py-1.5 text-xs outline-none focus:border-[#3A4FD1]"
+                        />
+                      </label>
                     </div>
                   </div>
-                </div>
 
-                <div className="border border-[#DAD6CD] bg-white p-6">
-                  <h2 className="font-display text-lg font-semibold">Built-In MCP Tools</h2>
-                  <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     {[
-                      ['fuse_task', 'Execute a task-scoped paid or free HTTP action'],
-                      ['fuse_fetch', 'Policy-enforced fetch with approvalId retry support'],
-                      ['fuse_status', 'Check live remaining budget, velocity, and on-chain status'],
-                      ['fuse_verify_counterparty', 'Verify a CIS-8004 seller identity prior to calling'],
+                      ['fuse_task', 'Task-scoped paid or free HTTP call'],
+                      ['fuse_fetch', 'Policy-enforced fetch with retry support'],
+                      ['fuse_status', 'Live budget, velocity & on-chain state'],
+                      ['fuse_verify_counterparty', 'CIS-8004 seller check before paying'],
                     ].map(([tool, desc]) => (
-                      <div key={tool} className="border border-[#DAD6CD] bg-[#FBF6ED] p-4">
+                      <div key={tool} className="border border-[#DAD6CD] bg-[#FBF6ED] p-3.5">
                         <code className="mono text-xs font-bold text-[#3A4FD1]">{tool}</code>
                         <p className="mt-1 text-xs text-[#54524E]">{desc}</p>
                       </div>
                     ))}
                   </div>
                 </div>
-              </>
-            )}
 
-            {/* ========== PAGE 7: SDK & CLI ========== */}
-            {activePage === 'sdk' && (
-              <>
-                <div className="border border-[#1F1E1C] bg-[#1F1E1C] p-6 text-[#F3F1EC] sm:p-8">
-                  <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                    <span className="mono text-xs text-white/60">
-                      TypeScript SDK — FuseClient.executeTask &amp; createFuseFetch
-                    </span>
+                {/* Right 6 Cols: Unified Dark Config Output */}
+                <div className="flex flex-col border border-[#1F1E1C] bg-[#1F1E1C] p-6 text-[#F3F1EC] shadow-[3px_3px_0px_#3A4FD1] lg:col-span-6">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3.5">
+                    <div className="inline-flex rounded-full bg-white/10 p-1">
+                      <button
+                        type="button"
+                        onClick={() => setMcpCodeTab('cli')}
+                        className={`rounded-full px-3 py-1 text-xs font-medium ${
+                          mcpCodeTab === 'cli' ? 'bg-[#3A4FD1] text-white' : 'text-white/70 hover:text-white'
+                        }`}
+                      >
+                        Terminal Command
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMcpCodeTab('claude')}
+                        className={`rounded-full px-3 py-1 text-xs font-medium ${
+                          mcpCodeTab === 'claude' ? 'bg-[#3A4FD1] text-white' : 'text-white/70 hover:text-white'
+                        }`}
+                      >
+                        claude_desktop_config.json
+                      </button>
+                    </div>
+
                     <button
                       type="button"
-                      onClick={() =>
-                        copy(
-                          'sdkSnippet',
-                          `import { FuseClient, createFuseFetch } from 'fuse';\n\nconst fuse = new FuseClient({\n  proxyUrl: 'https://app.fuse.rent',\n  fuseId: '${fuseIdVal}',\n  apiKey: '${apiKeyVal}',\n});\n\nconst res = await fuse.executeTask({\n  taskId: 'task_intel_001',\n  url: 'https://app.fuse.rent/api/x402/agent-intel/12802,0:1',\n  method: 'GET',\n});\n\nconst guardedFetch = createFuseFetch(fuse);`,
-                        )
-                      }
-                      className="mono rounded-full bg-white px-3 py-1 text-[10px] font-bold text-[#1F1E1C]"
+                      onClick={() => copy('mcpOut', mcpCodeTab === 'cli' ? wrapCmd : claudeConfig)}
+                      className="mono inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[10px] font-bold text-[#1F1E1C]"
                     >
-                      {copiedKey === 'sdkSnippet' ? 'Copied!' : 'Copy'}
+                      <Terminal className="h-3 w-3" />
+                      {copiedKey === 'mcpOut' ? 'Copied!' : 'Copy'}
                     </button>
                   </div>
-                  <pre className="mono mt-4 overflow-x-auto text-xs leading-relaxed text-[#F3F1EC]">{`import { FuseClient, createFuseFetch } from 'fuse';
 
-const fuse = new FuseClient({
-  proxyUrl: 'https://app.fuse.rent',
-  fuseId: '${fuseIdVal}',
-  apiKey: '${apiKeyVal}',
-});
-
-// Option A: Task-scoped atomic execution
-const res = await fuse.executeTask({
-  taskId: 'task_intel_001',
-  url: 'https://app.fuse.rent/api/x402/agent-intel/12802,0:1',
-  method: 'GET',
-});
-
-// Option B: Drop-in replacement for global fetch()
-const guardedFetch = createFuseFetch(fuse);`}</pre>
+                  <pre className="mono mt-4 flex-1 overflow-auto text-xs leading-relaxed text-[#F3F1EC]">
+                    {mcpCodeTab === 'cli' ? wrapCmd : claudeConfig}
+                  </pre>
                 </div>
+              </div>
+            )}
 
-                <div className="border border-[#DAD6CD] bg-white p-6">
-                  <h2 className="font-display text-lg font-semibold">CLI Reference</h2>
-                  <div className="mt-4 space-y-2.5">
+            {/* ========== PAGE 7: TYPESCRIPT SDK & CLI (5 / 7 SPLIT) ========== */}
+            {activePage === 'sdk' && (
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                <div className="space-y-4 border border-[#DAD6CD] bg-white p-6 lg:col-span-5">
+                  <div>
+                    <span className="mono inline-block bg-[#E4EBFE] px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-[#3A4FD1]">
+                      DEVELOPER GUIDES · SDK &amp; CLI
+                    </span>
+                    <h1 className="font-display mt-3 text-3xl font-medium tracking-[-0.03em]">
+                      TypeScript SDK &amp; CLI
+                    </h1>
+                    <p className="mt-1.5 text-sm text-[#6B6F76]">
+                      Pick an example tab to switch the live TypeScript snippet on the right.
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
                     {[
-                      ['npx fuse wrap -- <cmd>', 'Wrap any stdio MCP server with live circuit breaker enforcement'],
-                      ['npx fuse status <fuseId>', 'Inspect remaining budget, velocity slots & contract status'],
-                      ['npx fuse audit verify <bundle.json>', 'Verify SHA-256 hash chain + Ed25519 signatures offline'],
+                      ['npx fuse wrap -- <cmd>', 'Wrap stdio MCP servers with live breaker enforcement'],
+                      ['npx fuse status <fuseId>', 'Print remaining budget, speed window & contract state'],
+                      ['npx fuse audit verify <file>', 'Verify SHA-256 hash chain + Ed25519 signatures offline'],
                     ].map(([cmd, desc]) => (
                       <div key={cmd} className="border border-[#DAD6CD] bg-[#FBF6ED] p-3.5">
                         <code className="mono text-xs font-bold text-[#3A4FD1]">{cmd}</code>
@@ -1211,189 +1626,294 @@ const guardedFetch = createFuseFetch(fuse);`}</pre>
                     ))}
                   </div>
                 </div>
-              </>
+
+                <div className="flex flex-col border border-[#1F1E1C] bg-[#1F1E1C] p-6 text-[#F3F1EC] shadow-[3px_3px_0px_#3A4FD1] lg:col-span-7">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3.5">
+                    <div className="inline-flex rounded-full bg-white/10 p-1">
+                      {(Object.keys(sdkSnippets) as SdkTabKey[]).map((k) => (
+                        <button
+                          key={k}
+                          type="button"
+                          onClick={() => setSdkTab(k)}
+                          className={`rounded-full px-3 py-1 text-xs font-medium ${
+                            sdkTab === k ? 'bg-[#3A4FD1] text-white' : 'text-white/70 hover:text-white'
+                          }`}
+                        >
+                          {sdkSnippets[k].label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => copy('sdkOut', sdkSnippets[sdkTab].code)}
+                      className="mono rounded-full bg-white px-3 py-1 text-[10px] font-bold text-[#1F1E1C]"
+                    >
+                      {copiedKey === 'sdkOut' ? 'Copied!' : 'Copy'}
+                    </button>
+                  </div>
+                  <pre className="mono mt-4 flex-1 overflow-auto text-xs leading-relaxed text-[#F3F1EC]">
+                    {sdkSnippets[sdkTab].code}
+                  </pre>
+                </div>
+              </div>
             )}
 
-            {/* ========== PAGE 8: REST API REFERENCE ========== */}
+            {/* ========== PAGE 8: REST API REFERENCE (FULL-WIDTH 5 / 7 EXPLORER) ========== */}
             {activePage === 'api' && (
-              <div className="border border-[#DAD6CD] bg-white p-6 sm:p-8">
-                <span className="mono inline-block bg-[#E4EBFE] px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-[#3A4FD1]">
-                  DEVELOPER GUIDES · REST API
-                </span>
-                <h1 className="font-display mt-4 text-3xl font-medium tracking-[-0.03em]">
-                  Interactive Proxy API Reference
-                </h1>
-
-                <div className="mt-5 flex flex-wrap gap-1.5">
-                  {(Object.keys(API_ENDPOINTS) as ApiKey[]).map((k) => (
-                    <button
-                      key={k}
-                      type="button"
-                      onClick={() => setApiTab(k)}
-                      className={`mono rounded-full border px-3 py-1.5 text-[11px] font-semibold transition-colors ${
-                        apiTab === k
-                          ? 'border-[#1F1E1C] bg-[#1F1E1C] text-white'
-                          : 'border-[#DAD6CD] bg-[#FBF6ED] text-[#1F1E1C] hover:border-[#3A4FD1]'
-                      }`}
-                    >
-                      {API_ENDPOINTS[k].tab}
-                    </button>
-                  ))}
-                </div>
-
-                <div key={apiTab} className="animate-panel-enter mt-5 border border-[#1F1E1C] bg-[#FBF6ED] p-5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DAD6CD] pb-3.5">
-                    <div className="flex items-center gap-2.5">
-                      <span className="mono bg-[#3A4FD1] px-2.5 py-0.5 text-[10px] font-bold text-white">
-                        {api.method}
-                      </span>
-                      <code className="mono text-sm font-semibold">{api.path}</code>
-                    </div>
-                    <span className="mono text-[11px] text-[#6B6F76]">Auth: {api.auth}</span>
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 border border-[#DAD6CD] bg-white p-5">
+                  <div>
+                    <span className="mono inline-block bg-[#E4EBFE] px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-[#3A4FD1]">
+                      DEVELOPER GUIDES · REST API
+                    </span>
+                    <h1 className="font-display mt-2 text-2xl font-medium tracking-[-0.03em]">
+                      Interactive Proxy API Explorer
+                    </h1>
                   </div>
 
-                  <p className="mt-3 text-sm text-[#54524E]">{api.summary}</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(Object.keys(API_ENDPOINTS) as ApiKey[]).map((k) => (
+                      <button
+                        key={k}
+                        type="button"
+                        onClick={() => setApiTab(k)}
+                        className={`mono rounded-full border px-3 py-1.5 text-[11px] font-semibold transition-colors ${
+                          apiTab === k
+                            ? 'border-[#1F1E1C] bg-[#1F1E1C] text-white'
+                            : 'border-[#DAD6CD] bg-[#FBF6ED] text-[#1F1E1C] hover:border-[#3A4FD1]'
+                        }`}
+                      >
+                        {API_ENDPOINTS[k].tab}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-                  <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-                    <div className="bg-[#1F1E1C] p-4 text-[#F3F1EC]">
+                <div key={apiTab} className="animate-panel-enter grid grid-cols-1 gap-5 lg:grid-cols-12">
+                  <div className="flex flex-col justify-between border border-[#DAD6CD] bg-white p-6 lg:col-span-5">
+                    <div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DAD6CD] pb-3">
+                        <div className="flex items-center gap-2">
+                          <span className="mono bg-[#3A4FD1] px-2.5 py-0.5 text-[10px] font-bold text-white">
+                            {api.method}
+                          </span>
+                          <code className="mono text-sm font-semibold">{api.path}</code>
+                        </div>
+                      </div>
+                      <div className="mono mt-2.5 text-[11px] text-[#6B6F76]">Auth: {api.auth}</div>
+                      <p className="mt-3 text-sm leading-relaxed text-[#54524E]">{api.summary}</p>
+                    </div>
+
+                    <div className="mt-4 bg-[#1F1E1C] p-4 text-[#F3F1EC]">
                       <div className="mono mb-2 text-[10px] font-bold uppercase text-white/55">
                         Request Body
                       </div>
                       <pre className="mono overflow-x-auto text-xs text-[#F3F1EC]">{api.request}</pre>
                     </div>
-                    <div className="bg-[#1F1E1C] p-4 text-[#F3F1EC]">
-                      <div className="mono mb-2 text-[10px] font-bold uppercase text-white/55">
+                  </div>
+
+                  <div className="flex flex-col justify-between border border-[#1F1E1C] bg-[#1F1E1C] p-6 text-[#F3F1EC] lg:col-span-7">
+                    <div>
+                      <div className="mono mb-2 border-b border-white/10 pb-2 text-[10px] font-bold uppercase text-white/55">
                         Sample Response
                       </div>
-                      <pre className="mono overflow-x-auto text-xs text-[#F3F1EC]">{api.response}</pre>
+                      <pre className="mono mt-3 overflow-x-auto text-xs leading-relaxed text-[#F3F1EC]">
+                        {api.response}
+                      </pre>
+                    </div>
+
+                    <div className="mt-5 border border-white/15 bg-white/5 p-3.5">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="mono text-[10px] font-bold uppercase text-white/60">
+                          cURL Command
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => copy('curl', api.curl)}
+                          className="mono rounded-full bg-white px-3 py-1 text-[10px] font-bold text-[#1F1E1C]"
+                        >
+                          {copiedKey === 'curl' ? 'Copied!' : 'Copy curl'}
+                        </button>
+                      </div>
+                      <pre className="mono mt-2 overflow-x-auto text-xs text-[#F3F1EC]">{api.curl}</pre>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ========== PAGE 9: SMART CONTRACT (7 / 5 SPLIT) ========== */}
+            {activePage === 'contract' && (
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                <div className="border border-[#DAD6CD] bg-white p-6 lg:col-span-7">
+                  <span className="mono inline-block bg-[#E4EBFE] px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-[#3A4FD1]">
+                    ON-CHAIN &amp; AUDIT · CONCORDIUM RUST
+                  </span>
+                  <h1 className="font-display mt-3 text-3xl font-medium tracking-[-0.03em]">
+                    Smart Contract &lt;13230, 0&gt;
+                  </h1>
+                  <p className="mt-2 text-sm text-[#6B6F76]">
+                    Zero-fund on-chain breaker state machine (<code className="mono bg-[#FBF6ED] px-1.5 py-0.5 text-xs text-[#1F1E1C]">Active | Tripped | Killed</code>) and SHA-256 audit root anchor.
+                  </p>
+
+                  <div className="mt-5 overflow-x-auto border border-[#DAD6CD]">
+                    <table className="w-full text-left text-xs">
+                      <thead className="mono border-b border-[#DAD6CD] bg-[#FBF6ED] text-[10px] font-bold uppercase tracking-wider text-[#6B6F76]">
+                        <tr>
+                          <th className="px-4 py-2.5">Entrypoint</th>
+                          <th className="px-4 py-2.5">Caller</th>
+                          <th className="px-4 py-2.5">Effect</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#DAD6CD]">
+                        {[
+                          ['register_fuse', 'Owner', 'Creates guard record, binds CIS-8004 identity & sets Active'],
+                          ['trip_fuse', 'Proxy / Owner', 'Transitions Active -> Tripped with reason & audit hash root'],
+                          ['kill_fuse', 'Owner only', 'Permanently sets Killed across proxy & wrapped MCP tools'],
+                          ['reset_fuse', 'Owner only', 'Returns Tripped or Killed guard back to Active after review'],
+                          ['anchor_audit_root', 'Proxy / Owner', 'Writes 32-byte SHA-256 hash-chain head to Concordium'],
+                          ['get_fuse_state', 'View (Public)', 'Returns status, spend tally, trip reason & latest audit root'],
+                        ].map(([fn, caller, eff]) => (
+                          <tr key={fn}>
+                            <td className="mono px-4 py-2.5 font-bold text-[#1F1E1C]">{fn}</td>
+                            <td className="mono px-4 py-2.5 text-[#3A4FD1]">{caller}</td>
+                            <td className="px-4 py-2.5 text-[#54524E]">{eff}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div className="flex flex-col justify-between border border-[#1F1E1C] bg-[#1F1E1C] p-6 text-[#F3F1EC] shadow-[3px_3px_0px_#3A4FD1] lg:col-span-5">
+                  <div>
+                    <span className="mono text-[10px] font-bold uppercase tracking-widest text-white/60">
+                      ON-CHAIN STATE MACHINE
+                    </span>
+                    <div className="mt-4 space-y-2.5">
+                      {[
+                        ['ACTIVE', 'Payments & MCP tools permitted inside spend & seller rules'],
+                        ['TRIPPED', 'Frozen automatically on limit, velocity, or scam check breach'],
+                        ['KILLED', 'Locked by human owner wallet across all tools until reset_fuse'],
+                      ].map(([st, d]) => (
+                        <div key={st} className="border border-white/15 bg-white/5 p-3.5">
+                          <div className="mono text-xs font-bold text-white">{st}</div>
+                          <p className="mt-1 text-xs text-white/70">{d}</p>
+                        </div>
+                      ))}
                     </div>
                   </div>
 
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border border-[#DAD6CD] bg-white p-3.5">
-                    <pre className="mono overflow-x-auto text-xs text-[#1F1E1C]">{api.curl}</pre>
-                    <button
-                      type="button"
-                      onClick={() => copy('curl', api.curl)}
-                      className="mono inline-flex shrink-0 items-center gap-1 rounded-full bg-[#1F1E1C] px-3.5 py-1.5 text-[10px] font-bold text-white hover:bg-[#3A4FD1]"
-                    >
-                      {copiedKey === 'curl' ? 'Copied!' : 'Copy curl'}
-                    </button>
+                  <a
+                    href="https://ccdexplorer.io/testnet/contract/13230/0"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-5 inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#3A4FD1] px-5 text-xs font-semibold text-white hover:bg-white hover:text-[#1F1E1C]"
+                  >
+                    Inspect &lt;13230, 0&gt; on Explorer
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                </div>
+              </div>
+            )}
+
+            {/* ========== PAGE 10: AUDIT TRAIL & LIVE PROOFS (7 / 5 SPLIT) ========== */}
+            {activePage === 'proofs' && (
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                <div className="border border-[#DAD6CD] bg-white p-6 lg:col-span-7">
+                  <span className="mono inline-block bg-[#E4EBFE] px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-[#3A4FD1]">
+                    ON-CHAIN &amp; AUDIT · VERIFIED PROOFS
+                  </span>
+                  <h1 className="font-display mt-3 text-3xl font-medium tracking-[-0.03em]">
+                    Live Concordium Testnet Proofs
+                  </h1>
+                  <p className="mt-2 text-sm text-[#6B6F76]">
+                    Publicly verifiable transactions executed by Fuse on Concordium Testnet.
+                  </p>
+
+                  <div className="mt-5 grid grid-cols-1 gap-px border border-[#DAD6CD] bg-[#DAD6CD] sm:grid-cols-2">
+                    {[
+                      {
+                        tag: 'SMART CONTRACT',
+                        title: 'fuse-breaker <13230, 0>',
+                        url: 'https://ccdexplorer.io/testnet/contract/13230/0',
+                        desc: 'Stores Active/Tripped/Killed state and latest SHA-256 audit root.',
+                      },
+                      {
+                        tag: 'SPONSORED X402 PAYMENT',
+                        title: 'Zero-gas agent settlement',
+                        url: 'https://ccdexplorer.io/testnet/transaction/714a5845c894094dde8fdea78900a6082d275ffeae39d8c7f8d0ac95bdd1cdb6',
+                        desc: 'Verified 0.01 CCD settlement sponsored on Concordium Testnet.',
+                      },
+                      {
+                        tag: 'CIRCUIT BREAKER TRIP',
+                        title: 'On-chain trip_fuse + anchor',
+                        url: 'https://ccdexplorer.io/testnet/transaction/36854af53842e5ef9a46c9e449ed106eef86af04c0169521bdfa4386cba4e576',
+                        desc: 'Counterparty violation automatically anchors hash root & trips.',
+                      },
+                      {
+                        tag: 'EMERGENCY KILL SWITCH',
+                        title: 'Owner kill_fuse lock',
+                        url: 'https://ccdexplorer.io/testnet/transaction/ce84dcce1875a4c50b4b41124ce478fdf3983d9a7965bd3af0cc1a7b5518eedf',
+                        desc: 'Cryptographic owner stop order verifiable publicly on ccdexplorer.',
+                      },
+                    ].map((card) => (
+                      <a
+                        key={card.title}
+                        href={card.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="group flex flex-col justify-between bg-[#FBF6ED] p-5 transition-colors hover:bg-[#E4EBFE]/60"
+                      >
+                        <div>
+                          <div className="mono text-[10px] font-bold uppercase tracking-wider text-[#3A4FD1]">
+                            {card.tag}
+                          </div>
+                          <h2 className="font-display mt-2 text-base font-semibold text-[#1F1E1C]">
+                            {card.title}
+                          </h2>
+                          <p className="mt-1 text-xs leading-relaxed text-[#54524E]">{card.desc}</p>
+                        </div>
+                        <div className="mono mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[#1F1E1C] group-hover:text-[#3A4FD1]">
+                          View on ccdexplorer.io
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </div>
+                      </a>
+                    ))}
                   </div>
                 </div>
-              </div>
-            )}
 
-            {/* ========== PAGE 9: SMART CONTRACT ========== */}
-            {activePage === 'contract' && (
-              <div className="border border-[#DAD6CD] bg-white p-6 sm:p-8">
-                <span className="mono inline-block bg-[#E4EBFE] px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-[#3A4FD1]">
-                  ON-CHAIN &amp; AUDIT · CONCORDIUM RUST
-                </span>
-                <h1 className="font-display mt-4 text-3xl font-medium tracking-[-0.03em]">
-                  Smart Contract &lt;13230, 0&gt;
-                </h1>
-                <p className="mt-2 max-w-2xl text-sm text-[#6B6F76]">
-                  The <code className="mono bg-[#FBF6ED] px-1.5 py-0.5 text-xs text-[#1F1E1C]">contracts/fuse-breaker</code> contract holds zero CCD funds. It acts purely as the authoritative state machine (<code className="mono bg-[#FBF6ED] px-1.5 py-0.5 text-xs text-[#1F1E1C]">Active | Tripped | Killed</code>) and immutable audit root anchor.
-                </p>
+                <div className="flex flex-col justify-between border border-[#1F1E1C] bg-[#1F1E1C] p-6 text-[#F3F1EC] shadow-[3px_3px_0px_#3A4FD1] lg:col-span-5">
+                  <div>
+                    <span className="mono text-[10px] font-bold uppercase tracking-widest text-white/60">
+                      EU AI ACT ART. 12 &amp; 14 CHAIN
+                    </span>
+                    <p className="mt-2 text-xs leading-relaxed text-white/75">
+                      Every event links cryptographically to its predecessor and carries an Ed25519 signature anchored to Concordium.
+                    </p>
+                    <pre className="mono mt-4 overflow-x-auto bg-white/5 p-4 text-[11px] leading-relaxed text-[#F3F1EC]">{`{
+  "sequence": 4,
+  "kind": "COUNTERPARTY_VIOLATION",
+  "previousEventHash": "7a1d9e02...",
+  "eventHash": "a426aabc...",
+  "signature": "<ed25519_sig>",
+  "anchoredOn": "<13230, 0>"
+}`}</pre>
+                  </div>
 
-                <div className="mt-6 overflow-x-auto border border-[#DAD6CD]">
-                  <table className="w-full text-left text-xs">
-                    <thead className="mono border-b border-[#DAD6CD] bg-[#FBF6ED] text-[10px] font-bold uppercase tracking-wider text-[#6B6F76]">
-                      <tr>
-                        <th className="px-4 py-2.5">Entrypoint</th>
-                        <th className="px-4 py-2.5">Caller</th>
-                        <th className="px-4 py-2.5">Effect</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#DAD6CD]">
-                      {[
-                        ['register_fuse', 'Owner', 'Creates guard record, binds CIS-8004 identity & sets Active'],
-                        ['trip_fuse', 'Proxy / Owner', 'Transitions Active -> Tripped with reason & audit hash root'],
-                        ['kill_fuse', 'Owner only', 'Permanently sets Killed across proxy & wrapped MCP servers'],
-                        ['reset_fuse', 'Owner only', 'Returns Tripped or Killed guard back to Active after review'],
-                        ['anchor_audit_root', 'Proxy / Owner', 'Records 32-byte SHA-256 hash-chain head on Concordium'],
-                        ['get_fuse_state', 'View (Public)', 'Returns live status, spend tally, trip reason & audit root'],
-                      ].map(([fn, caller, eff]) => (
-                        <tr key={fn}>
-                          <td className="mono px-4 py-2.5 font-bold text-[#1F1E1C]">{fn}</td>
-                          <td className="mono px-4 py-2.5 text-[#3A4FD1]">{caller}</td>
-                          <td className="px-4 py-2.5 text-[#54524E]">{eff}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-
-            {/* ========== PAGE 10: AUDIT TRAIL & LIVE PROOFS ========== */}
-            {activePage === 'proofs' && (
-              <div className="border border-[#DAD6CD] bg-white p-6 sm:p-8">
-                <span className="mono inline-block bg-[#E4EBFE] px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-[#3A4FD1]">
-                  ON-CHAIN &amp; AUDIT · VERIFIED TESTNET PROOFS
-                </span>
-                <h1 className="font-display mt-4 text-3xl font-medium tracking-[-0.03em]">
-                  EU AI Act Articles 12/14 &amp; Live Concordium Proofs
-                </h1>
-                <p className="mt-2 max-w-2xl text-sm text-[#6B6F76]">
-                  Every event links via <code className="mono bg-[#FBF6ED] px-1.5 py-0.5 text-xs text-[#1F1E1C]">previousEventHash -&gt; eventHash</code> with Ed25519 signatures for EU AI Act Art. 12 logging &amp; Art. 14 human oversight.
-                </p>
-
-                <div className="mt-6 grid grid-cols-1 gap-px border border-[#DAD6CD] bg-[#DAD6CD] sm:grid-cols-2">
-                  {[
-                    {
-                      tag: 'SMART CONTRACT',
-                      title: 'fuse-breaker <13230, 0>',
-                      url: 'https://ccdexplorer.io/testnet/contract/13230/0',
-                      desc: 'Stores Active/Tripped/Killed state and latest SHA-256 audit root.',
-                    },
-                    {
-                      tag: 'SPONSORED X402 PAYMENT',
-                      title: 'Zero-gas agent settlement',
-                      url: 'https://ccdexplorer.io/testnet/transaction/714a5845c894094dde8fdea78900a6082d275ffeae39d8c7f8d0ac95bdd1cdb6',
-                      desc: 'Verified 0.01 CCD settlement sponsored on Concordium Testnet.',
-                    },
-                    {
-                      tag: 'CIRCUIT BREAKER TRIP',
-                      title: 'On-chain trip_fuse + anchor',
-                      url: 'https://ccdexplorer.io/testnet/transaction/36854af53842e5ef9a46c9e449ed106eef86af04c0169521bdfa4386cba4e576',
-                      desc: 'Counterparty violation automatically anchors hash root & trips.',
-                    },
-                    {
-                      tag: 'EMERGENCY KILL SWITCH',
-                      title: 'Owner kill_fuse lock',
-                      url: 'https://ccdexplorer.io/testnet/transaction/ce84dcce1875a4c50b4b41124ce478fdf3983d9a7965bd3af0cc1a7b5518eedf',
-                      desc: 'Cryptographic owner stop order verifiable publicly on ccdexplorer.',
-                    },
-                  ].map((card) => (
-                    <a
-                      key={card.title}
-                      href={card.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="group flex flex-col justify-between bg-[#FBF6ED] p-5 transition-colors hover:bg-[#E4EBFE]/60"
-                    >
-                      <div>
-                        <div className="mono text-[10px] font-bold uppercase tracking-wider text-[#3A4FD1]">
-                          {card.tag}
-                        </div>
-                        <h2 className="font-display mt-2 text-base font-semibold text-[#1F1E1C]">
-                          {card.title}
-                        </h2>
-                        <p className="mt-1 text-xs leading-relaxed text-[#54524E]">{card.desc}</p>
-                      </div>
-                      <div className="mono mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[#1F1E1C] group-hover:text-[#3A4FD1]">
-                        View on ccdexplorer.io
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </div>
-                    </a>
-                  ))}
+                  <div className="mt-4 border-t border-white/10 pt-4">
+                    <div className="mono text-[10px] text-white/60">Verify exported bundle offline:</div>
+                    <code className="mono mt-1 block text-xs text-white">
+                      npx fuse audit verify ./fuse-audit.json
+                    </code>
+                  </div>
                 </div>
               </div>
             )}
 
             {/* PREVIOUS / NEXT PAGE FOOTER BAR */}
-            <div className="grid grid-cols-1 gap-3 border-t border-[#DAD6CD] pt-6 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 border-t border-[#DAD6CD] pt-5 sm:grid-cols-2">
               {prevPage ? (
                 <button
                   type="button"
