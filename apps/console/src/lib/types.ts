@@ -98,6 +98,7 @@ export interface FuseDetailDto {
         allowedMethods: string[];
         tripOnScopeViolation: boolean;
         requireVerifiedCounterparty: boolean;
+        alertWebhookUrl?: string;
         issuedAt: string;
         expiresAt: string;
         nonce: string;

@@ -67,6 +67,7 @@ export async function POST(req: NextRequest): Promise<Response> {
             allowedMethods: string[];
             tripOnScopeViolation?: boolean;
             requireVerifiedCounterparty?: boolean;
+            alertWebhookUrl?: string;
             ttlSeconds?: number;
           };
         }
@@ -97,6 +98,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         allowedMethods: body.policy.allowedMethods,
         tripOnScopeViolation: body.policy.tripOnScopeViolation,
         requireVerifiedCounterparty: body.policy.requireVerifiedCounterparty,
+        alertWebhookUrl: body.policy.alertWebhookUrl,
         ttlSeconds: body.policy.ttlSeconds ?? 3600,
       });
 

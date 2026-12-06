@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Check, FlaskConical, Loader2, Wallet } from 'lucide-react';
-import { connectConcordiumWallet, shortenHash } from '@/lib/wallet';
+import { connectConcordiumWallet, shortenHash, signWithConcordiumWallet } from '@/lib/wallet';
 import { readSession, writeSession } from '@/lib/session';
 import { triggerHaptic } from '@/lib/ux';
 
@@ -31,16 +31,40 @@ export function LoginPage() {
     setError(null);
     setBusy('wallet');
     try {
-      const { accountAddress } = await connectConcordiumWallet();
+      const { provider, accountAddress } = await connectConcordiumWallet();
+
+      // Request cryptographic challenge & verify wallet signature so backend issues an HttpOnly fuse_session cookie
+      const chRes = await fetch('/api/auth/challenge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accountAddress }),
+      });
+      if (chRes.ok) {
+        const challenge = (await chRes.json()) as { nonce: string; message: string };
+        const signature = await signWithConcordiumWallet(provider, accountAddress, challenge.message);
+        const vrRes = await fetch('/api/auth/verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nonce: challenge.nonce, accountAddress, signature }),
+        });
+        if (!vrRes.ok) {
+          const errJson = (await vrRes.json().catch(() => ({}))) as { error?: string };
+          throw new Error(errJson.error ?? 'Wallet signature verification failed');
+        }
+      }
+
       writeSession('wallet', accountAddress);
       setConnected(accountAddress);
       setTimeout(() => router.push('/console'), 650);
     } catch (err) {
       setBusy(null);
+      const msg = err instanceof Error ? err.message : '';
       setError(
-        err instanceof Error && err.message.includes('No Concordium accounts')
+        msg.includes('No Concordium accounts')
           ? 'No account was shared. Open the wallet and allow access to an account.'
-          : "We couldn't find the Concordium Browser Wallet. Install it, or try the sandbox instead.",
+          : msg.includes('verification') || msg.includes('rejected') || msg.includes('denied')
+            ? `Wallet sign-in cancelled or failed (${msg}). Try signing again or use Sandbox.`
+            : "We couldn't find the Concordium Browser Wallet. Install it, or try the sandbox instead.",
       );
     }
   }

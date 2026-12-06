@@ -111,6 +111,8 @@ export function FuseConsole() {
   const [formWindowSec, setFormWindowSec] = useState(60);
   const [formAllowedOrigin, setFormAllowedOrigin] = useState('');
   const [formTripOnScope, setFormTripOnScope] = useState(false);
+  const [formAlertWebhookUrl, setFormAlertWebhookUrl] = useState('');
+  const [alertTestMsg, setAlertTestMsg] = useState<string | null>(null);
   const [showAdvanced, setShowAdvanced] = useState(false);
 
   const [snippetTab, setSnippetTab] = useState<ConnectSnippetTab>('wrap');
@@ -444,6 +446,7 @@ export function FuseConsole() {
           allowedMethods: ['GET', 'POST'],
           tripOnScopeViolation: formTripOnScope,
           requireVerifiedCounterparty: true,
+          alertWebhookUrl: formAlertWebhookUrl.trim() || undefined,
           issuedAt,
           expiresAt,
           nonce,
@@ -478,6 +481,7 @@ export function FuseConsole() {
               allowedMethods: ['GET', 'POST'],
               tripOnScopeViolation: formTripOnScope,
               requireVerifiedCounterparty: true,
+              alertWebhookUrl: formAlertWebhookUrl.trim() || undefined,
             },
           }),
         });
@@ -622,6 +626,7 @@ export function FuseConsole() {
               allowedMethods: oldPolicy.allowedMethods,
               tripOnScopeViolation: oldPolicy.tripOnScopeViolation,
               requireVerifiedCounterparty: oldPolicy.requireVerifiedCounterparty,
+              alertWebhookUrl: oldPolicy.alertWebhookUrl,
             },
           }),
         });
@@ -648,6 +653,33 @@ export function FuseConsole() {
         throw new Error(err.message ?? err.error ?? 'Reset failed');
       }
       await Promise.all([loadFuses(), loadActiveFuse(fuseId)]);
+    });
+  }
+
+  async function handleTestAlert(fuseId: string) {
+    await runBusy('alert-test', async () => {
+      setAlertTestMsg(null);
+      const res = await fetch(`/api/fuses/${encodeURIComponent(fuseId)}/alerts/test`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ webhookUrl: activeFuse?.state.signedPolicy.payload.alertWebhookUrl }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        result?: { deliveredWebhook?: boolean; deliveredTelegram?: boolean; errors?: string[] };
+      };
+      if (!res.ok || !json.ok) {
+        setAlertTestMsg(json.error ?? 'Failed to send test alert');
+        return;
+      }
+      if (json.result?.deliveredWebhook || json.result?.deliveredTelegram) {
+        setAlertTestMsg('Test alert delivered');
+      } else if (json.result?.errors?.length) {
+        setAlertTestMsg(json.result.errors[0] ?? 'Webhook delivery failed');
+      } else {
+        setAlertTestMsg('Add a webhook URL on this guard or set FUSE_ALERT_WEBHOOK_URL first');
+      }
     });
   }
 
@@ -1743,6 +1775,23 @@ export function FuseConsole() {
                               </div>
                               <span className="mono text-[10px] font-bold uppercase text-[#6F4A03]">Pauses</span>
                             </div>
+
+                            <div className="flex items-center justify-between gap-2 border border-[#DAD6CD] bg-[#FBF6ED] px-3.5 py-2.5">
+                              <div className="min-w-0">
+                                <div className="text-xs font-semibold">Real-time alerts</div>
+                                <div className="mono truncate text-[11px] text-[#6B6F76]">
+                                  {alertTestMsg ?? (policy.alertWebhookUrl || 'Server default / Telegram')}
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={busyAction !== null}
+                                onClick={() => void handleTestAlert(state.fuseId)}
+                                className="mono shrink-0 rounded-full border border-[#C9D6FE] bg-[#E4EBFE] px-3 py-1 text-[10px] font-bold text-[#3A4FD1] transition-colors hover:bg-[#3A4FD1] hover:text-white disabled:opacity-50"
+                              >
+                                {busyAction === 'alert-test' ? 'Sending...' : 'Send Test'}
+                              </button>
+                            </div>
                           </div>
                         </div>
 
@@ -2016,7 +2065,7 @@ export function FuseConsole() {
                       className="mono inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6B6F76] hover:text-[#1F1E1C]"
                     >
                       {showAdvanced ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                      Advanced settings (Agent ID, asset &amp; website)
+                      Advanced settings (Agent ID, asset, website &amp; alerts)
                     </button>
 
                     {showAdvanced && (
@@ -2049,6 +2098,18 @@ export function FuseConsole() {
                             required
                             value={formAllowedOrigin}
                             onChange={(e) => setFormAllowedOrigin(e.target.value)}
+                            className="mono mt-1 w-full border border-[#DAD6CD] bg-white px-3 py-1.5 text-xs outline-none focus:border-[#3A4FD1]"
+                          />
+                        </label>
+                        <label className="block sm:col-span-3">
+                          <span className="mono text-[10px] font-semibold uppercase text-[#6B6F76]">
+                            Alert Webhook URL (Slack / Discord / HTTPS — optional)
+                          </span>
+                          <input
+                            type="url"
+                            value={formAlertWebhookUrl}
+                            onChange={(e) => setFormAlertWebhookUrl(e.target.value)}
+                            placeholder="https://hooks.slack.com/services/... or Discord webhook URL"
                             className="mono mt-1 w-full border border-[#DAD6CD] bg-white px-3 py-1.5 text-xs outline-none focus:border-[#3A4FD1]"
                           />
                         </label>
