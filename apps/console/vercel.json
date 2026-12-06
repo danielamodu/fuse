@@ -1,5 +1,5 @@
 {
   "framework": "nextjs",
   "installCommand": "cd ../.. && pnpm install --frozen-lockfile",
-  "buildCommand": "cd ../.. && pnpm --filter fuse build && pnpm --filter @fuse/console build"
+  "buildCommand": "cd ../.. && pnpm --filter fuse-agent build && pnpm --filter @fuse/console build"
 }
