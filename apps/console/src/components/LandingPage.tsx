@@ -653,12 +653,12 @@ export function LandingPage() {
                 {copiedWrap ? (
                   <>
                     <Check className="h-4 w-4 text-[#6E8A6A]" />
-                    Copied command
+                    <span className="mono">Copied npx fuse-agent</span>
                   </>
                 ) : (
                   <>
                     <Copy className="h-4 w-4 text-[#3A4FD1]" />
-                    Copy agent setup
+                    <span className="mono">npx fuse-agent</span>
                   </>
                 )}
               </button>
