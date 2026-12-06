@@ -215,7 +215,7 @@ const FLOW_SCENARIOS: Record<
     steps: ['Agent requests data', 'Recipient is verified', 'Under your limit', 'Paid safely'],
     summary:
       'The seller is verified and the price is within your limit. Fuse pays automatically — with zero extra gas fees — and saves a receipt.',
-    explorerLabel: 'See live payment receipt ↗',
+    explorerLabel: 'See live payment receipt',
     explorerUrl:
       'https://ccdexplorer.io/testnet/transaction/714a5845c894094dde8fdea78900a6082d275ffeae39d8c7f8d0ac95bdd1cdb6',
   },
@@ -227,7 +227,7 @@ const FLOW_SCENARIOS: Record<
     steps: ['Fake prompt attacks AI', 'Seller check fails', 'Circuit breaker trips', 'Zero CCD spent'],
     summary:
       'A malicious webpage told your AI to pay a scammer. Fuse checks the seller, rejects the request before signing, and locks the agent.',
-    explorerLabel: 'See live block on-chain ↗',
+    explorerLabel: 'See live block on-chain',
     explorerUrl:
       'https://ccdexplorer.io/testnet/transaction/36854af53842e5ef9a46c9e449ed106eef86af04c0169521bdfa4386cba4e576',
   },
@@ -239,7 +239,7 @@ const FLOW_SCENARIOS: Record<
     steps: ['Big purchase requested', 'Exceeds quick-pay limit', 'Sent to your inbox', 'Waits for Approve'],
     summary:
       'Whenever an agent asks for more than your quick-pay amount, Fuse holds it in your approval queue until you say yes or no.',
-    explorerLabel: 'View live contract ↗',
+    explorerLabel: 'View live contract',
     explorerUrl: 'https://ccdexplorer.io/testnet/contract/13230/0',
   },
   kill: {
@@ -250,7 +250,7 @@ const FLOW_SCENARIOS: Record<
     steps: ['You hit Kill Switch', 'Saved to Concordium', 'Agent & tools frozen', 'Safe until you reset'],
     summary:
       'One click writes your stop order directly to the Concordium blockchain so every tool and wallet connected to the agent stops cold.',
-    explorerLabel: 'See live kill switch tx ↗',
+    explorerLabel: 'See live kill switch tx',
     explorerUrl:
       'https://ccdexplorer.io/testnet/transaction/ce84dcce1875a4c50b4b41124ce478fdf3983d9a7965bd3af0cc1a7b5518eedf',
   },
@@ -1152,6 +1152,7 @@ export function LandingPage() {
                     className="mono inline-flex w-full items-center justify-center gap-1.5 border border-[#1F1E1C] bg-[#FFFFFF] px-4 py-2.5 text-xs font-semibold text-[#1F1E1C] transition-colors hover:bg-[#3A4FD1] hover:text-white lg:w-auto"
                   >
                     {flow.explorerLabel}
+                    <ExternalLink className="h-3.5 w-3.5" />
                   </a>
                 </div>
               </div>

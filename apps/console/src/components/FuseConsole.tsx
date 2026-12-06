@@ -720,7 +720,7 @@ export function FuseConsole() {
         : { bg: 'bg-[#DEF2DB]', border: 'border-[#6E8A6A]', text: 'text-[#2E402C]', dot: 'bg-[#6E8A6A]', headline: 'Active & Protecting' };
 
   return (
-    <div className="blueprint-grid relative flex min-h-screen w-full bg-[#F3F1EC] pb-20 text-[#1F1E1C] md:pb-0">
+    <div className="blueprint-grid relative flex min-h-screen w-full bg-[#F3F1EC] pb-20 text-[#1F1E1C] md:pb-0 lg:h-screen lg:overflow-hidden">
       {/* Dim classical architectural backdrop */}
       <img
         src="/art/console-arch.webp"
@@ -947,9 +947,9 @@ export function FuseConsole() {
       </nav>
 
       {/* EDGE-TO-EDGE MAIN WORKSPACE */}
-      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col lg:h-screen lg:overflow-hidden">
         {/* Top Bar */}
-        <header className="flex h-14 items-center justify-between border-b border-[#DAD6CD] bg-[#F3F1EC]/85 px-5 backdrop-blur-sm sm:px-8">
+        <header className="flex h-14 shrink-0 items-center justify-between border-b border-[#DAD6CD] bg-[#F3F1EC]/85 px-5 backdrop-blur-sm sm:px-8">
           <div className="flex items-center gap-3">
             <img src="/logo.png" alt="Fuse" className="h-6 w-6 object-cover md:hidden" />
             <h1 className="font-display text-sm font-semibold tracking-[-0.01em] sm:text-base">
@@ -987,9 +987,9 @@ export function FuseConsole() {
           </div>
         </header>
 
-        <div className="flex-1 p-5 sm:p-8">
+        <div className="flex min-h-0 flex-1 flex-col p-4 sm:p-5 lg:overflow-hidden lg:p-6">
           {(walletError || actionError) && (
-            <div className="mb-5 flex items-center justify-between gap-3 border border-[#C23B3B] bg-[#FFE4E1] px-4 py-3 text-xs text-[#912727]">
+            <div className="mb-3 flex shrink-0 items-center justify-between gap-3 border border-[#C23B3B] bg-[#FFE4E1] px-4 py-3 text-xs text-[#912727]">
               <span>{actionError ?? walletError}</span>
               <button
                 type="button"
@@ -1004,12 +1004,12 @@ export function FuseConsole() {
             </div>
           )}
 
-          <div key={activeTab} className="animate-panel-enter space-y-6">
+          <div key={activeTab} className="animate-panel-enter flex min-h-0 flex-1 flex-col">
             {/* ================= OVERVIEW ================= */}
             {activeTab === 'overview' && (
               <>
                 {!state || !policy ? (
-                  <div className="flex flex-col gap-4 lg:h-[calc(100vh-7.5rem)] lg:overflow-hidden">
+                  <div className="flex min-h-0 flex-1 flex-col gap-4 lg:overflow-hidden">
                     {/* Top Launchpad */}
                     <div className="corner-ticks shrink-0 border border-[#1F1E1C] bg-[#FFFFFF] shadow-[3px_3px_0px_#3A4FD1]">
                       <div className="corner-ticks-bottom grid grid-cols-1 lg:grid-cols-12">
@@ -1336,19 +1336,19 @@ export function FuseConsole() {
                     </div>
                   </div>
                 ) : (
-                  <>
+                  <div className="flex min-h-0 flex-1 flex-col gap-4 lg:overflow-hidden">
                     {/* BREAKER CONTROL BAR */}
-                    <div className="corner-ticks border border-[#1F1E1C] bg-[#FFFFFF]">
-                      <div className="corner-ticks-bottom flex flex-col justify-between gap-5 p-6 sm:flex-row sm:items-center">
+                    <div className="corner-ticks shrink-0 border border-[#1F1E1C] bg-[#FFFFFF]">
+                      <div className="corner-ticks-bottom flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center sm:p-5">
                         <div className="flex items-start gap-4">
-                          <div className={`flex h-12 w-12 shrink-0 items-center justify-center border ${statusTone.bg} ${statusTone.border}`}>
-                            <span className={`h-3.5 w-3.5 ${statusTone.dot}`} />
+                          <div className={`flex h-11 w-11 shrink-0 items-center justify-center border ${statusTone.bg} ${statusTone.border}`}>
+                            <span className={`h-3 w-3 ${statusTone.dot}`} />
                           </div>
                           <div>
                             <div className={`mono text-xs font-bold uppercase tracking-wider ${statusTone.text}`}>
                               {statusTone.headline}
                             </div>
-                            <p className="mt-1 text-sm text-[#6B6F76]">
+                            <p className="mt-0.5 text-sm text-[#6B6F76]">
                               Guarding <span className="mono font-semibold text-[#1F1E1C]">{policy.agentTokenAddress}</span>
                               {state.tripReason ? ` · ${state.tripReason}` : ''}
                             </p>
@@ -1390,47 +1390,47 @@ export function FuseConsole() {
                     </div>
 
                     {/* 3 METRIC TILES */}
-                    <div className="grid grid-cols-1 gap-px border border-[#DAD6CD] bg-[#DAD6CD] md:grid-cols-3">
-                      <div className="bg-[#FFFFFF] p-6">
+                    <div className="grid shrink-0 grid-cols-1 gap-px border border-[#DAD6CD] bg-[#DAD6CD] md:grid-cols-3">
+                      <div className="bg-[#FFFFFF] p-4 sm:p-5">
                         <div className="mono flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[#6B6F76]">
                           <span>Spent</span>
                           <span>{usedPct}%</span>
                         </div>
-                        <div className="font-display mt-3 flex items-baseline gap-2 text-3xl font-semibold tracking-tight tabular-nums">
+                        <div className="font-display mt-2 flex items-baseline gap-2 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
                           <span>{formatMicroUnits(spentBig.toString(), policy.asset)}</span>
                           <span className="text-sm font-medium text-[#6B6F76]">
                             / {formatMicroUnits(maxBig.toString(), policy.asset)}
                           </span>
                         </div>
-                        <div className="mt-5 grid grid-cols-10 gap-1.5">
+                        <div className="mt-3 grid grid-cols-10 gap-1.5">
                           {Array.from({ length: 10 }).map((_, idx) => {
                             const filled = idx < activeSegments;
                             const tone =
                               usedPct >= 90 ? 'bg-[#C23B3B]' : usedPct >= 70 ? 'bg-[#E2664B]' : 'bg-[#3A4FD1]';
-                            return <div key={idx} className={`h-3 transition-colors ${filled ? tone : 'bg-[#EFEBE2]'}`} />;
+                            return <div key={idx} className={`h-2.5 transition-colors ${filled ? tone : 'bg-[#EFEBE2]'}`} />;
                           })}
                         </div>
-                        <p className="mt-3 text-xs text-[#6B6F76]">
+                        <p className="mt-2 text-xs text-[#6B6F76]">
                           Max {formatMicroUnits(policy.maxPerTxAmount, policy.asset)} per payment
                         </p>
                       </div>
 
-                      <div className="bg-[#FFFFFF] p-6">
+                      <div className="bg-[#FFFFFF] p-4 sm:p-5">
                         <div className="mono flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[#6B6F76]">
                           <span>Speed</span>
                           <span>{windowSec}s window</span>
                         </div>
-                        <div className="font-display mt-3 flex items-baseline gap-2 text-3xl font-semibold tracking-tight tabular-nums">
+                        <div className="font-display mt-2 flex items-baseline gap-2 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
                           <span>{recentTxCount}</span>
                           <span className="text-sm font-medium text-[#6B6F76]">
                             / {maxTxCount} allowed
                           </span>
                         </div>
-                        <div className="mt-5 flex gap-1.5">
+                        <div className="mt-3 flex gap-1.5">
                           {Array.from({ length: Math.min(10, Math.max(3, maxTxCount)) }).map((_, idx) => (
                             <div
                               key={idx}
-                              className={`h-3 flex-1 ${
+                              className={`h-2.5 flex-1 ${
                                 idx < recentTxCount
                                   ? recentTxCount >= maxTxCount
                                     ? 'bg-[#E0A23A]'
@@ -1440,24 +1440,24 @@ export function FuseConsole() {
                             />
                           ))}
                         </div>
-                        <p className="mt-3 text-xs text-[#6B6F76]">
+                        <p className="mt-2 text-xs text-[#6B6F76]">
                           Total completed: {state.txCount} payment{state.txCount === 1 ? '' : 's'}
                         </p>
                       </div>
 
-                      <div className="bg-[#FFFFFF] p-6">
+                      <div className="bg-[#FFFFFF] p-4 sm:p-5">
                         <div className="mono flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[#6B6F76]">
                           <span>Owner Check</span>
                           <Fingerprint className="h-4 w-4 text-[#3A4FD1]" />
                         </div>
-                        <div className="font-display mt-3 text-2xl font-semibold tracking-tight">
+                        <div className="font-display mt-2 text-xl font-semibold tracking-tight sm:text-2xl">
                           Human Verified
                         </div>
-                        <div className="mono mt-4 flex items-center justify-between border border-[#DAD6CD] bg-[#FBF6ED] px-3 py-2 text-[11px] text-[#54524E]">
+                        <div className="mono mt-3 flex items-center justify-between border border-[#DAD6CD] bg-[#FBF6ED] px-3 py-1.5 text-[11px] text-[#54524E]">
                           <span>{shortenHash(zkCommitmentId, 8, 6)}</span>
                           <span className="text-[#3A4FD1]">{zkVerifierMode}</span>
                         </div>
-                        <p className="mt-3 text-xs text-[#6B6F76]">
+                        <p className="mt-2 text-xs text-[#6B6F76]">
                           {pendingApprovals.length > 0 ? (
                             <button
                               type="button"
@@ -1474,10 +1474,10 @@ export function FuseConsole() {
                     </div>
 
                     {/* ACTIVE RULES + LIVE ACTIVITY */}
-                    <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-                      <div className="flex flex-col justify-between border border-[#DAD6CD] bg-[#FFFFFF] p-6 lg:col-span-5">
+                    <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-12">
+                      <div className="flex min-h-0 flex-col justify-between border border-[#DAD6CD] bg-[#FFFFFF] p-5 lg:col-span-5">
                         <div>
-                          <div className="flex items-center justify-between border-b border-[#DAD6CD] pb-3">
+                          <div className="flex items-center justify-between border-b border-[#DAD6CD] pb-2.5">
                             <h3 className="font-display text-base font-semibold">Active Rules</h3>
                             <button
                               type="button"
@@ -1488,8 +1488,8 @@ export function FuseConsole() {
                             </button>
                           </div>
 
-                          <div className="mt-4 space-y-2.5">
-                            <div className="flex items-center justify-between border border-[#DAD6CD] bg-[#FBF6ED] px-3.5 py-3">
+                          <div className="mt-3 space-y-2">
+                            <div className="flex items-center justify-between border border-[#DAD6CD] bg-[#FBF6ED] px-3.5 py-2.5">
                               <div>
                                 <div className="text-xs font-semibold">Allowed websites</div>
                                 <div className="mono text-[11px] text-[#6B6F76]">{policy.allowedOrigins.join(', ')}</div>
@@ -1497,7 +1497,7 @@ export function FuseConsole() {
                               <span className="mono text-[10px] font-bold uppercase text-[#2E402C]">Checked</span>
                             </div>
 
-                            <div className="flex items-center justify-between border border-[#DAD6CD] bg-[#FBF6ED] px-3.5 py-3">
+                            <div className="flex items-center justify-between border border-[#DAD6CD] bg-[#FBF6ED] px-3.5 py-2.5">
                               <div>
                                 <div className="text-xs font-semibold">Seller scam firewall</div>
                                 <div className="mono text-[11px] text-[#6B6F76]">Blocks unverified addresses</div>
@@ -1505,7 +1505,7 @@ export function FuseConsole() {
                               <span className="mono text-[10px] font-bold uppercase text-[#3A4FD1]">On</span>
                             </div>
 
-                            <div className="flex items-center justify-between border border-[#DAD6CD] bg-[#FBF6ED] px-3.5 py-3">
+                            <div className="flex items-center justify-between border border-[#DAD6CD] bg-[#FBF6ED] px-3.5 py-2.5">
                               <div>
                                 <div className="text-xs font-semibold">Ask me before paying over</div>
                                 <div className="mono text-[11px] text-[#6B6F76]">
@@ -1519,7 +1519,7 @@ export function FuseConsole() {
                           </div>
                         </div>
 
-                        <div className="mt-5 flex gap-2 border-t border-[#DAD6CD] pt-4">
+                        <div className="mt-4 flex gap-2 border-t border-[#DAD6CD] pt-3">
                           <button
                             type="button"
                             onClick={() => setActiveTab('attacks')}
@@ -1538,8 +1538,8 @@ export function FuseConsole() {
                         </div>
                       </div>
 
-                      <div className="border border-[#1F1E1C] bg-[#1F1E1C] p-6 text-[#F3F1EC] lg:col-span-7">
-                        <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
+                      <div className="flex min-h-0 flex-col border border-[#1F1E1C] bg-[#1F1E1C] p-5 text-[#F3F1EC] lg:col-span-7">
+                        <div className="mb-3 flex shrink-0 items-center justify-between border-b border-white/10 pb-2.5">
                           <div className="mono flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-white/80">
                             <span className="h-2 w-2 bg-[#6E8A6A]" />
                             Live Activity ({activeFuse.events.length})
@@ -1556,7 +1556,7 @@ export function FuseConsole() {
                           )}
                         </div>
 
-                        <div className="mono max-h-64 space-y-2 overflow-y-auto pr-1 text-[11px] leading-relaxed">
+                        <div className="mono min-h-0 flex-1 space-y-2 overflow-y-auto pr-1 text-[11px] leading-relaxed">
                           {activeFuse.events.length === 0 ? (
                             <div className="py-10 text-center text-white/45">
                               No activity yet — run a test in Test Attacks or connect your AI.
@@ -1594,21 +1594,21 @@ export function FuseConsole() {
                         </div>
                       </div>
                     </div>
-                  </>
+                  </div>
                 )}
               </>
             )}
 
             {/* ================= NEW GUARD (INTERACTIVE SLIDERS + PLAIN SUMMARY) ================= */}
             {activeTab === 'create' && (
-              <form onSubmit={handleCreateFuse} className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+              <form onSubmit={handleCreateFuse} className="grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-12 lg:overflow-hidden">
                 {/* Left 7 cols */}
-                <div className="space-y-6 border border-[#1F1E1C] bg-[#FFFFFF] p-6 sm:p-8 lg:col-span-7">
+                <div className="flex min-h-0 flex-col justify-between gap-3.5 border border-[#1F1E1C] bg-[#FFFFFF] p-5 sm:p-6 lg:col-span-7 lg:overflow-y-auto">
                   <div>
-                    <h2 className="font-display text-2xl font-medium tracking-[-0.03em] sm:text-3xl">
+                    <h2 className="font-display text-xl font-medium tracking-[-0.03em] sm:text-2xl">
                       Set up protection
                     </h2>
-                    <p className="mt-1.5 text-sm text-[#6B6F76]">
+                    <p className="mt-1 text-xs text-[#6B6F76] sm:text-sm">
                       Pick how strict Fuse should be. You can change or pause this anytime.
                     </p>
                   </div>
@@ -1618,7 +1618,7 @@ export function FuseConsole() {
                     <button
                       type="button"
                       onClick={() => applyPreset('agent')}
-                      className={`border p-4 text-left transition-all ${
+                      className={`border p-3 text-left transition-all ${
                         preset === 'agent'
                           ? 'border-[#1F1E1C] bg-[#FBF6ED] shadow-[3px_3px_0px_#3A4FD1]'
                           : 'border-[#DAD6CD] bg-[#FFFFFF] hover:border-[#1F1E1C]'
@@ -1628,14 +1628,14 @@ export function FuseConsole() {
                         <span className="text-[#3A4FD1]">AI Agent</span>
                         {preset === 'agent' && <span className="bg-[#3A4FD1] px-1.5 py-0.5 text-white">ACTIVE</span>}
                       </div>
-                      <div className="font-display mt-1.5 text-base font-semibold">Auto-pay small amounts</div>
-                      <p className="mt-1 text-xs text-[#6B6F76]">Pays verified sellers fast under your limit.</p>
+                      <div className="font-display mt-1 text-sm font-semibold sm:text-base">Auto-pay small amounts</div>
+                      <p className="mt-0.5 text-xs text-[#6B6F76]">Pays verified sellers fast under your limit.</p>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => applyPreset('human')}
-                      className={`border p-4 text-left transition-all ${
+                      className={`border p-3 text-left transition-all ${
                         preset === 'human'
                           ? 'border-[#1F1E1C] bg-[#FBF6ED] shadow-[3px_3px_0px_#E0A23A]'
                           : 'border-[#DAD6CD] bg-[#FFFFFF] hover:border-[#1F1E1C]'
@@ -1645,17 +1645,17 @@ export function FuseConsole() {
                         <span className="text-[#6F4A03]">Human-Supervised</span>
                         {preset === 'human' && <span className="bg-[#1F1E1C] px-1.5 py-0.5 text-white">ACTIVE</span>}
                       </div>
-                      <div className="font-display mt-1.5 text-base font-semibold">Ask me almost always</div>
-                      <p className="mt-1 text-xs text-[#6B6F76]">Lower cap and asks for approval early.</p>
+                      <div className="font-display mt-1 text-sm font-semibold sm:text-base">Ask me almost always</div>
+                      <p className="mt-0.5 text-xs text-[#6B6F76]">Lower cap and asks for approval early.</p>
                     </button>
                   </div>
 
                   {/* Interactive CCD Sliders */}
-                  <div className="space-y-4">
-                    <div className="border border-[#DAD6CD] bg-[#FBF6ED] p-4">
+                  <div className="space-y-3">
+                    <div className="border border-[#DAD6CD] bg-[#FBF6ED] p-3">
                       <div className="flex items-center justify-between">
                         <span className="text-sm font-medium">Max per payment</span>
-                        <span className="font-display text-lg font-semibold text-[#3A4FD1]">
+                        <span className="font-display text-base font-semibold text-[#3A4FD1]">
                           {fmtCcd(maxPerTxCcd, formAsset)}
                         </span>
                       </div>
@@ -1670,9 +1670,9 @@ export function FuseConsole() {
                           setMaxPerTxCcd(v);
                           if (maxTotalCcd < v) setMaxTotalCcd(v);
                         }}
-                        className="mt-3 w-full accent-[#3A4FD1]"
+                        className="mt-2 w-full accent-[#3A4FD1]"
                       />
-                      <div className="mt-2 flex flex-wrap gap-1.5">
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
                         {[0.01, 0.05, 0.1, 0.25, 0.5].map((v) => (
                           <button
                             key={v}
@@ -1693,10 +1693,10 @@ export function FuseConsole() {
                       </div>
                     </div>
 
-                    <div className="border border-[#DAD6CD] bg-[#FBF6ED] p-4">
+                    <div className="border border-[#DAD6CD] bg-[#FBF6ED] p-3">
                       <div className="flex items-center justify-between">
                         <span className="text-sm font-medium">Total budget</span>
-                        <span className="font-display text-lg font-semibold text-[#3A4FD1]">
+                        <span className="font-display text-base font-semibold text-[#3A4FD1]">
                           {fmtCcd(maxTotalCcd, formAsset)}
                         </span>
                       </div>
@@ -1707,9 +1707,9 @@ export function FuseConsole() {
                         step={0.05}
                         value={maxTotalCcd}
                         onChange={(e) => setMaxTotalCcd(Number(e.target.value))}
-                        className="mt-3 w-full accent-[#3A4FD1]"
+                        className="mt-2 w-full accent-[#3A4FD1]"
                       />
-                      <div className="mt-2 flex flex-wrap gap-1.5">
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
                         {[0.1, 0.25, 0.5, 1, 2.5].map((v) => (
                           <button
                             key={v}
@@ -1727,8 +1727,8 @@ export function FuseConsole() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                      <div className="border border-[#DAD6CD] bg-[#FBF6ED] p-4">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="border border-[#DAD6CD] bg-[#FBF6ED] p-3">
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-medium">Ask me before paying over</span>
                           <span className="mono text-xs font-bold text-[#6F4A03]">
@@ -1742,22 +1742,22 @@ export function FuseConsole() {
                           step={0.005}
                           value={stepUpCcd}
                           onChange={(e) => setStepUpCcd(Number(e.target.value))}
-                          className="mt-3 w-full accent-[#E0A23A]"
+                          className="mt-2 w-full accent-[#E0A23A]"
                         />
                       </div>
 
-                      <div className="border border-[#DAD6CD] bg-[#FBF6ED] p-4">
+                      <div className="border border-[#DAD6CD] bg-[#FBF6ED] p-3">
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-medium">Speed limit</span>
                           <span className="mono text-xs font-bold">{formMaxTxCount} tx / {formWindowSec}s</span>
                         </div>
-                        <div className="mt-3 flex gap-1.5">
+                        <div className="mt-2 flex gap-1.5">
                           {[3, 5, 10].map((n) => (
                             <button
                               key={n}
                               type="button"
                               onClick={() => setFormMaxTxCount(n)}
-                              className={`mono flex-1 border py-1.5 text-xs font-semibold ${
+                              className={`mono flex-1 border py-1 text-xs font-semibold ${
                                 formMaxTxCount === n
                                   ? 'border-[#1F1E1C] bg-[#1F1E1C] text-white'
                                   : 'border-[#DAD6CD] bg-white text-[#1F1E1C]'
@@ -1772,8 +1772,8 @@ export function FuseConsole() {
                   </div>
 
                   {/* Scope Switch + Collapsible Advanced */}
-                  <div className="space-y-3">
-                    <label className="flex items-center gap-3 border border-[#DAD6CD] bg-[#FBF6ED] p-3.5 text-xs sm:text-sm">
+                  <div className="space-y-2.5">
+                    <label className="flex items-center gap-3 border border-[#DAD6CD] bg-[#FBF6ED] p-2.5 text-xs">
                       <input
                         type="checkbox"
                         checked={formTripOnScope}
@@ -1793,7 +1793,7 @@ export function FuseConsole() {
                     </button>
 
                     {showAdvanced && (
-                      <div className="grid grid-cols-1 gap-4 border border-[#DAD6CD] bg-[#FBF6ED] p-4 sm:grid-cols-3">
+                      <div className="grid grid-cols-1 gap-3 border border-[#DAD6CD] bg-[#FBF6ED] p-3 sm:grid-cols-3">
                         <label className="block">
                           <span className="mono text-[10px] font-semibold uppercase text-[#6B6F76]">Agent ID</span>
                           <input
@@ -1801,7 +1801,7 @@ export function FuseConsole() {
                             required
                             value={boundAgentToken}
                             onChange={(e) => setBoundAgentToken(e.target.value)}
-                            className="mono mt-1 w-full border border-[#DAD6CD] bg-white px-3 py-2 text-xs outline-none focus:border-[#3A4FD1]"
+                            className="mono mt-1 w-full border border-[#DAD6CD] bg-white px-3 py-1.5 text-xs outline-none focus:border-[#3A4FD1]"
                           />
                         </label>
                         <label className="block">
@@ -1809,7 +1809,7 @@ export function FuseConsole() {
                           <select
                             value={formAsset}
                             onChange={(e) => setFormAsset(e.target.value)}
-                            className="mono mt-1 w-full border border-[#DAD6CD] bg-white px-3 py-2 text-xs outline-none focus:border-[#3A4FD1]"
+                            className="mono mt-1 w-full border border-[#DAD6CD] bg-white px-3 py-1.5 text-xs outline-none focus:border-[#3A4FD1]"
                           >
                             <option value="CCD">CCD</option>
                             <option value="USDR">USDR</option>
@@ -1822,7 +1822,7 @@ export function FuseConsole() {
                             required
                             value={formAllowedOrigin}
                             onChange={(e) => setFormAllowedOrigin(e.target.value)}
-                            className="mono mt-1 w-full border border-[#DAD6CD] bg-white px-3 py-2 text-xs outline-none focus:border-[#3A4FD1]"
+                            className="mono mt-1 w-full border border-[#DAD6CD] bg-white px-3 py-1.5 text-xs outline-none focus:border-[#3A4FD1]"
                           />
                         </label>
                       </div>
@@ -1831,16 +1831,16 @@ export function FuseConsole() {
                 </div>
 
                 {/* Right 5 cols: Full-height Plain-English Summary Card */}
-                <div className="flex flex-col lg:col-span-5">
+                <div className="flex min-h-0 flex-col lg:col-span-5">
                   <div className="corner-ticks flex flex-1 flex-col justify-between border border-[#1F1E1C] bg-[#1F1E1C] text-[#F3F1EC] shadow-[3px_3px_0px_#3A4FD1]">
-                    <div className="corner-ticks-bottom flex flex-1 flex-col justify-between p-7">
+                    <div className="corner-ticks-bottom flex flex-1 flex-col justify-between p-6">
                       <div>
                         <div className="mono flex items-center justify-between border-b border-white/15 pb-3 text-[10px] font-semibold uppercase tracking-widest text-white/75">
                           <span>YOUR RULE SUMMARY</span>
                           <span className="bg-[#3A4FD1] px-2 py-0.5 text-white">READY</span>
                         </div>
 
-                        <div className="my-6 flex items-center justify-between gap-2 border border-white/15 bg-white/5 p-3.5 text-center">
+                        <div className="my-4 flex items-center justify-between gap-2 border border-white/15 bg-white/5 p-3 text-center">
                           <div className="min-w-0 flex-1 border border-white/15 bg-white/5 p-2">
                             <div className="mono text-[9px] text-white/55">YOUR AI</div>
                             <div className="mono truncate text-[11px] font-semibold text-white">{boundAgentToken}</div>
@@ -1857,7 +1857,7 @@ export function FuseConsole() {
                           </div>
                         </div>
 
-                        <ul className="space-y-3.5 text-sm">
+                        <ul className="space-y-2.5 text-sm">
                           <li className="flex items-start gap-3">
                             <span className="mt-1.5 h-2 w-2 shrink-0 bg-[#3A4FD1]" />
                             <span>
@@ -1887,11 +1887,11 @@ export function FuseConsole() {
                         </ul>
                       </div>
 
-                      <div className="pt-8">
+                      <div className="pt-4">
                         <button
                           type="submit"
                           disabled={busyAction !== null}
-                          className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#3A4FD1] px-6 text-sm font-semibold text-white transition-colors hover:bg-white hover:text-[#1F1E1C] disabled:opacity-60"
+                          className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#3A4FD1] px-6 text-sm font-semibold text-white transition-colors hover:bg-white hover:text-[#1F1E1C] disabled:opacity-60"
                         >
                           {busyAction === 'create' ? (
                             <>
@@ -1905,7 +1905,7 @@ export function FuseConsole() {
                             </>
                           )}
                         </button>
-                        <p className="mono mt-3 text-center text-[10px] text-white/50">
+                        <p className="mono mt-2.5 text-center text-[10px] text-white/50">
                           Saves on Concordium &amp; generates your AI setup command
                         </p>
                       </div>
@@ -1917,30 +1917,32 @@ export function FuseConsole() {
 
             {/* ================= CONNECT AI ================= */}
             {activeTab === 'connect' && (
-              <div className="space-y-5">
-                <div className="grid grid-cols-1 gap-px border border-[#DAD6CD] bg-[#DAD6CD] sm:grid-cols-3">
+              <div className="flex min-h-0 flex-1 flex-col gap-4 lg:overflow-hidden">
+                <div className="grid shrink-0 grid-cols-1 gap-px border border-[#DAD6CD] bg-[#DAD6CD] sm:grid-cols-3">
                   {[
                     ['01 · YOUR AI', 'Claude, Cursor, or any bot asks to call a tool or pay'],
                     ['02 · FUSE CHECK', 'Verifies the seller and checks your spending limits'],
                     ['03 · SAFE SIGNING', 'Your wallet keys never enter the AI prompt'],
                   ].map(([title, desc]) => (
-                    <div key={title} className="bg-[#FBF6ED] p-4">
+                    <div key={title} className="bg-[#FBF6ED] p-3.5">
                       <div className="mono text-[10px] font-bold uppercase tracking-wider text-[#3A4FD1]">{title}</div>
                       <p className="mt-1 text-xs text-[#54524E]">{desc}</p>
                     </div>
                   ))}
                 </div>
 
-                <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-                  <div className="space-y-4 border border-[#1F1E1C] bg-[#FFFFFF] p-6 shadow-[3px_3px_0px_#3A4FD1] lg:col-span-5">
-                    <h2 className="font-display text-xl font-medium tracking-[-0.02em]">
-                      Your Guard Key
-                    </h2>
-                    <p className="text-sm text-[#6B6F76]">
-                      Paste this command into your AI tool. It only identifies this guard — it cannot spend past your rules or touch your wallet directly.
-                    </p>
+                <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-12">
+                  <div className="flex min-h-0 flex-col justify-between border border-[#1F1E1C] bg-[#FFFFFF] p-5 shadow-[3px_3px_0px_#3A4FD1] lg:col-span-5">
+                    <div>
+                      <h2 className="font-display text-xl font-medium tracking-[-0.02em]">
+                        Your Guard Key
+                      </h2>
+                      <p className="mt-1.5 text-sm text-[#6B6F76]">
+                        Paste this command into your AI tool. It only identifies this guard — it cannot spend past your rules or touch your wallet directly.
+                      </p>
+                    </div>
 
-                    <div className="space-y-3 pt-2">
+                    <div className="space-y-3 pt-3">
                       <div className="border border-[#DAD6CD] bg-[#FBF6ED] p-3.5">
                         <div className="mono flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#6B6F76]">
                           <span>Guard ID</span>
@@ -1983,8 +1985,8 @@ export function FuseConsole() {
                     </div>
                   </div>
 
-                  <div className="border border-[#1F1E1C] bg-[#1F1E1C] p-6 text-[#F3F1EC] lg:col-span-7">
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+                  <div className="flex min-h-0 flex-col border border-[#1F1E1C] bg-[#1F1E1C] p-5 text-[#F3F1EC] lg:col-span-7">
+                    <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3.5">
                       <div className="inline-flex rounded-full bg-white/10 p-1">
                         {(
                           [
@@ -2025,7 +2027,7 @@ export function FuseConsole() {
                       </button>
                     </div>
 
-                    <pre className="mono mt-4 overflow-x-auto text-xs leading-relaxed text-[#E4EBFE]">
+                    <pre className="mono mt-4 min-h-0 flex-1 overflow-auto text-xs leading-relaxed text-[#E4EBFE]">
                       {snippetTab === 'wrap' ? wrapSnippet : snippetTab === 'claude' ? claudeSnippet : sdkSnippet}
                     </pre>
                   </div>
@@ -2035,16 +2037,18 @@ export function FuseConsole() {
 
             {/* ================= APPROVALS ================= */}
             {activeTab === 'approvals' && (
-              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-                <div className="border border-[#DAD6CD] bg-[#FFFFFF] p-6 lg:col-span-8">
-                  <h2 className="font-display text-xl font-medium tracking-[-0.02em]">
-                    Waiting for You ({pendingApprovals.length})
-                  </h2>
-                  <p className="mt-1 text-sm text-[#6B6F76]">
-                    Requests bigger than your auto-pay limit pause here until you decide.
-                  </p>
+              <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-12 lg:overflow-hidden">
+                <div className="flex min-h-0 flex-col border border-[#DAD6CD] bg-[#FFFFFF] p-5 lg:col-span-8">
+                  <div className="shrink-0">
+                    <h2 className="font-display text-xl font-medium tracking-[-0.02em]">
+                      Waiting for You ({pendingApprovals.length})
+                    </h2>
+                    <p className="mt-1 text-sm text-[#6B6F76]">
+                      Requests bigger than your auto-pay limit pause here until you decide.
+                    </p>
+                  </div>
 
-                  <div className="mt-6 space-y-3">
+                  <div className="mt-4 min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
                     {pendingApprovals.length === 0 ? (
                       <div className="border border-dashed border-[#DAD6CD] bg-[#FBF6ED] p-12 text-center text-sm text-[#6B6F76]">
                         Nothing waiting right now. Try an over-limit test in Test Attacks to see how approvals work.
@@ -2093,8 +2097,8 @@ export function FuseConsole() {
                   </div>
                 </div>
 
-                <div className="space-y-4 lg:col-span-4">
-                  <div className="border border-[#1F1E1C] bg-[#FBF6ED] p-6 shadow-[3px_3px_0px_#E0A23A]">
+                <div className="flex min-h-0 flex-col gap-4 lg:col-span-4">
+                  <div className="shrink-0 border border-[#1F1E1C] bg-[#FBF6ED] p-5 shadow-[3px_3px_0px_#E0A23A]">
                     <span className="mono text-[10px] font-bold uppercase tracking-widest text-[#6F4A03]">
                       AUTO-PAUSE RULE
                     </span>
@@ -2108,14 +2112,14 @@ export function FuseConsole() {
                     </p>
                   </div>
 
-                  <div className="border border-[#DAD6CD] bg-[#FFFFFF] p-6">
-                    <h3 className="mono text-xs font-semibold uppercase tracking-wider text-[#6B6F76]">
+                  <div className="flex min-h-0 flex-1 flex-col border border-[#DAD6CD] bg-[#FFFFFF] p-5">
+                    <h3 className="mono shrink-0 text-xs font-semibold uppercase tracking-wider text-[#6B6F76]">
                       History ({resolvedApprovals.length})
                     </h3>
                     {resolvedApprovals.length === 0 ? (
                       <p className="mt-3 text-xs text-[#6B6F76]">No past approvals yet.</p>
                     ) : (
-                      <div className="mt-3 divide-y divide-[#DAD6CD]">
+                      <div className="mt-3 min-h-0 flex-1 divide-y divide-[#DAD6CD] overflow-y-auto pr-1">
                         {resolvedApprovals.map((app) => (
                           <div key={app.approvalId} className="flex items-center justify-between py-3 text-xs">
                             <span className="mono truncate pr-2">{app.targetUrl}</span>
@@ -2131,8 +2135,8 @@ export function FuseConsole() {
 
             {/* ================= TEST ATTACKS ================= */}
             {activeTab === 'attacks' && (
-              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-                <div className="space-y-4 border border-[#DAD6CD] bg-[#FFFFFF] p-6 lg:col-span-5">
+              <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-12 lg:overflow-hidden">
+                <div className="flex min-h-0 flex-col justify-between border border-[#DAD6CD] bg-[#FFFFFF] p-5 lg:col-span-5">
                   <div>
                     <h2 className="font-display text-xl font-medium tracking-[-0.02em]">
                       Test Your Guard
@@ -2147,7 +2151,7 @@ export function FuseConsole() {
                       Create a guard first so you have a live API key to test with.
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-3 pt-3 sm:grid-cols-2">
                       <button
                         type="button"
                         disabled={busyAction !== null}
@@ -2227,11 +2231,11 @@ export function FuseConsole() {
                   )}
                 </div>
 
-                <div className="border border-[#1F1E1C] bg-[#1F1E1C] p-6 text-[#F3F1EC] lg:col-span-7">
-                  <div className="mono mb-4 border-b border-white/10 pb-3 text-xs font-semibold uppercase tracking-wider text-white/80">
+                <div className="flex min-h-0 flex-col border border-[#1F1E1C] bg-[#1F1E1C] p-5 text-[#F3F1EC] lg:col-span-7">
+                  <div className="mono mb-3 shrink-0 border-b border-white/10 pb-2.5 text-xs font-semibold uppercase tracking-wider text-white/80">
                     Test Results ({runnerLogs.length})
                   </div>
-                  <div className="space-y-2.5">
+                  <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1">
                     {runnerLogs.length === 0 ? (
                       <div className="mono py-14 text-center text-xs text-white/45">
                         Click any button on the left to watch Fuse block or clear the request live.
@@ -2291,9 +2295,9 @@ export function FuseConsole() {
 
             {/* ================= RECEIPTS & VERIFIED SELLERS ================= */}
             {activeTab === 'receipts' && (
-              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-                <div className="border border-[#DAD6CD] bg-[#FFFFFF] p-6 lg:col-span-7">
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DAD6CD] pb-4">
+              <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-12 lg:overflow-hidden">
+                <div className="flex min-h-0 flex-col border border-[#DAD6CD] bg-[#FFFFFF] p-5 lg:col-span-7">
+                  <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[#DAD6CD] pb-3.5">
                     <div>
                       <h2 className="font-display text-xl font-medium tracking-[-0.02em]">
                         Tamper-Proof Receipts
@@ -2316,7 +2320,7 @@ export function FuseConsole() {
                     </button>
                   </div>
 
-                  <div className="mt-4 space-y-2">
+                  <div className="mt-4 min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
                     {!activeFuse || activeFuse.events.length === 0 ? (
                       <div className="py-12 text-center text-sm text-[#6B6F76]">
                         Select or run a guard to view its signed receipts.
@@ -2339,38 +2343,40 @@ export function FuseConsole() {
                   </div>
                 </div>
 
-                <div className="border border-[#DAD6CD] bg-[#FFFFFF] p-6 lg:col-span-5">
-                  <h2 className="font-display text-xl font-medium tracking-[-0.02em]">
-                    Verified Sellers
-                  </h2>
-                  <p className="mt-1 text-xs text-[#6B6F76]">
-                    Live agents registered on Concordium Testnet.
-                  </p>
+                <div className="flex min-h-0 flex-col border border-[#DAD6CD] bg-[#FFFFFF] p-5 lg:col-span-5">
+                  <div className="shrink-0">
+                    <h2 className="font-display text-xl font-medium tracking-[-0.02em]">
+                      Verified Sellers
+                    </h2>
+                    <p className="mt-1 text-xs text-[#6B6F76]">
+                      Live agents registered on Concordium Testnet.
+                    </p>
 
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      void refreshRegistry(registryQuery);
-                    }}
-                    className="mt-4 flex gap-2"
-                  >
-                    <input
-                      type="text"
-                      value={registryQuery}
-                      onChange={(e) => setRegistryQuery(e.target.value)}
-                      placeholder="12802,0:1"
-                      className="mono flex-1 border border-[#DAD6CD] bg-[#FBF6ED] px-3.5 py-2 text-xs outline-none focus:border-[#3A4FD1]"
-                    />
-                    <button
-                      type="submit"
-                      className="inline-flex h-9 items-center gap-1 rounded-full bg-[#1F1E1C] px-4 text-xs font-medium text-white hover:bg-[#3A4FD1]"
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void refreshRegistry(registryQuery);
+                      }}
+                      className="mt-3.5 flex gap-2"
                     >
-                      <Search className="h-3.5 w-3.5" />
-                      Find
-                    </button>
-                  </form>
+                      <input
+                        type="text"
+                        value={registryQuery}
+                        onChange={(e) => setRegistryQuery(e.target.value)}
+                        placeholder="12802,0:1"
+                        className="mono flex-1 border border-[#DAD6CD] bg-[#FBF6ED] px-3.5 py-2 text-xs outline-none focus:border-[#3A4FD1]"
+                      />
+                      <button
+                        type="submit"
+                        className="inline-flex h-9 items-center gap-1 rounded-full bg-[#1F1E1C] px-4 text-xs font-medium text-white hover:bg-[#3A4FD1]"
+                      >
+                        <Search className="h-3.5 w-3.5" />
+                        Find
+                      </button>
+                    </form>
+                  </div>
 
-                  <div className="mt-4 space-y-2.5">
+                  <div className="mt-4 min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1">
                     {registryAgents.map((ag, i) => {
                       const tokenAddr = ag.token_address ?? `12802,0:${ag.token_id ?? i}`;
                       return (
