@@ -2,6 +2,7 @@
 
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { triggerHaptic } from '@/lib/ux';
 import {
   ArrowDown,
   ArrowRight,
@@ -109,7 +110,7 @@ function CountUp({
   }, [to, durationMs]);
 
   return (
-    <span ref={ref}>
+    <span ref={ref} className="tabular">
       {value.toLocaleString('en-US')}
       {suffix}
     </span>
@@ -649,25 +650,34 @@ export function LandingPage() {
                       TRY THE CIRCUIT BREAKER LIVE
                     </div>
 
-                    <div className="flex flex-wrap gap-2">
+                    <div className="snap-strip flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
                       <button
                         type="button"
-                        onClick={() => setHeroDemo('paid')}
-                        className="mono inline-flex items-center gap-1 rounded-full border border-[#6E8A6A] bg-[#DEF2DB] px-3 py-1 text-[10px] font-bold uppercase text-[#2E402C] transition-transform active:scale-95"
+                        onClick={() => {
+                          triggerHaptic('light');
+                          setHeroDemo('paid');
+                        }}
+                        className="pressable mono inline-flex shrink-0 items-center gap-1 rounded-full border border-[#6E8A6A] bg-[#DEF2DB] px-3 py-1.5 text-[10px] font-bold uppercase text-[#2E402C]"
                       >
                         <Zap className="h-3 w-3" /> Safe Payment
                       </button>
                       <button
                         type="button"
-                        onClick={() => setHeroDemo('tripped')}
-                        className="mono inline-flex items-center gap-1 rounded-full border border-[#C23B3B] bg-[#FFE4E1] px-3 py-1 text-[10px] font-bold uppercase text-[#C23B3B] transition-transform active:scale-95"
+                        onClick={() => {
+                          triggerHaptic('warning');
+                          setHeroDemo('tripped');
+                        }}
+                        className="pressable mono inline-flex shrink-0 items-center gap-1 rounded-full border border-[#C23B3B] bg-[#FFE4E1] px-3 py-1.5 text-[10px] font-bold uppercase text-[#C23B3B]"
                       >
                         <OctagonAlert className="h-3 w-3" /> Scam Attack
                       </button>
                       <button
                         type="button"
-                        onClick={() => setHeroDemo(heroDemo === 'killed' ? 'armed' : 'killed')}
-                        className="mono inline-flex items-center gap-1 rounded-full border border-[#1F1E1C] bg-[#1F1E1C] px-3 py-1 text-[10px] font-bold uppercase text-white transition-colors hover:bg-[#C23B3B]"
+                        onClick={() => {
+                          triggerHaptic(heroDemo === 'killed' ? 'light' : 'warning');
+                          setHeroDemo(heroDemo === 'killed' ? 'armed' : 'killed');
+                        }}
+                        className="pressable mono inline-flex shrink-0 items-center gap-1 rounded-full border border-[#1F1E1C] bg-[#1F1E1C] px-3 py-1.5 text-[10px] font-bold uppercase text-white transition-colors hover:bg-[#C23B3B]"
                       >
                         {heroDemo === 'killed' ? (
                           <>
@@ -1095,15 +1105,18 @@ export function LandingPage() {
                 </h2>
               </div>
 
-              <div className="flex flex-wrap gap-2">
+              <div className="snap-strip flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
                 {(Object.keys(FLOW_SCENARIOS) as FlowScenarioKey[]).map((k) => {
                   const active = activeFlow === k;
                   return (
                     <button
                       key={k}
                       type="button"
-                      onClick={() => setActiveFlow(k)}
-                      className={`rounded-full border px-4 py-2 text-xs font-medium transition-all duration-200 ${
+                      onClick={() => {
+                        triggerHaptic('light');
+                        setActiveFlow(k);
+                      }}
+                      className={`pressable shrink-0 rounded-full border px-4 py-2 text-xs font-medium ${
                         active
                           ? 'border-[#1F1E1C] bg-[#1F1E1C] text-[#F3F1EC]'
                           : 'border-[#DAD6CD] bg-[#FFFFFF] text-[#1F1E1C] hover:border-[#3A4FD1]'

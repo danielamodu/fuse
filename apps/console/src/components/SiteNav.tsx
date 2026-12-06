@@ -1,11 +1,24 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ChevronRight, Menu, X } from 'lucide-react';
 
 export function SiteNav() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const menuBtnRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMobileOpen(false);
+        requestAnimationFrame(() => menuBtnRef.current?.focus());
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen]);
 
   return (
     <header className="sticky top-0 z-50 border-b border-[#DAD6CD] bg-[#F3F1EC]/95 backdrop-blur-sm">
@@ -54,11 +67,12 @@ export function SiteNav() {
           </Link>
 
           <button
+            ref={menuBtnRef}
             type="button"
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileOpen}
             onClick={() => setMobileOpen((v) => !v)}
-            className="inline-flex h-9 w-9 items-center justify-center border border-[#DAD6CD] bg-[#FFFFFF] text-[#1F1E1C] md:hidden"
+            className="pressable inline-flex h-10 w-10 items-center justify-center border border-[#DAD6CD] bg-[#FFFFFF] text-[#1F1E1C] md:hidden"
           >
             {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Check, FlaskConical, Loader2, Wallet } from 'lucide-react';
 import { connectConcordiumWallet, shortenHash } from '@/lib/wallet';
 import { readSession, writeSession } from '@/lib/session';
+import { triggerHaptic } from '@/lib/ux';
 
 const WALLET_INSTALL_URL = 'https://chromewebstore.google.com/search/concordium%20wallet';
 
@@ -26,6 +27,7 @@ export function LoginPage() {
   }, [router]);
 
   async function handleWallet() {
+    triggerHaptic('light');
     setError(null);
     setBusy('wallet');
     try {
@@ -44,6 +46,7 @@ export function LoginPage() {
   }
 
   function handleSandbox() {
+    triggerHaptic('light');
     setBusy('sandbox');
     writeSession('sandbox');
     router.push('/console');
@@ -89,7 +92,7 @@ export function LoginPage() {
               type="button"
               onClick={handleWallet}
               disabled={busy !== null}
-              className="group relative w-full border border-[#1F1E1C] bg-[#FFFFFF] p-5 text-left shadow-[3px_3px_0px_#3A4FD1] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[5px_5px_0px_#3A4FD1] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:translate-y-0"
+              className="pressable group relative w-full border border-[#1F1E1C] bg-[#FFFFFF] p-5 text-left shadow-[3px_3px_0px_#3A4FD1] hover:-translate-y-0.5 hover:shadow-[5px_5px_0px_#3A4FD1] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:translate-y-0"
             >
               <span className="mono absolute top-0 right-0 bg-[#E4EBFE] px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-[#3A4FD1]">
                 Recommended
@@ -121,7 +124,11 @@ export function LoginPage() {
             </button>
 
             {error && (
-              <div className="animate-panel-enter border border-[#C23B3B] bg-[#FFE4E1] p-4 text-sm leading-relaxed text-[#912727]">
+              <div
+                role="alert"
+                aria-live="polite"
+                className="animate-panel-enter border border-[#C23B3B] bg-[#FFE4E1] p-4 text-sm leading-relaxed text-[#912727]"
+              >
                 {error}{' '}
                 <a
                   href={WALLET_INSTALL_URL}
@@ -145,7 +152,7 @@ export function LoginPage() {
               type="button"
               onClick={handleSandbox}
               disabled={busy !== null}
-              className="group w-full border border-[#DAD6CD] bg-[#FBF6ED] p-5 text-left transition-all duration-300 hover:-translate-y-0.5 hover:border-[#1F1E1C] hover:bg-[#FFFFFF] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:translate-y-0"
+              className="pressable group w-full border border-[#DAD6CD] bg-[#FBF6ED] p-5 text-left hover:-translate-y-0.5 hover:border-[#1F1E1C] hover:bg-[#FFFFFF] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:translate-y-0"
             >
               <div className="flex items-start gap-4">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center border border-[#1F1E1C] bg-[#FFE7C7] text-[#1F1E1C]">

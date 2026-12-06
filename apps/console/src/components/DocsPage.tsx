@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { readStoredJson, triggerHaptic, writeStoredJson } from '@/lib/ux';
 import {
   ArrowLeft,
   ArrowRight,
@@ -540,22 +541,84 @@ export function DocsPage() {
   const [customApiKey, setCustomApiKey] = useState('');
   const [sdkTab, setSdkTab] = useState<SdkTabKey>('task');
   const [apiTab, setApiTab] = useState<ApiKey>('task');
+  const [hydratedPrefs, setHydratedPrefs] = useState(false);
+
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const scrollPositionsRef = useRef<Record<string, number>>({});
 
   useEffect(() => {
     const hash = window.location.hash.replace('#', '') as DocPageId;
     if (DOC_PAGES.some((p) => p.id === hash)) {
       setActivePage(hash);
+    } else {
+      const savedPage = readStoredJson<DocPageId>('fuse.docs.page', 'overview');
+      if (DOC_PAGES.some((p) => p.id === savedPage)) {
+        setActivePage(savedPage);
+      }
     }
+    setCustomFuseId(readStoredJson<string>('fuse.docs.fuseId', ''));
+    setCustomApiKey(readStoredJson<string>('fuse.docs.apiKey', ''));
+    setHydratedPrefs(true);
   }, []);
 
+  useEffect(() => {
+    if (!hydratedPrefs) return;
+    writeStoredJson('fuse.docs.page', activePage);
+  }, [activePage, hydratedPrefs]);
+
+  useEffect(() => {
+    if (!hydratedPrefs) return;
+    writeStoredJson('fuse.docs.fuseId', customFuseId);
+  }, [customFuseId, hydratedPrefs]);
+
+  useEffect(() => {
+    if (!hydratedPrefs) return;
+    writeStoredJson('fuse.docs.apiKey', customApiKey);
+  }, [customApiKey, hydratedPrefs]);
+
   function selectPage(id: DocPageId) {
+    if (typeof window !== 'undefined') {
+      scrollPositionsRef.current[activePage] = window.scrollY;
+    }
     setActivePage(id);
     setMobileNavOpen(false);
+    triggerHaptic('light');
     if (typeof window !== 'undefined') {
       window.history.replaceState(null, '', `#${id}`);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      const savedY = scrollPositionsRef.current[id] ?? 0;
+      requestAnimationFrame(() => window.scrollTo({ top: savedY, behavior: 'auto' }));
     }
   }
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const inField =
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.isContentEditable;
+
+      if ((e.key === '/' && !inField) || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')) {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      } else if (e.key === 'Escape') {
+        if (mobileNavOpen) {
+          setMobileNavOpen(false);
+        } else if (document.activeElement === searchInputRef.current) {
+          setSearch('');
+          searchInputRef.current?.blur();
+        }
+      } else if (!inField && e.altKey && e.key === 'ArrowLeft') {
+        const idx = DOC_PAGES.findIndex((p) => p.id === activePage);
+        if (idx > 0) selectPage(DOC_PAGES[idx - 1]!.id);
+      } else if (!inField && e.altKey && e.key === 'ArrowRight') {
+        const idx = DOC_PAGES.findIndex((p) => p.id === activePage);
+        if (idx >= 0 && idx < DOC_PAGES.length - 1) selectPage(DOC_PAGES[idx + 1]!.id);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
 
   async function copy(id: string, text: string) {
     await navigator.clipboard.writeText(text);
@@ -712,16 +775,21 @@ await fuse.executeTask({
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#6B6F76]" />
               <input
+                ref={searchInputRef}
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Filter docs..."
-                className="mono h-8 w-full border border-[#DAD6CD] bg-[#FBF6ED] pr-2.5 pl-8 text-xs outline-none focus:border-[#3A4FD1]"
+                aria-label="Filter documentation sections"
+                className="mono h-8 w-full border border-[#DAD6CD] bg-[#FBF6ED] pr-7 pl-8 text-xs outline-none focus:border-[#3A4FD1]"
               />
+              <kbd className="mono pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 border border-[#DAD6CD] bg-white px-1 text-[9px] text-[#6B6F76]">
+                /
+              </kbd>
             </div>
           </div>
 
-          <nav className="flex-1 space-y-4 overflow-y-auto p-3">
+          <nav className="scroll-contain flex-1 space-y-4 overflow-y-auto p-3">
             {GROUP_ORDER.map((groupName) => {
               const items = visiblePages.filter((p) => p.group === groupName);
               if (items.length === 0) return null;
@@ -923,8 +991,11 @@ await fuse.executeTask({
                           <button
                             key={k}
                             type="button"
-                            onClick={() => setSimKey(k)}
-                            className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                            onClick={() => {
+                              triggerHaptic('light');
+                              setSimKey(k);
+                            }}
+                            className={`pressable rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
                               simKey === k
                                 ? 'border-[#1F1E1C] bg-[#1F1E1C] text-white'
                                 : 'border-[#DAD6CD] bg-[#FBF6ED] text-[#1F1E1C] hover:border-[#3A4FD1]'
@@ -1201,7 +1272,7 @@ npx fuse-agent wrap -- npx -y @playwright/mcp@latest`}</pre>
                       <div className="border border-[#DAD6CD] bg-[#FBF6ED] p-3">
                         <div className="flex items-center justify-between text-xs font-medium">
                           <span>Max per payment</span>
-                          <span className="mono font-bold text-[#3A4FD1]">{policyMaxTx} CCD</span>
+                          <span className="mono tabular font-bold text-[#3A4FD1]">{policyMaxTx} CCD</span>
                         </div>
                         <input
                           type="range"
@@ -1221,7 +1292,7 @@ npx fuse-agent wrap -- npx -y @playwright/mcp@latest`}</pre>
                       <div className="border border-[#DAD6CD] bg-[#FBF6ED] p-3">
                         <div className="flex items-center justify-between text-xs font-medium">
                           <span>Total budget cap</span>
-                          <span className="mono font-bold text-[#3A4FD1]">{policyBudget} CCD</span>
+                          <span className="mono tabular font-bold text-[#3A4FD1]">{policyBudget} CCD</span>
                         </div>
                         <input
                           type="range"
@@ -1237,7 +1308,7 @@ npx fuse-agent wrap -- npx -y @playwright/mcp@latest`}</pre>
                       <div className="border border-[#DAD6CD] bg-[#FBF6ED] p-3">
                         <div className="flex items-center justify-between text-xs font-medium">
                           <span>Ask human above</span>
-                          <span className="mono font-bold text-[#3A4FD1]">
+                          <span className="mono tabular font-bold text-[#3A4FD1]">
                             {policyStepUp > 0 ? `${policyStepUp} CCD` : 'Off'}
                           </span>
                         </div>
@@ -1672,13 +1743,16 @@ npx fuse-agent wrap -- npx -y @playwright/mcp@latest`}</pre>
                     </h1>
                   </div>
 
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="snap-strip flex gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
                     {(Object.keys(API_ENDPOINTS) as ApiKey[]).map((k) => (
                       <button
                         key={k}
                         type="button"
-                        onClick={() => setApiTab(k)}
-                        className={`mono rounded-full border px-3 py-1.5 text-[11px] font-semibold transition-colors ${
+                        onClick={() => {
+                          triggerHaptic('light');
+                          setApiTab(k);
+                        }}
+                        className={`pressable mono shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition-colors ${
                           apiTab === k
                             ? 'border-[#1F1E1C] bg-[#1F1E1C] text-white'
                             : 'border-[#DAD6CD] bg-[#FBF6ED] text-[#1F1E1C] hover:border-[#3A4FD1]'
