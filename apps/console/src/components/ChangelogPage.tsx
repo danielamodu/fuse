@@ -260,10 +260,10 @@ export function ChangelogPage() {
                 GitHub
               </a>
               <Link
-                href="/deck"
+                href="/console"
                 className="mono inline-flex items-center gap-1.5 bg-[#3A4FD1] px-3.5 py-2 text-[11px] font-semibold uppercase tracking-wider text-white transition-colors hover:bg-[#1F1E1C]"
               >
-                Pitch deck
+                Launch console
               </Link>
             </div>
           </div>

@@ -253,10 +253,8 @@
   - **Done when:** Collapsed sidebar displays a clean centered logo that swaps to expand on hover with zero overlapping border/icon.
   - **Verification:** `pnpm --filter @fuse/console typecheck && pnpm --filter @fuse/console build` exits `0`, deployed to EC2, and verified live.
 
-- [x] **M7-T11: Build interactive & PDF-printable Fuse-themed 7-slide pitch deck (`/deck`)**
-  - **What to do:** Create `apps/console/src/components/DeckPage.tsx` and `apps/console/src/app/deck/page.tsx` using the Fuse blueprint-grid design system and existing themed artwork (`/art/*.webp`, `/logo.png`) with 7 plain-English slides, keyboard `←`/`→` navigation, slide switcher, and print-to-PDF support (`window.print()` prints all 7 slides, one landscape page each).
-  - **Done when:** `/deck` builds cleanly, renders all 7 themed slides with working navigation and verified proof links, and returns HTTP `200` on `https://app.fuse.rent/deck`.
-  - **Verification:** `pnpm --filter @fuse/console typecheck && pnpm --filter @fuse/console build` exits `0`, deployed to EC2, and live `GET https://app.fuse.rent/deck` returns `200`.
+- [x] **M7-T11: ~~Build interactive & PDF-printable Fuse-themed 7-slide pitch deck (`/deck`)~~ — withdrawn**
+  - Removed at the owner's request: the deck was never meant to be public. `apps/console/src/app/deck`, `apps/console/src/components/DeckPage.tsx`, the deck print styles, and every link to it have been deleted from the repository and the deployment.
 
 - [x] **M7-T12: Remove Sandbox Mode fallback in `FuseConsole` & hydrate wallet session on reload (`apps/console`)**
   - **What to do:** Hydrate `walletAccount` and `sessionMode: 'wallet'` immediately from `readSession()` on mount, silently reconnect `walletProvider` without popping a ZK proof or reverting to `Sandbox Mode` on reload, and replace the `"Sandbox Mode"` sidebar footer button with `"Connect Wallet"`.

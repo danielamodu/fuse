@@ -47,11 +47,6 @@ export function SiteFooter() {
                   </Link>
                 </li>
                 <li>
-                  <Link href="/deck" className="hover:underline">
-                    Pitch Deck
-                  </Link>
-                </li>
-                <li>
                   <Link href="/#how-it-works" className="hover:underline">
                     How it works
                   </Link>

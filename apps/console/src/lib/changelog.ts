@@ -47,25 +47,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    slug: 'pitch-deck',
-    date: '2026-12-07',
-    category: 'Product',
-    surface: 'Deck',
-    title: 'The pitch deck is a URL, not an attachment',
-    summary:
-      'Seven slides on the problem, the four gates, 30-second setup, why Concordium, live testnet proofs, and the path to mainnet. Arrow keys move, the switcher jumps, and Save PDF prints one landscape page per slide.',
-    bullets: [
-      'Every proof links straight to ccdexplorer, and the zero-wallet verifier is one click from the deck.',
-      'Print styles pin each slide to its own landscape page, so the exported PDF is exactly seven pages.',
-      'The same deck lives in the footer, which means no stale PDF floating around a group chat.',
-    ],
-    image: { src: '/art/hero-parthenon.webp', alt: 'Fuse pitch deck cover artwork' },
-    links: [
-      { label: 'View /deck', href: '/deck' },
-      { label: 'Open the verifier', href: '/verify' },
-    ],
-  },
-  {
     slug: 'account-bound-api-keys',
     date: '2026-12-07',
     category: 'Security',
