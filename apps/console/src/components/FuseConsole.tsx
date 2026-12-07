@@ -297,6 +297,80 @@ export function FuseConsole() {
     return () => clearTimeout(t);
   }, [alertTestMsg]);
 
+  function broadcastPairApproved(fuseId: string, targets: string[]) {
+    const payload = { type: 'PAIR_APPROVED' as const, fuseId, targets, ts: Date.now() };
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        const ch = new BroadcastChannel('fuse_console_sync');
+        ch.postMessage(payload);
+        ch.close();
+      }
+    } catch {
+      // Ignore BroadcastChannel errors
+    }
+    try {
+      window.localStorage.setItem('fuse.console.syncEvent', JSON.stringify(payload));
+    } catch {
+      // Ignore storage errors
+    }
+    setTimeout(() => {
+      try {
+        window.close();
+      } catch {
+        // Browsers may block closing tabs not opened by window.open()
+      }
+    }, 2500);
+  }
+
+  useEffect(() => {
+    const handleSync = (raw: unknown) => {
+      if (!raw || typeof raw !== 'object') return;
+      const msg = raw as { type?: string; fuseId?: string; targets?: string[] };
+      if (msg.type !== 'PAIR_APPROVED' || !msg.fuseId) return;
+      setSelectedFuseId(msg.fuseId);
+      setPairCode(null);
+      setPairStatus('idle');
+      void loadFuses();
+      void loadActiveFuse(msg.fuseId);
+      const targets = Array.isArray(msg.targets) && msg.targets.length > 0 ? msg.targets.join(', ') : 'AI client';
+      setToast({
+        tone: 'success',
+        title: 'Agent Linked!',
+        detail: `Synced ${targets} to guard ${shortenHash(msg.fuseId)}.`,
+      });
+    };
+
+    let ch: BroadcastChannel | null = null;
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        ch = new BroadcastChannel('fuse_console_sync');
+        ch.onmessage = (event) => handleSync(event.data);
+      }
+    } catch {
+      ch = null;
+    }
+
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== 'fuse.console.syncEvent' || !event.newValue) return;
+      try {
+        handleSync(JSON.parse(event.newValue));
+      } catch {
+        // Ignore invalid payload
+      }
+    };
+    window.addEventListener('storage', onStorage);
+
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      try {
+        ch?.close();
+      } catch {
+        // Ignore cleanup errors
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   function applyPreset(next: PolicyPreset) {
     setPreset(next);
     if (next === 'agent') {
@@ -636,10 +710,11 @@ export function FuseConsole() {
             setPairStatus('approved');
             window.history.replaceState({}, '', window.location.pathname);
             await Promise.all([loadFuses(), loadActiveFuse(created.fuseId)]);
+            broadcastPairApproved(created.fuseId, pairTargets);
             setToast({
               tone: 'success',
               title: 'Agent Linked!',
-              detail: `Linked ${pairTargets.length > 0 ? pairTargets.join(', ') : 'your AI client'} to guard ${shortenHash(created.fuseId)}. Restart Claude/Cursor to activate.`,
+              detail: `Linked ${pairTargets.length > 0 ? pairTargets.join(', ') : 'your AI client'} to guard ${shortenHash(created.fuseId)}. Open Console tabs are synced — you can close this tab.`,
             });
           }
         } catch {
@@ -1071,10 +1146,11 @@ export function FuseConsole() {
       setPairStatus('approved');
       window.history.replaceState({}, '', window.location.pathname);
       await Promise.all([loadFuses(), loadActiveFuse(selectedFuseId)]);
+      broadcastPairApproved(selectedFuseId, pairTargets);
       setToast({
         tone: 'success',
         title: 'Agent Linked!',
-        detail: `Linked ${pairTargets.length > 0 ? pairTargets.join(', ') : 'your AI client'} to guard ${shortenHash(selectedFuseId)}. Restart your AI client to activate.`,
+        detail: `Linked ${pairTargets.length > 0 ? pairTargets.join(', ') : 'your AI client'} to guard ${shortenHash(selectedFuseId)}. Open Console tabs are synced — you can close this tab.`,
       });
     } catch (err) {
       setPairStatus('idle');
@@ -1484,14 +1560,22 @@ export function FuseConsole() {
                 </span>
                 <p className="mt-0.5 text-[#3F3E3B]">
                   {pairStatus === 'approved'
-                    ? `Linked ${pairTargets.length > 0 ? pairTargets.join(', ') : 'your local AI client'}. Return to your terminal and restart your AI client.`
+                    ? `Linked ${pairTargets.length > 0 ? pairTargets.join(', ') : 'your local AI client'}. Your open Console tabs are synced — you can close this tab and restart your AI client.`
                     : selectedFuseId
                       ? `Click Approve & Link to connect guard ${shortenHash(selectedFuseId)} to ${pairTargets.length > 0 ? pairTargets.join(', ') : 'your local AI client'} (or create a fresh guard).`
                       : 'Create a guard below to link your AI client automatically.'}
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                {pairStatus !== 'approved' && (
+                {pairStatus === 'approved' ? (
+                  <button
+                    type="button"
+                    onClick={() => window.close()}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#2E402C] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#1F1E1C]"
+                  >
+                    Close Tab
+                  </button>
+                ) : (
                   <>
                     {selectedFuseId && (
                       <button

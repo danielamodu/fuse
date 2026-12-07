@@ -237,3 +237,8 @@
   - **What to do:** Rewrite root `README.md` to match the requested centered logo + clean badge header layout using `./apps/console/public/logo.png`, plain-English problem/workflow explanation, 30-second `npx fuse-agent` quickstart, and verified Concordium Testnet proof links.
   - **Done when:** Root `README.md` renders cleanly with verified local asset path (`./apps/console/public/logo.png`), accurate versions/counts (`node >=20`, `46` vitest tests, `fuse-agent@0.1.8`, `<13230, 0>`), and passes link/content check.
   - **Verification:** Inspect `README.md`, confirm `./apps/console/public/logo.png` exists and all test/proof claims match verified command outputs, and push to `origin/main`.
+
+- [x] **M7-T8: Add `BroadcastChannel` cross-tab sync & temporary pairing tab close after approval (`apps/console`)**
+  - **What to do:** Broadcast `PAIR_APPROVED` over `BroadcastChannel('fuse_console_sync')` (with `localStorage` fallback) whenever pairing is approved in `FuseConsole.tsx`, auto-refresh guards in any already-open Console tab, and attempt `window.close()` after 3s with a clear "You can close this tab" message on the `?pair=` tab.
+  - **Done when:** Approving `?pair=...` updates any already-open Console tab automatically without reload, and the console builds with zero errors.
+  - **Verification:** `pnpm --filter @fuse/console typecheck && pnpm --filter @fuse/console build` exits `0`, deployed to EC2, and verified live on `https://app.fuse.rent/api/health`.
