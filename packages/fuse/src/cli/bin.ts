@@ -427,11 +427,6 @@ async function main() {
   process.exitCode = 1;
 }
 
-main().catch((err) => {
-  console.error(err instanceof Error ? err.message : String(err));
-  process.exit(1);
-});
-
 type ClientConfigFormat = 'mcpServers' | 'opencode' | 'zed' | 'vscode' | 'codex-toml';
 
 interface DetectedClient {
@@ -1318,3 +1313,8 @@ async function runAutoInstall(options: {
   console.log(`    ${ansi.dim(`${origin}/api/mcp?fuseId=${encodeURIComponent(fuseId)}&apiKey=${encodeURIComponent(apiKey)}`)}`);
   console.log(`\n  ${ansi.amber('→')} Restart your AI client to activate Fuse. ${ansi.dim('Run `npx fuse-agent status` anytime.')}\n`);
 }
+
+main().catch((err) => {
+  console.error(err instanceof Error ? err.message : String(err));
+  process.exit(1);
+});

@@ -219,4 +219,20 @@ describe('M3-T3: fuse CLI smoke tests', () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
+
+  it('prints Fuse banner and detected agents cleanly without TDZ errors', async () => {
+    try {
+      await execFileAsync('node', [
+        CLI_BIN,
+        'install',
+        '--proxy',
+        'http://127.0.0.1:1',
+      ]);
+    } catch (err) {
+      const execErr = err as { stdout?: string; stderr?: string };
+      expect(execErr.stdout ?? '').toContain('FUSE');
+      expect(execErr.stdout ?? '').toContain('AI agents detected on this PC:');
+      expect(execErr.stderr ?? '').not.toContain('Cannot read properties of undefined');
+    }
+  });
 });
