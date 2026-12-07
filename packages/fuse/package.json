@@ -1,6 +1,6 @@
 {
   "name": "fuse-agent",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Cryptographic circuit breakers, spend-policy proxy, CIS-8004 counterparty firewall, and @x402/concordium settlement guardrails for autonomous AI agents.",
   "license": "MIT",
   "homepage": "https://fuse.rent",

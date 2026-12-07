@@ -117,19 +117,15 @@ export function VerifyPage() {
     setLoading(true);
     setError(null);
     try {
-      const qs = fuseId?.trim() ? `?fuseId=${encodeURIComponent(fuseId.trim())}` : '';
+      const qs = fuseId?.trim()
+        ? `?fuseId=${encodeURIComponent(fuseId.trim())}`
+        : '?auto=1';
       const res = await fetch(`/api/verify${qs}`);
       if (!res.ok) throw new Error(`Verify request failed (${res.status})`);
       const json = (await res.json()) as VerifyApiResponse;
 
-      if (!fuseId?.trim() && json.recentGuards.length > 0) {
-        const newestId = json.recentGuards[0]!.fuseId;
-        setFuseInput(newestId);
-        const detailRes = await fetch(`/api/verify?fuseId=${encodeURIComponent(newestId)}`);
-        if (detailRes.ok) {
-          setData((await detailRes.json()) as VerifyApiResponse);
-          return;
-        }
+      if (!fuseId?.trim() && json.fuseId) {
+        setFuseInput(json.fuseId);
       }
       setData(json);
     } catch (err) {

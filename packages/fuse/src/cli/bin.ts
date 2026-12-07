@@ -5,29 +5,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
-import {
-  ConcordiumFuseContractClient,
-  LocalFuseContractSimulator,
-} from '../contract/fuse-contract.js';
-import {
-  canonicalJson,
-  deriveEd25519KeyPairFromSeed,
-  generateEd25519KeyPair,
-  randomNonce,
-  sha256Hex,
-  signCanonical,
-} from '../core/crypto.js';
-import { verifyForensicChain, type Article12Bundle } from '../core/forensics.js';
-import { issueFusePolicy } from '../core/policy.js';
-import { ConcordiumRegistryClient } from '../core/registry.js';
-import {
-  CONCORDIUM_TESTNET_CAIP2,
-  type OperatorAuthEnvelope,
-  type SignedFusePolicyV1,
-} from '../core/types.js';
-import { buildMcpClientConfig } from '../mcp/server.js';
-import { startFuseMcpWrapper } from '../mcp/wrapper.js';
-import { FuseClient } from '../sdk/index.js';
+import type { Article12Bundle } from '../core/forensics.js';
+import type { OperatorAuthEnvelope, SignedFusePolicyV1 } from '../core/types.js';
 
 function parseArgs(argv: string[]) {
   const dashIdx = argv.indexOf('--');
@@ -91,13 +70,20 @@ Commands:
 `);
 }
 
-function signEnvelope(
+async function signEnvelope(
   action: OperatorAuthEnvelope['action'],
   fuseId: string,
   payload: unknown,
   privateKeyHex: string,
   publicKeyHex?: string,
-): OperatorAuthEnvelope {
+): Promise<OperatorAuthEnvelope> {
+  const {
+    canonicalJson,
+    deriveEd25519KeyPairFromSeed,
+    randomNonce,
+    sha256Hex,
+    signCanonical,
+  } = await import('../core/crypto.js');
   const timestamp = new Date().toISOString();
   const nonce = randomNonce(12);
   const payloadHash = sha256Hex(canonicalJson(payload));
@@ -175,6 +161,7 @@ async function main() {
   if (cmd === 'agent' && sub === 'verify') {
     const payTo = positionals[2];
     if (!payTo) throw new Error('Usage: fuse agent verify <payTo>');
+    const { ConcordiumRegistryClient } = await import('../core/registry.js');
     const registry = new ConcordiumRegistryClient();
     const verdict = await registry.verifyCounterparty({
       payTo,
@@ -202,6 +189,9 @@ async function main() {
         ? flags.subindex
         : process.env.CONCORDIUM_FUSE_CONTRACT_SUBINDEX ?? '0';
 
+    const { ConcordiumFuseContractClient, LocalFuseContractSimulator } = await import(
+      '../contract/fuse-contract.js'
+    );
     if (!indexStr) {
       const sim = new LocalFuseContractSimulator();
       console.log(
@@ -229,6 +219,15 @@ async function main() {
   }
 
   if (cmd === 'policy' && sub === 'create') {
+    const [
+      { deriveEd25519KeyPairFromSeed, generateEd25519KeyPair, sha256Hex },
+      { issueFusePolicy },
+      { CONCORDIUM_TESTNET_CAIP2 },
+    ] = await Promise.all([
+      import('../core/crypto.js'),
+      import('../core/policy.js'),
+      import('../core/types.js'),
+    ]);
     const keys =
       typeof flags.seed === 'string'
         ? deriveEd25519KeyPairFromSeed(flags.seed)
@@ -293,7 +292,7 @@ async function main() {
     }
 
     if (cmd === 'kill' || cmd === 'anchor') {
-      const envelope = signEnvelope(cmd, fuseId, { fuseId, action: cmd }, priv, pub);
+      const envelope = await signEnvelope(cmd, fuseId, { fuseId, action: cmd }, priv, pub);
       const res = await fetch(`${proxyUrl}/fuses/${fuseId}/${cmd}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -310,7 +309,7 @@ async function main() {
       signedPolicy?: SignedFusePolicyV1;
     };
     const newSignedPolicy = parsed.signedPolicy ?? (parsed as unknown as SignedFusePolicyV1);
-    const envelope = signEnvelope(
+    const envelope = await signEnvelope(
       'reset',
       fuseId,
       { fuseId, policyHash: newSignedPolicy.policyHash },
@@ -335,6 +334,7 @@ async function main() {
     if (!url || !fuseId || !apiKey) {
       throw new Error('Usage: fuse fetch <url> --fuse <fuseId> --api-key <fuse_sk_...>');
     }
+    const { FuseClient } = await import('../sdk/index.js');
     const client = new FuseClient({ proxyUrl, fuseId, apiKey });
     const res = await client.proxiedFetch(url, {
       method: typeof flags.method === 'string' ? flags.method : 'GET',
@@ -366,6 +366,7 @@ async function main() {
     if (!childCmd || !fuseId || !apiKey) {
       throw new Error('Usage: fuse wrap --fuse <fuseId> --api-key <fuse_sk_...> -- <cmd> [args...]');
     }
+    const { startFuseMcpWrapper } = await import('../mcp/wrapper.js');
     await startFuseMcpWrapper({
       proxyUrl,
       fuseId,
@@ -383,6 +384,7 @@ async function main() {
     if (!fuseId || !apiKey) {
       throw new Error('Usage: fuse audit export <fuseId> --api-key <fuse_sk_...>');
     }
+    const { FuseClient } = await import('../sdk/index.js');
     const client = new FuseClient({ proxyUrl, fuseId, apiKey });
     const bundle = await client.getAuditBundle();
     const out = JSON.stringify(bundle, null, 2);
@@ -398,6 +400,7 @@ async function main() {
   if (cmd === 'audit' && sub === 'verify') {
     const file = positionals[2];
     if (!file) throw new Error('Usage: fuse audit verify <bundle.json>');
+    const { verifyForensicChain } = await import('../core/forensics.js');
     const bundle = JSON.parse(await readFile(file, 'utf8')) as Article12Bundle;
     const res = verifyForensicChain(bundle.events, bundle.issuerPublicKey);
     console.log(JSON.stringify(res, null, 2));
@@ -406,6 +409,7 @@ async function main() {
   }
 
   if (cmd === 'mcp' && sub === 'config') {
+    const { buildMcpClientConfig } = await import('../mcp/server.js');
     const cfg = buildMcpClientConfig({
       proxyUrl: String(flags.proxy ?? process.env.FUSE_PROXY_URL ?? 'http://localhost:3000/api'),
       fuseId: String(flags.fuse ?? process.env.FUSE_ID ?? '<FUSE_ID>'),
@@ -692,12 +696,23 @@ async function runStatus(options: {
     let liveSummary = 'offline / unreachable';
     if (installed.proxyUrl) {
       try {
-        const snap = await new FuseClient({
-          proxyUrl: installed.proxyUrl,
-          fuseId: installed.fuseId,
-          apiKey: installed.apiKey,
-        }).getStatus();
-        liveSummary = `${snap.status} (onChain: ${snap.onChainStatus ?? 'local'}, spent: ${snap.spentAmount}/${snap.maxTotalBudget} ${snap.asset})`;
+        const res = await fetch(
+          `${installed.proxyUrl.replace(/\/+$/, '')}/fuses/${encodeURIComponent(installed.fuseId)}/status`,
+          {
+            headers: { authorization: `Bearer ${installed.apiKey}` },
+            signal: AbortSignal.timeout(4000),
+          },
+        );
+        if (res.ok) {
+          const snap = (await res.json()) as {
+            status: string;
+            onChainStatus?: string | null;
+            spentAmount: string;
+            maxTotalBudget: string;
+            asset: string;
+          };
+          liveSummary = `${snap.status} (onChain: ${snap.onChainStatus ?? 'local'}, spent: ${snap.spentAmount}/${snap.maxTotalBudget} ${snap.asset})`;
+        }
       } catch {
         // Offline or expired guard; keep config info visible
       }

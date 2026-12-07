@@ -212,9 +212,11 @@ export function createFuseProxyApp(
 
   app.get('/fuses/:id', async (c) => {
     const fuseId = c.req.param('id');
-    const state = await engine.store.getFuse(fuseId);
+    const [state, events] = await Promise.all([
+      engine.store.getFuse(fuseId),
+      engine.ledger.listEvents(fuseId),
+    ]);
     if (!state) return c.json({ error: 'FUSE_NOT_FOUND' }, 404);
-    const events = await engine.ledger.listEvents(fuseId);
     const chainVerification = verifyForensicChain(events, engine.ledger.publicKeyHex);
     return c.json({
       state: {

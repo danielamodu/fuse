@@ -60,28 +60,35 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     .filter((g): g is NonNullable<typeof g> => g !== null);
 
   const requestedFuseId = req.nextUrl.searchParams.get('fuseId')?.trim() || '';
-  if (!requestedFuseId) {
-    return NextResponse.json({
-      ok: true,
-      contract: contractInfo,
-      seller: sellerInfo,
-      attackerPayTo: INJECTION_TRAP_ATTACKER_PAY_TO,
-      recentGuards,
-    });
+  const autoSelect = req.nextUrl.searchParams.get('auto') === '1';
+  const targetFuseId = requestedFuseId || (autoSelect ? recentGuards[0]?.fuseId ?? '' : '');
+  const verifyHeaders = {
+    'Cache-Control': 'public, s-maxage=5, stale-while-revalidate=15',
+  };
+
+  if (!targetFuseId) {
+    return NextResponse.json(
+      {
+        ok: true,
+        contract: contractInfo,
+        seller: sellerInfo,
+        attackerPayTo: INJECTION_TRAP_ATTACKER_PAY_TO,
+        recentGuards,
+      },
+      { headers: verifyHeaders },
+    );
   }
 
-  const rawGuard = await rt.store.getFuse(requestedFuseId);
-  const guard = sanitizeGuard(rawGuard);
-
-  let onChainState: Awaited<ReturnType<typeof rt.contractClient.getFuseState>> = null;
   let onChainError: string | null = null;
-  try {
-    onChainState = await rt.contractClient.getFuseState(requestedFuseId);
-  } catch (err) {
-    onChainError = err instanceof Error ? err.message : 'Unable to query Concordium node';
-  }
-
-  const events = await rt.ledger.listEvents(requestedFuseId);
+  const [rawGuard, onChainState, events] = await Promise.all([
+    rt.store.getFuse(targetFuseId),
+    rt.contractClient.getFuseState(targetFuseId).catch((err) => {
+      onChainError = err instanceof Error ? err.message : 'Unable to query Concordium node';
+      return null;
+    }),
+    rt.ledger.listEvents(targetFuseId),
+  ]);
+  const guard = sanitizeGuard(rawGuard);
   const chainVerification = verifyForensicChain(events, rt.ledger.publicKeyHex);
 
   const zeroHash = '0'.repeat(64);
@@ -97,20 +104,23 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       onChainState.latestAuditRoot.toLowerCase() === chainVerification.latestRoot.toLowerCase(),
   );
 
-  return NextResponse.json({
-    ok: true,
-    contract: contractInfo,
-    seller: sellerInfo,
-    attackerPayTo: INJECTION_TRAP_ATTACKER_PAY_TO,
-    recentGuards,
-    fuseId: requestedFuseId,
-    guard,
-    onChainState,
-    onChainError,
-    events,
-    chainVerification,
-    policyHashMatches,
-    rootMatchesOnChain,
-    issuerPublicKey: rt.ledger.publicKeyHex,
-  });
+  return NextResponse.json(
+    {
+      ok: true,
+      contract: contractInfo,
+      seller: sellerInfo,
+      attackerPayTo: INJECTION_TRAP_ATTACKER_PAY_TO,
+      recentGuards,
+      fuseId: targetFuseId,
+      guard,
+      onChainState,
+      onChainError,
+      events,
+      chainVerification,
+      policyHashMatches,
+      rootMatchesOnChain,
+      issuerPublicKey: rt.ledger.publicKeyHex,
+    },
+    { headers: verifyHeaders },
+  );
 }

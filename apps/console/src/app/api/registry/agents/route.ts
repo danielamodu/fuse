@@ -4,6 +4,12 @@ import { getFuseRuntime } from '@/lib/runtime';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+const listCache = new Map<number, { value: unknown; expiresAt: number }>();
+const LIST_TTL_MS = 30_000;
+const EDGE_CACHE_HEADERS = {
+  'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=120',
+};
+
 export async function GET(req: NextRequest): Promise<Response> {
   const rt = await getFuseRuntime();
   const url = new URL(req.url);
@@ -20,11 +26,18 @@ export async function GET(req: NextRequest): Promise<Response> {
       } catch {
         // optional
       }
-      return NextResponse.json({ agent, badge });
+      return NextResponse.json({ agent, badge }, { headers: EDGE_CACHE_HEADERS });
+    }
+
+    const now = Date.now();
+    const cached = listCache.get(limit);
+    if (cached && cached.expiresAt > now) {
+      return NextResponse.json(cached.value, { headers: EDGE_CACHE_HEADERS });
     }
 
     const list = await rt.registry.listAgents('testnet', limit);
-    return NextResponse.json(list);
+    listCache.set(limit, { value: list, expiresAt: now + LIST_TTL_MS });
+    return NextResponse.json(list, { headers: EDGE_CACHE_HEADERS });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : 'Registry lookup failed' },

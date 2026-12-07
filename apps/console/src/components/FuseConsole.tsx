@@ -182,6 +182,16 @@ export function FuseConsole() {
     const savedTab = readStoredJson<ConsoleTab>('fuse.console.tab', 'overview');
     const savedSidebar = readStoredJson<boolean>('fuse.console.sidebar', true);
     const savedFuse = readStoredJson<string | null>('fuse.console.selectedFuse', null);
+    const cachedFuses = readStoredJson<FuseSummaryDto[]>('fuse.console.cachedFuses', []);
+    const cachedSandbox = readStoredJson<SandboxInfoResponse | null>('fuse.console.cachedSandbox', null);
+    if (cachedFuses.length > 0) {
+      setFuses(cachedFuses);
+      setSelectedFuseId((cur) => cur ?? cachedFuses[0]!.fuseId);
+    }
+    if (cachedSandbox) {
+      setSandboxInfo(cachedSandbox);
+      setBoundAgentToken(cachedSandbox.agentDefault.tokenAddress);
+    }
     const savedDraft = readStoredJson<{
       preset?: PolicyPreset;
       maxPerTxCcd?: number;
@@ -287,6 +297,7 @@ export function FuseConsole() {
     if (!res.ok) return;
     const data = (await res.json()) as { fuses: FuseSummaryDto[] };
     setFuses(data.fuses);
+    writeStoredJson('fuse.console.cachedFuses', data.fuses);
     setSelectedFuseId((cur) => {
       if (cur && data.fuses.some((f) => f.fuseId === cur)) return cur;
       return data.fuses[0]?.fuseId ?? null;
@@ -357,13 +368,18 @@ export function FuseConsole() {
 
   useEffect(() => {
     (async () => {
-      const [infoRes] = await Promise.all([fetch('/api/sandbox'), loadFuses(), refreshRegistry()]);
+      const [infoRes] = await Promise.all([
+        fetch('/api/sandbox'),
+        loadFuses(),
+        refreshRegistry(),
+        ensureZkCommitment(),
+      ]);
       if (infoRes.ok) {
         const info = (await infoRes.json()) as SandboxInfoResponse;
         setSandboxInfo(info);
+        writeStoredJson('fuse.console.cachedSandbox', info);
         setBoundAgentToken(info.agentDefault.tokenAddress);
       }
-      await ensureZkCommitment();
     })();
   }, [ensureZkCommitment, loadFuses, refreshRegistry]);
 
