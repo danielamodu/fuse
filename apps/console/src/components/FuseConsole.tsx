@@ -269,6 +269,33 @@ export function FuseConsole() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 10_000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  useEffect(() => {
+    if (pairStatus !== 'approved') return;
+    const t = setTimeout(() => setPairCode(null), 10_000);
+    return () => clearTimeout(t);
+  }, [pairStatus]);
+
+  useEffect(() => {
+    if (!actionError && !walletError) return;
+    const t = setTimeout(() => {
+      setActionError(null);
+      setWalletError(null);
+    }, 10_000);
+    return () => clearTimeout(t);
+  }, [actionError, walletError]);
+
+  useEffect(() => {
+    if (!alertTestMsg) return;
+    const t = setTimeout(() => setAlertTestMsg(null), 10_000);
+    return () => clearTimeout(t);
+  }, [alertTestMsg]);
+
   function applyPreset(next: PolicyPreset) {
     setPreset(next);
     if (next === 'agent') {
