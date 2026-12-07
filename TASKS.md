@@ -232,3 +232,8 @@
   - **What to do:** Create a no-login public verification endpoint (`GET /api/verify`) and UI (`apps/console/src/app/verify/page.tsx`, `VerifyPage.tsx`) allowing judges and third-party auditors to inspect live `<13230, 0>` on-chain breaker state, verify Ed25519 hash-chained audit logs against the on-chain root, run live CIS-8004 Counterparty Firewall checks, and export signed incident reports as JSON without installing a wallet.
   - **Done when:** `/verify` renders cleanly, loads live Testnet contract + registry + audit proof data, and links from `SiteNav`.
   - **Verification:** `pnpm --filter @fuse/console typecheck && pnpm --filter @fuse/console build` exit `0`, and live `GET https://app.fuse.rent/api/verify` returns `200`.
+
+- [x] **M7-T7: Refresh root `README.md` with Fuse logo hero and plain-English guide (`README.md`)**
+  - **What to do:** Rewrite root `README.md` to match the requested centered logo + clean badge header layout using `./apps/console/public/logo.png`, plain-English problem/workflow explanation, 30-second `npx fuse-agent` quickstart, and verified Concordium Testnet proof links.
+  - **Done when:** Root `README.md` renders cleanly with verified local asset path (`./apps/console/public/logo.png`), accurate versions/counts (`node >=20`, `46` vitest tests, `fuse-agent@0.1.8`, `<13230, 0>`), and passes link/content check.
+  - **Verification:** Inspect `README.md`, confirm `./apps/console/public/logo.png` exists and all test/proof claims match verified command outputs, and push to `origin/main`.
