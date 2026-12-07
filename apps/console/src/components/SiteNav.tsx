@@ -34,7 +34,7 @@ export function SiteNav() {
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-7 text-sm font-medium text-[#1F1E1C] md:flex lg:gap-8">
+        <nav className="hidden items-center gap-6 text-sm font-medium text-[#1F1E1C] lg:flex xl:gap-8">
           <Link href="/#how-it-works" className="transition-colors hover:text-[#3A4FD1]">
             How it works
           </Link>
@@ -46,6 +46,9 @@ export function SiteNav() {
           </Link>
           <Link href="/verify" className="transition-colors hover:text-[#3A4FD1]">
             Verify
+          </Link>
+          <Link href="/changelog" className="transition-colors hover:text-[#3A4FD1]">
+            Changelog
           </Link>
           <a href="https://docs.fuse.rent" className="transition-colors hover:text-[#3A4FD1]">
             Docs
@@ -75,7 +78,7 @@ export function SiteNav() {
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileOpen}
             onClick={() => setMobileOpen((v) => !v)}
-            className="pressable inline-flex h-10 w-10 items-center justify-center border border-[#DAD6CD] bg-[#FFFFFF] text-[#1F1E1C] md:hidden"
+            className="pressable inline-flex h-10 w-10 items-center justify-center border border-[#DAD6CD] bg-[#FFFFFF] text-[#1F1E1C] lg:hidden"
           >
             {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
@@ -84,7 +87,7 @@ export function SiteNav() {
 
       {/* Responsive Mobile Drawer */}
       {mobileOpen && (
-        <nav className="border-t border-[#DAD6CD] bg-[#FBF6ED] px-4 py-4 md:hidden">
+        <nav className="border-t border-[#DAD6CD] bg-[#FBF6ED] px-4 py-4 lg:hidden">
           <div className="flex flex-col divide-y divide-[#DAD6CD] border border-[#DAD6CD] bg-[#FFFFFF]">
             <Link
               href="/#how-it-works"
@@ -113,6 +116,13 @@ export function SiteNav() {
               className="px-4 py-3 text-sm font-medium text-[#1F1E1C]"
             >
               Verify
+            </Link>
+            <Link
+              href="/changelog"
+              onClick={() => setMobileOpen(false)}
+              className="px-4 py-3 text-sm font-medium text-[#1F1E1C]"
+            >
+              Changelog
             </Link>
             <a
               href="https://docs.fuse.rent"
