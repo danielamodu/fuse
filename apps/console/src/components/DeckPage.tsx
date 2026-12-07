@@ -53,7 +53,7 @@ export function DeckPage() {
   const current = SLIDES[idx]!;
 
   return (
-    <div className="blueprint-grid min-h-screen bg-[#F3F1EC] text-[#1F1E1C] flex flex-col">
+    <div className="blueprint-grid min-h-screen bg-[#F3F1EC] text-[#1F1E1C] flex flex-col print:min-h-0">
       {/* Top Deck Bar (hidden when printing to PDF) */}
       <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-[#DAD6CD] bg-[#F3F1EC]/95 px-4 backdrop-blur-sm sm:px-8 print:hidden">
         <div className="flex items-center gap-3">
@@ -91,7 +91,7 @@ export function DeckPage() {
       </header>
 
       {/* Main 16:9 Stage */}
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 py-6 sm:px-8">
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 py-6 sm:px-8 print:hidden">
         <div className="relative overflow-hidden border border-[#1F1E1C] bg-[#FFFFFF] shadow-[6px_6px_0px_#1F1E1C] print:hidden">
           <SlideHeader meta={current} />
           <SlideBody idx={idx} />
@@ -168,8 +168,8 @@ function SlideBody({ idx }: { idx: number }) {
     <>
           {/* Slide 1: Cover */}
           {idx === 0 && (
-            <div className="grid min-h-[480px] grid-cols-1 lg:grid-cols-12">
-              <div className="flex flex-col justify-between p-8 sm:p-10 lg:col-span-7">
+            <div className="grid min-h-[480px] grid-cols-1 lg:grid-cols-12 print:grid-cols-12">
+              <div className="flex flex-col justify-between p-8 sm:p-10 lg:col-span-7 print:col-span-7">
                 <div>
                   <div className="inline-flex items-center gap-2.5 border border-[#DAD6CD] bg-[#FBF6ED] px-3 py-1.5">
                     <img src="/logo.png" alt="Fuse" className="h-5 w-5 object-cover" />
@@ -202,7 +202,7 @@ function SlideBody({ idx }: { idx: number }) {
                 </div>
               </div>
 
-              <div className="relative min-h-[260px] overflow-hidden border-t border-[#DAD6CD] bg-[#FBF6ED] lg:col-span-5 lg:border-t-0 lg:border-l">
+              <div className="relative min-h-[260px] overflow-hidden border-t border-[#DAD6CD] bg-[#FBF6ED] lg:col-span-5 print:col-span-5 lg:border-t-0 lg:border-l print:border-t-0 print:border-l">
                 <img
                   src="/art/hero-parthenon.webp"
                   alt="Fuse circuit breaker temple illustration"
@@ -214,8 +214,8 @@ function SlideBody({ idx }: { idx: number }) {
 
           {/* Slide 2: The Problem */}
           {idx === 1 && (
-            <div className="grid min-h-[480px] grid-cols-1 lg:grid-cols-12">
-              <div className="flex flex-col justify-between p-8 sm:p-10 lg:col-span-7">
+            <div className="grid min-h-[480px] grid-cols-1 lg:grid-cols-12 print:grid-cols-12">
+              <div className="flex flex-col justify-between p-8 sm:p-10 lg:col-span-7 print:col-span-7">
                 <div>
                   <h2 className="font-display text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
                     Giving an AI your wallet key is a trap.
@@ -254,7 +254,7 @@ function SlideBody({ idx }: { idx: number }) {
                 </div>
               </div>
 
-              <div className="relative min-h-[260px] overflow-hidden border-t border-[#DAD6CD] bg-[#1F1E1C] lg:col-span-5 lg:border-t-0 lg:border-l">
+              <div className="relative min-h-[260px] overflow-hidden border-t border-[#DAD6CD] bg-[#1F1E1C] lg:col-span-5 print:col-span-5 lg:border-t-0 lg:border-l print:border-t-0 print:border-l">
                 <img
                   src="/art/crimson-colosseum.webp"
                   alt="Adversarial risk illustration"
@@ -266,8 +266,8 @@ function SlideBody({ idx }: { idx: number }) {
 
           {/* Slide 3: The Solution */}
           {idx === 2 && (
-            <div className="grid min-h-[480px] grid-cols-1 lg:grid-cols-12">
-              <div className="flex flex-col justify-between p-8 sm:p-10 lg:col-span-7">
+            <div className="grid min-h-[480px] grid-cols-1 lg:grid-cols-12 print:grid-cols-12">
+              <div className="flex flex-col justify-between p-8 sm:p-10 lg:col-span-7 print:col-span-7">
                 <div>
                   <h2 className="font-display text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
                     A real circuit breaker before any payment leaves.
@@ -276,7 +276,7 @@ function SlideBody({ idx }: { idx: number }) {
                     Fuse sits between your AI tool and the blockchain. Every request passes four simple gates:
                   </p>
 
-                  <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 print:grid-cols-2">
                     {[
                       {
                         step: 'GATE 01',
@@ -315,7 +315,7 @@ function SlideBody({ idx }: { idx: number }) {
                 </div>
               </div>
 
-              <div className="relative flex min-h-[260px] items-center justify-center overflow-hidden border-t border-[#DAD6CD] bg-[#FBF6ED] p-6 lg:col-span-5 lg:border-t-0 lg:border-l">
+              <div className="relative flex min-h-[260px] items-center justify-center overflow-hidden border-t border-[#DAD6CD] bg-[#FBF6ED] p-6 lg:col-span-5 print:col-span-5 lg:border-t-0 lg:border-l print:border-t-0 print:border-l">
                 <img
                   src="/art/athena-guard.webp"
                   alt="Athena Guard illustration"
@@ -327,8 +327,8 @@ function SlideBody({ idx }: { idx: number }) {
 
           {/* Slide 4: 30-Second Setup */}
           {idx === 3 && (
-            <div className="grid min-h-[480px] grid-cols-1 lg:grid-cols-12">
-              <div className="flex flex-col justify-between p-8 sm:p-10 lg:col-span-7">
+            <div className="grid min-h-[480px] grid-cols-1 lg:grid-cols-12 print:grid-cols-12">
+              <div className="flex flex-col justify-between p-8 sm:p-10 lg:col-span-7 print:col-span-7">
                 <div>
                   <h2 className="font-display text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
                     Connect Antigravity, Claude, or Cursor in 30 seconds.
@@ -362,7 +362,7 @@ function SlideBody({ idx }: { idx: number }) {
                 </div>
               </div>
 
-              <div className="relative min-h-[260px] overflow-hidden border-t border-[#DAD6CD] bg-[#FBF6ED] lg:col-span-5 lg:border-t-0 lg:border-l">
+              <div className="relative min-h-[260px] overflow-hidden border-t border-[#DAD6CD] bg-[#FBF6ED] lg:col-span-5 print:col-span-5 lg:border-t-0 lg:border-l print:border-t-0 print:border-l">
                 <img
                   src="/art/console-arch.webp"
                   alt="Fuse console architecture artwork"
@@ -383,7 +383,7 @@ function SlideBody({ idx }: { idx: number }) {
                   Every piece of Concordium&rsquo;s trust stack carries real security weight — not decorative badges.
                 </p>
 
-                <div className="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2 print:grid-cols-2">
                   {[
                     {
                       tag: '1 · SMART CONTRACT <13230, 0>',
@@ -435,8 +435,8 @@ function SlideBody({ idx }: { idx: number }) {
                   </span>
                 </div>
 
-                <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-12">
-                  <div className="space-y-2.5 lg:col-span-7">
+                <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-12 print:grid-cols-12">
+                  <div className="space-y-2.5 lg:col-span-7 print:col-span-7">
                     {[
                       {
                         label: 'Smart Contract Init & State',
@@ -475,7 +475,7 @@ function SlideBody({ idx }: { idx: number }) {
                     ))}
                   </div>
 
-                  <div className="flex flex-col justify-between border border-[#1F1E1C] bg-[#1F1E1C] p-6 text-white lg:col-span-5">
+                  <div className="flex flex-col justify-between border border-[#1F1E1C] bg-[#1F1E1C] p-6 text-white lg:col-span-5 print:col-span-5">
                     <div>
                       <div className="mono text-[10px] font-bold uppercase tracking-widest text-[#C9D6FE]">
                         FOR JUDGES · NO WALLET NEEDED
@@ -515,8 +515,8 @@ function SlideBody({ idx }: { idx: number }) {
 
           {/* Slide 7: Path to Mainnet */}
           {idx === 6 && (
-            <div className="grid min-h-[480px] grid-cols-1 lg:grid-cols-12">
-              <div className="flex flex-col justify-between p-8 sm:p-10 lg:col-span-7">
+            <div className="grid min-h-[480px] grid-cols-1 lg:grid-cols-12 print:grid-cols-12">
+              <div className="flex flex-col justify-between p-8 sm:p-10 lg:col-span-7 print:col-span-7">
                 <div>
                   <h2 className="font-display text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
                     Path to Mainnet: 6-Week Launch (~$18k Grant Scope)
@@ -553,7 +553,7 @@ function SlideBody({ idx }: { idx: number }) {
                 </div>
               </div>
 
-              <div className="relative min-h-[260px] overflow-hidden border-t border-[#DAD6CD] bg-[#FBF6ED] lg:col-span-5 lg:border-t-0 lg:border-l">
+              <div className="relative min-h-[260px] overflow-hidden border-t border-[#DAD6CD] bg-[#FBF6ED] lg:col-span-5 print:col-span-5 lg:border-t-0 lg:border-l print:border-t-0 print:border-l">
                 <img
                   src="/art/hero-temple-coast.webp"
                   alt="Concordium Mainnet horizon illustration"

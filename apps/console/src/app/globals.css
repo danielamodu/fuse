@@ -483,7 +483,7 @@ input[type="range"] {
 
 /* @fuse/console /deck - one landscape page per slide when saving to PDF */
 @page {
-  size: A4 landscape;
+  size: 1123px 794px;
   margin: 0;
 }
 
@@ -496,8 +496,22 @@ input[type="range"] {
   }
 
   .deck-print-slide {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    width: 1123px;
+    height: 790px;
+    overflow: hidden;
+    break-inside: avoid;
     break-after: page;
     page-break-after: always;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .deck-print-slide > div:last-child {
+    flex: 1 1 auto;
+    min-height: 0;
   }
 
   .deck-print-slide:last-child {
