@@ -128,6 +128,37 @@ describe('M3-T3: fuse CLI smoke tests', () => {
         FUSE_ID: 'test-id',
         FUSE_API_KEY: 'fuse_sk_test',
       });
+
+      const statusRes = await execFileAsync('node', [CLI_BIN, 'status', '--config', cfgPath]);
+      expect(statusRes.stdout).toContain('LINKED');
+      expect(statusRes.stdout).toContain('test-id');
+
+      await execFileAsync('node', [
+        CLI_BIN,
+        'modify',
+        '--config',
+        cfgPath,
+        '--fuse',
+        'test-id-2',
+        '--api-key',
+        'fuse_sk_updated',
+      ]);
+      const modified = JSON.parse(await readFile(cfgPath, 'utf8')) as {
+        mcpServers: Record<string, { env?: Record<string, string> }>;
+      };
+      expect(modified.mcpServers.fuse?.env).toEqual({
+        FUSE_PROXY_URL: 'https://app.fuse.rent/api',
+        FUSE_ID: 'test-id-2',
+        FUSE_API_KEY: 'fuse_sk_updated',
+      });
+      expect(modified.mcpServers.existing).toBeDefined();
+
+      await execFileAsync('node', [CLI_BIN, 'uninstall', '--config', cfgPath]);
+      const afterUninstall = JSON.parse(await readFile(cfgPath, 'utf8')) as {
+        mcpServers: Record<string, unknown>;
+      };
+      expect(afterUninstall.mcpServers.fuse).toBeUndefined();
+      expect(afterUninstall.mcpServers.existing).toEqual({ command: 'node', args: ['other.js'] });
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

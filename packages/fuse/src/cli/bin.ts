@@ -67,10 +67,16 @@ function printHelp(): void {
 
 Usage:
   fuse-agent [install] [claude|cursor|windsurf|claude-code|all] [--fuse <fuseId> --api-key <fuse_sk_...>]
+  fuse-agent status [target] [--config <path>] [--name <serverName>]
+  fuse-agent modify [target] [--fuse <fuseId>] [--api-key <fuse_sk_...>] [--proxy <url>] [--config <path>] [-- <mcp-cmd>...]
+  fuse-agent uninstall [target] [--config <path>] [--name <serverName>]
   fuse <command> [options]
 
 Commands:
   install [target] [--fuse <fuseId>] [--api-key <fuse_sk_...>] [--proxy <url>] [--config <path>] [-- <mcp-cmd>...]
+  status|list [target] [--config <path>] [--name <serverName>]
+  modify|update [target] [--fuse <fuseId>] [--api-key <fuse_sk_...>] [--proxy <url>] [--config <path>] [-- <mcp-cmd>...]
+  uninstall|remove [target] [--config <path>] [--name <serverName>]
   agent verify <payTo> [--token <cis8004>] [--origin <url>] [--network testnet|mainnet]
   contract status <fuseId> [--contract-index <n>] [--subindex <n>]
   policy create --agent-token <tok> --agent-account <acc> --origins <csv> [--max-total <n>] [--max-per-tx <n>] [--asset CCD|USDR] [--out <file>]
@@ -131,6 +137,37 @@ async function main() {
       customConfigPath: typeof flags.config === 'string' ? flags.config : undefined,
       serverName: typeof flags.name === 'string' ? flags.name : 'fuse',
       wrapCommand: passthrough,
+    });
+    return;
+  }
+
+  if (cmd === 'status' || cmd === 'list') {
+    await runStatus({
+      target: sub,
+      customConfigPath: typeof flags.config === 'string' ? flags.config : undefined,
+      serverName: typeof flags.name === 'string' ? flags.name : 'fuse',
+    });
+    return;
+  }
+
+  if (cmd === 'modify' || cmd === 'update') {
+    await runModify({
+      target: sub,
+      fuseId: typeof flags.fuse === 'string' ? flags.fuse : undefined,
+      apiKey: typeof flags['api-key'] === 'string' ? flags['api-key'] : undefined,
+      proxyInput: typeof flags.proxy === 'string' ? flags.proxy : undefined,
+      customConfigPath: typeof flags.config === 'string' ? flags.config : undefined,
+      serverName: typeof flags.name === 'string' ? flags.name : 'fuse',
+      wrapCommand: passthrough,
+    });
+    return;
+  }
+
+  if (cmd === 'uninstall' || cmd === 'remove') {
+    await runUninstall({
+      target: sub,
+      customConfigPath: typeof flags.config === 'string' ? flags.config : undefined,
+      serverName: typeof flags.name === 'string' ? flags.name : 'fuse',
     });
     return;
   }
@@ -484,7 +521,10 @@ function detectClients(target?: string, customConfigPath?: string): DetectedClie
   return detected.length > 0 ? detected : [candidates[0]!];
 }
 
-async function promptClientSelection(clients: DetectedClient[]): Promise<DetectedClient[]> {
+async function promptClientSelection(
+  clients: DetectedClient[],
+  actionLabel = 'link',
+): Promise<DetectedClient[]> {
   console.log('\nAI agents detected on this PC:');
   clients.forEach((client, idx) => {
     console.log(`  [${idx + 1}] ${client.label} (${client.configPath})`);
@@ -497,7 +537,7 @@ async function promptClientSelection(clients: DetectedClient[]): Promise<Detecte
   console.log('  [a] All detected clients');
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   try {
-    const answer = (await rl.question('\nChoose agent(s) to link [default 1]: ')).trim().toLowerCase();
+    const answer = (await rl.question(`\nChoose agent(s) to ${actionLabel} [default 1]: `)).trim().toLowerCase();
     if (!answer) return [clients[0]!];
     if (answer === 'a' || answer === 'all') return clients;
 
@@ -514,6 +554,94 @@ async function promptClientSelection(clients: DetectedClient[]): Promise<Detecte
   } finally {
     rl.close();
   }
+}
+
+interface InstalledFuseEntry {
+  fuseId: string;
+  apiKey: string;
+  proxyUrl: string;
+  wrapCommand?: string[];
+}
+
+async function readMcpJsonRoot(configPath: string): Promise<Record<string, unknown>> {
+  if (!existsSync(configPath)) return {};
+  const raw = (await readFile(configPath, 'utf8')).trim();
+  if (!raw) return {};
+  const parsed = JSON.parse(raw) as unknown;
+  return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+    ? (parsed as Record<string, unknown>)
+    : {};
+}
+
+async function readInstalledFuseConfig(
+  configPath: string,
+  serverName: string,
+): Promise<InstalledFuseEntry | null> {
+  const root = await readMcpJsonRoot(configPath);
+  const servers =
+    root.mcpServers && typeof root.mcpServers === 'object' && !Array.isArray(root.mcpServers)
+      ? (root.mcpServers as Record<string, unknown>)
+      : null;
+  const entry = servers?.[serverName];
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return null;
+  const rec = entry as { args?: unknown; env?: unknown };
+  const env =
+    rec.env && typeof rec.env === 'object' && !Array.isArray(rec.env)
+      ? (rec.env as Record<string, unknown>)
+      : {};
+  const fuseId = typeof env.FUSE_ID === 'string' ? env.FUSE_ID : '';
+  const apiKey = typeof env.FUSE_API_KEY === 'string' ? env.FUSE_API_KEY : '';
+  const proxyUrl = typeof env.FUSE_PROXY_URL === 'string' ? env.FUSE_PROXY_URL : '';
+  if (!fuseId || !apiKey) return null;
+
+  const args = Array.isArray(rec.args) ? rec.args.map(String) : [];
+  const wrapIdx = args.indexOf('wrap');
+  const dashIdx = args.indexOf('--');
+  const wrapCommand =
+    wrapIdx >= 0 && dashIdx > wrapIdx ? args.slice(dashIdx + 1) : undefined;
+  return { fuseId, apiKey, proxyUrl, wrapCommand };
+}
+
+function buildMcpEntry(options: {
+  fuseId: string;
+  apiKey: string;
+  proxyUrl: string;
+  wrapCommand?: string[];
+}): Record<string, unknown> {
+  const env = {
+    FUSE_PROXY_URL: options.proxyUrl,
+    FUSE_ID: options.fuseId,
+    FUSE_API_KEY: options.apiKey,
+  };
+  if (options.wrapCommand && options.wrapCommand.length > 0) {
+    return {
+      command: 'npx',
+      args: ['-y', 'fuse-agent', 'wrap', '--', ...options.wrapCommand],
+      env,
+    };
+  }
+  return {
+    command: 'npx',
+    args: ['-y', '-p', 'fuse-agent', 'fuse-mcp'],
+    env,
+  };
+}
+
+async function removeMcpServerConfig(
+  configPath: string,
+  serverName: string,
+): Promise<boolean> {
+  if (!existsSync(configPath)) return false;
+  const root = await readMcpJsonRoot(configPath);
+  const servers =
+    root.mcpServers && typeof root.mcpServers === 'object' && !Array.isArray(root.mcpServers)
+      ? ({ ...(root.mcpServers as Record<string, unknown>) })
+      : null;
+  if (!servers || !(serverName in servers)) return false;
+  delete servers[serverName];
+  root.mcpServers = servers;
+  await writeFile(configPath, `${JSON.stringify(root, null, 2)}\n`, 'utf8');
+  return true;
 }
 
 function openBrowserUrl(url: string): void {
@@ -535,16 +663,7 @@ async function upsertMcpServerConfig(
   serverName: string,
   entry: Record<string, unknown>,
 ): Promise<void> {
-  let root: Record<string, unknown> = {};
-  if (existsSync(configPath)) {
-    const raw = (await readFile(configPath, 'utf8')).trim();
-    if (raw) {
-      const parsed = JSON.parse(raw) as unknown;
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        root = parsed as Record<string, unknown>;
-      }
-    }
-  }
+  const root = await readMcpJsonRoot(configPath);
   const existingServers =
     root.mcpServers && typeof root.mcpServers === 'object' && !Array.isArray(root.mcpServers)
       ? (root.mcpServers as Record<string, unknown>)
@@ -555,6 +674,136 @@ async function upsertMcpServerConfig(
   };
   await mkdir(dirname(configPath), { recursive: true });
   await writeFile(configPath, `${JSON.stringify(root, null, 2)}\n`, 'utf8');
+}
+
+async function runStatus(options: {
+  target?: string;
+  customConfigPath?: string;
+  serverName: string;
+}): Promise<void> {
+  const clients = detectClients(options.target, options.customConfigPath);
+  console.log('');
+  for (const client of clients) {
+    const installed = await readInstalledFuseConfig(client.configPath, options.serverName);
+    if (!installed) {
+      console.log(`- ${client.label}: NOT LINKED (${client.configPath})`);
+      continue;
+    }
+    let liveSummary = 'offline / unreachable';
+    if (installed.proxyUrl) {
+      try {
+        const snap = await new FuseClient({
+          proxyUrl: installed.proxyUrl,
+          fuseId: installed.fuseId,
+          apiKey: installed.apiKey,
+        }).getStatus();
+        liveSummary = `${snap.status} (onChain: ${snap.onChainStatus ?? 'local'}, spent: ${snap.spentAmount}/${snap.maxTotalBudget} ${snap.asset})`;
+      } catch {
+        // Offline or expired guard; keep config info visible
+      }
+    }
+    const mode = installed.wrapCommand?.length ? `wrap (${installed.wrapCommand.join(' ')})` : 'native fuse-mcp';
+    console.log(`✓ ${client.label}: LINKED (${mode})`);
+    console.log(`  Config:   ${client.configPath}`);
+    console.log(`  Guard ID: ${installed.fuseId}`);
+    console.log(`  Proxy:    ${installed.proxyUrl}`);
+    console.log(`  Breaker:  ${liveSummary}`);
+  }
+  console.log('');
+}
+
+async function runModify(options: {
+  target?: string;
+  fuseId?: string;
+  apiKey?: string;
+  proxyInput?: string;
+  customConfigPath?: string;
+  serverName: string;
+  wrapCommand: string[];
+}): Promise<void> {
+  const candidates = detectClients(options.target, options.customConfigPath);
+  const linked: Array<{ client: DetectedClient; existing: InstalledFuseEntry }> = [];
+  for (const client of candidates) {
+    const existing = await readInstalledFuseConfig(client.configPath, options.serverName);
+    if (existing) linked.push({ client, existing });
+  }
+
+  let selectedClients =
+    linked.length > 0 ? linked.map((l) => l.client) : candidates;
+  if (!options.target && !options.customConfigPath) {
+    selectedClients = await promptClientSelection(selectedClients, 'modify');
+  }
+
+  const primaryExisting =
+    linked.find((l) => l.client.id === selectedClients[0]?.id)?.existing;
+
+  const hasExplicitOverrides = Boolean(
+    options.fuseId || options.apiKey || options.proxyInput || options.wrapCommand.length > 0,
+  );
+  if (!hasExplicitOverrides || (!options.fuseId && !options.apiKey && !primaryExisting)) {
+    await runAutoInstall({
+      target: options.target ?? selectedClients[0]?.id,
+      fuseId: options.fuseId,
+      apiKey: options.apiKey,
+      proxyInput:
+        options.proxyInput ?? primaryExisting?.proxyUrl ?? 'https://app.fuse.rent',
+      customConfigPath: options.customConfigPath,
+      serverName: options.serverName,
+      wrapCommand: options.wrapCommand,
+    });
+    return;
+  }
+
+  for (const client of selectedClients) {
+    const existing = linked.find((l) => l.client.id === client.id)?.existing ?? primaryExisting;
+    const fuseId = (options.fuseId ?? existing?.fuseId ?? '').trim();
+    const apiKey = (options.apiKey ?? existing?.apiKey ?? '').trim();
+    const proxyUrl = normalizeProxyUrl(
+      options.proxyInput ?? existing?.proxyUrl ?? 'https://app.fuse.rent',
+    );
+    const wrapCommand =
+      options.wrapCommand.length > 0 ? options.wrapCommand : existing?.wrapCommand;
+
+    if (!fuseId || !apiKey) {
+      throw new Error(`No existing Fuse config for ${client.label}; pass --fuse and --api-key or run \`fuse-agent install\`.`);
+    }
+
+    const entry = buildMcpEntry({ fuseId, apiKey, proxyUrl, wrapCommand });
+    await upsertMcpServerConfig(client.configPath, options.serverName, entry);
+    console.log(`✓ Updated ${client.label}: ${client.configPath} (Guard ${fuseId})`);
+  }
+  console.log('\nRestart your AI client to apply changes.\n');
+}
+
+async function runUninstall(options: {
+  target?: string;
+  customConfigPath?: string;
+  serverName: string;
+}): Promise<void> {
+  const candidates = detectClients(options.target, options.customConfigPath);
+  const linked: DetectedClient[] = [];
+  for (const client of candidates) {
+    if (await readInstalledFuseConfig(client.configPath, options.serverName)) {
+      linked.push(client);
+    }
+  }
+  if (linked.length === 0) {
+    console.log('No linked Fuse MCP entries found to remove.');
+    return;
+  }
+
+  const targets =
+    !options.target && !options.customConfigPath
+      ? await promptClientSelection(linked, 'uninstall')
+      : linked;
+
+  for (const client of targets) {
+    const removed = await removeMcpServerConfig(client.configPath, options.serverName);
+    if (removed) {
+      console.log(`✓ Uninstalled Fuse from ${client.label}: ${client.configPath}`);
+    }
+  }
+  console.log('\nRestart your AI client to complete removal.\n');
 }
 
 async function runAutoInstall(options: {
@@ -626,23 +875,12 @@ async function runAutoInstall(options: {
     }
   }
 
-  const env = {
-    FUSE_PROXY_URL: proxyUrl,
-    FUSE_ID: fuseId,
-    FUSE_API_KEY: apiKey,
-  };
-  const entry =
-    options.wrapCommand.length > 0
-      ? {
-          command: 'npx',
-          args: ['-y', 'fuse-agent', 'wrap', '--', ...options.wrapCommand],
-          env,
-        }
-      : {
-          command: 'npx',
-          args: ['-y', '-p', 'fuse-agent', 'fuse-mcp'],
-          env,
-        };
+  const entry = buildMcpEntry({
+    fuseId,
+    apiKey,
+    proxyUrl,
+    wrapCommand: options.wrapCommand,
+  });
 
   for (const client of clients) {
     await upsertMcpServerConfig(client.configPath, options.serverName, entry);
