@@ -163,4 +163,60 @@ describe('M3-T3: fuse CLI smoke tests', () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
+
+  it('installs, inspects, and uninstalls OpenCode (mcp) and Zed (context_servers) native formats', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'fuse-formats-'));
+    try {
+      const openCodePath = join(dir, 'opencode.json');
+      await writeFile(openCodePath, JSON.stringify({ model: 'claude-sonnet' }), 'utf8');
+      await execFileAsync('node', [
+        CLI_BIN,
+        'install',
+        'opencode',
+        '--config',
+        openCodePath,
+        '--fuse',
+        'oc-guard',
+        '--api-key',
+        'fuse_sk_oc',
+      ]);
+      const ocJson = JSON.parse(await readFile(openCodePath, 'utf8')) as {
+        model: string;
+        mcp: Record<string, { type: string; command: string[]; environment: Record<string, string>; enabled: boolean }>;
+      };
+      expect(ocJson.model).toBe('claude-sonnet');
+      expect(ocJson.mcp.fuse?.type).toBe('local');
+      expect(ocJson.mcp.fuse?.enabled).toBe(true);
+      expect(ocJson.mcp.fuse?.environment.FUSE_ID).toBe('oc-guard');
+
+      const zedPath = join(dir, 'settings.json');
+      await writeFile(zedPath, '// Zed settings\n{\n  "theme": "One Dark"\n}\n', 'utf8');
+      await execFileAsync('node', [
+        CLI_BIN,
+        'install',
+        'zed',
+        '--config',
+        zedPath,
+        '--fuse',
+        'zed-guard',
+        '--api-key',
+        'fuse_sk_zed',
+      ]);
+      const zedJson = JSON.parse(await readFile(zedPath, 'utf8')) as {
+        theme: string;
+        context_servers: Record<string, { command: { path: string; args: string[]; env: Record<string, string> } }>;
+      };
+      expect(zedJson.theme).toBe('One Dark');
+      expect(zedJson.context_servers.fuse?.command.path).toBe('npx');
+      expect(zedJson.context_servers.fuse?.command.env.FUSE_ID).toBe('zed-guard');
+
+      const ocStatus = await execFileAsync('node', [CLI_BIN, 'status', 'opencode', '--config', openCodePath]);
+      expect(ocStatus.stdout).toContain('oc-guard');
+      await execFileAsync('node', [CLI_BIN, 'uninstall', 'opencode', '--config', openCodePath]);
+      const ocAfter = JSON.parse(await readFile(openCodePath, 'utf8')) as { mcp: Record<string, unknown> };
+      expect(ocAfter.mcp.fuse).toBeUndefined();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
 });

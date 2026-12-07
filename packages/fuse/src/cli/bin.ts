@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import type { Article12Bundle } from '../core/forensics.js';
 import type { OperatorAuthEnvelope, SignedFusePolicyV1 } from '../core/types.js';
@@ -45,11 +45,14 @@ function printHelp(): void {
   console.log(`fuse — On-Chain Concordium Circuit Breaker & MCP Guard CLI
 
 Usage:
-  fuse-agent [install] [claude|cursor|windsurf|claude-code|all] [--fuse <fuseId> --api-key <fuse_sk_...>]
+  fuse-agent [install] [target] [--fuse <fuseId> --api-key <fuse_sk_...>]
   fuse-agent status [target] [--config <path>] [--name <serverName>]
   fuse-agent modify [target] [--fuse <fuseId>] [--api-key <fuse_sk_...>] [--proxy <url>] [--config <path>] [-- <mcp-cmd>...]
   fuse-agent uninstall [target] [--config <path>] [--name <serverName>]
   fuse <command> [options]
+
+Targets:
+  antigravity, claude, claude-code, opencode, zed, hermes, gemini, codex, vscode, cursor, windsurf, all
 
 Commands:
   install [target] [--fuse <fuseId>] [--api-key <fuse_sk_...>] [--proxy <url>] [--config <path>] [-- <mcp-cmd>...]
@@ -429,10 +432,13 @@ main().catch((err) => {
   process.exit(1);
 });
 
+type ClientConfigFormat = 'mcpServers' | 'opencode' | 'zed' | 'vscode' | 'codex-toml';
+
 interface DetectedClient {
   id: string;
   label: string;
   configPath: string;
+  format: ClientConfigFormat;
   isInstalled: () => boolean;
 }
 
@@ -458,6 +464,21 @@ function normalizeProxyUrl(rawUrl: string): string {
   return clean;
 }
 
+function isCommandOnPath(cmdName: string): boolean {
+  const pathVal = process.env.PATH || '';
+  const dirs = pathVal.split(delimiter).filter(Boolean);
+  const exts =
+    process.platform === 'win32' ? ['', '.exe', '.cmd', '.bat', '.ps1'] : [''];
+  for (const dir of dirs) {
+    for (const ext of exts) {
+      if (existsSync(join(dir, `${cmdName}${ext}`))) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 function getClientCandidates(): DetectedClient[] {
   const home = homedir();
   const appData = process.env.APPDATA || join(home, 'AppData', 'Roaming');
@@ -471,53 +492,134 @@ function getClientCandidates(): DetectedClient[] {
         ? join(home, 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json')
         : join(xdg, 'Claude', 'claude_desktop_config.json');
 
+  const zedConfigPath =
+    process.platform === 'win32'
+      ? join(appData, 'Zed', 'settings.json')
+      : join(xdg, 'zed', 'settings.json');
+
+  const vscodeMcpPath =
+    process.platform === 'win32'
+      ? join(appData, 'Code', 'User', 'mcp.json')
+      : process.platform === 'darwin'
+        ? join(home, 'Library', 'Application Support', 'Code', 'User', 'mcp.json')
+        : join(xdg, 'Code', 'User', 'mcp.json');
+
+  const opencodeConfigPath = join(xdg, 'opencode', 'opencode.json');
   const cursorMcpPath = join(home, '.cursor', 'mcp.json');
   const windsurfMcpPath = join(home, '.codeium', 'windsurf', 'mcp_config.json');
-  const claudeCodePath = join(home, '.claude.json');
 
   return [
+    {
+      id: 'antigravity',
+      label: 'Antigravity',
+      configPath: join(home, '.gemini', 'antigravity', 'mcp_config.json'),
+      format: 'mcpServers',
+      isInstalled: () =>
+        isCommandOnPath('agy') || existsSync(join(home, '.gemini', 'antigravity')),
+    },
     {
       id: 'claude',
       label: 'Claude Desktop',
       configPath: claudeDesktopPath,
+      format: 'mcpServers',
       isInstalled: () =>
         existsSync(claudeDesktopPath) ||
-        existsSync(dirname(claudeDesktopPath)) ||
-        (process.platform === 'win32' && existsSync(join(localAppData, 'AnthropicClaude'))),
+        (process.platform === 'win32' && existsSync(join(localAppData, 'AnthropicClaude'))) ||
+        (process.platform === 'darwin' && existsSync('/Applications/Claude.app')),
+    },
+    {
+      id: 'claude-code',
+      label: 'Claude Code',
+      configPath: join(home, '.claude.json'),
+      format: 'mcpServers',
+      isInstalled: () => isCommandOnPath('claude'),
+    },
+    {
+      id: 'opencode',
+      label: 'OpenCode',
+      configPath: opencodeConfigPath,
+      format: 'opencode',
+      isInstalled: () => isCommandOnPath('opencode') || existsSync(opencodeConfigPath),
+    },
+    {
+      id: 'zed',
+      label: 'Zed',
+      configPath: zedConfigPath,
+      format: 'zed',
+      isInstalled: () =>
+        isCommandOnPath('zed') ||
+        (process.platform === 'darwin' && existsSync('/Applications/Zed.app')),
+    },
+    {
+      id: 'hermes',
+      label: 'Hermes',
+      configPath: join(home, '.hermes', 'mcp.json'),
+      format: 'mcpServers',
+      isInstalled: () => isCommandOnPath('hermes') || existsSync(join(home, '.hermes')),
+    },
+    {
+      id: 'gemini',
+      label: 'Gemini CLI',
+      configPath: join(home, '.gemini', 'settings.json'),
+      format: 'mcpServers',
+      isInstalled: () => isCommandOnPath('gemini'),
+    },
+    {
+      id: 'codex',
+      label: 'Codex CLI',
+      configPath: join(home, '.codex', 'config.toml'),
+      format: 'codex-toml',
+      isInstalled: () => isCommandOnPath('codex'),
+    },
+    {
+      id: 'vscode',
+      label: 'VS Code',
+      configPath: vscodeMcpPath,
+      format: 'vscode',
+      isInstalled: () => isCommandOnPath('code'),
     },
     {
       id: 'cursor',
       label: 'Cursor',
       configPath: cursorMcpPath,
+      format: 'mcpServers',
       isInstalled: () =>
-        existsSync(cursorMcpPath) || existsSync(join(home, '.cursor', 'extensions')),
+        isCommandOnPath('cursor') ||
+        (process.platform === 'win32' && existsSync(join(localAppData, 'Programs', 'cursor'))) ||
+        (process.platform === 'darwin' && existsSync('/Applications/Cursor.app')),
     },
     {
       id: 'windsurf',
       label: 'Windsurf',
       configPath: windsurfMcpPath,
-      isInstalled: () => existsSync(windsurfMcpPath),
-    },
-    {
-      id: 'claude-code',
-      label: 'Claude Code',
-      configPath: claudeCodePath,
-      isInstalled: () => existsSync(claudeCodePath) || existsSync(join(home, '.claude')),
+      format: 'mcpServers',
+      isInstalled: () =>
+        isCommandOnPath('windsurf') ||
+        (process.platform === 'win32' && existsSync(join(localAppData, 'Programs', 'Windsurf'))) ||
+        (process.platform === 'darwin' && existsSync('/Applications/Windsurf.app')),
     },
   ];
 }
 
 function detectClients(target?: string, customConfigPath?: string): DetectedClient[] {
+  const candidates = getClientCandidates();
   if (customConfigPath) {
+    const matched = target && target !== 'all' ? candidates.find((c) => c.id === target) : undefined;
     return [
-      { id: 'custom', label: 'MCP Config', configPath: customConfigPath, isInstalled: () => true },
+      {
+        id: matched?.id ?? 'custom',
+        label: matched?.label ?? 'MCP Config',
+        configPath: customConfigPath,
+        format: matched?.format ?? 'mcpServers',
+        isInstalled: () => true,
+      },
     ];
   }
-  const candidates = getClientCandidates();
   if (target && target !== 'all') {
     const found = candidates.find((c) => c.id === target);
     if (!found) {
-      throw new Error(`Unknown target "${target}". Expected one of: claude, cursor, windsurf, claude-code, all`);
+      const validIds = candidates.map((c) => c.id).join(', ');
+      throw new Error(`Unknown target "${target}". Expected one of: ${validIds}, all`);
     }
     return [found];
   }
@@ -567,83 +669,256 @@ interface InstalledFuseEntry {
   wrapCommand?: string[];
 }
 
+function stripJsonComments(raw: string): string {
+  let out = '';
+  let inString = false;
+  let escaped = false;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i]!;
+    const next = raw[i + 1];
+    if (inString) {
+      out += ch;
+      if (escaped) {
+        escaped = false;
+      } else if (ch === '\\') {
+        escaped = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      out += ch;
+    } else if (ch === '/' && next === '/') {
+      while (i < raw.length && raw[i] !== '\n') i++;
+      out += '\n';
+    } else if (ch === '/' && next === '*') {
+      i += 2;
+      while (i < raw.length && !(raw[i] === '*' && raw[i + 1] === '/')) i++;
+      i += 1;
+    } else {
+      out += ch;
+    }
+  }
+  return out;
+}
+
 async function readMcpJsonRoot(configPath: string): Promise<Record<string, unknown>> {
   if (!existsSync(configPath)) return {};
   const raw = (await readFile(configPath, 'utf8')).trim();
   if (!raw) return {};
-  const parsed = JSON.parse(raw) as unknown;
+  const parsed = JSON.parse(stripJsonComments(raw)) as unknown;
   return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
     ? (parsed as Record<string, unknown>)
     : {};
 }
 
-async function readInstalledFuseConfig(
-  configPath: string,
-  serverName: string,
-): Promise<InstalledFuseEntry | null> {
-  const root = await readMcpJsonRoot(configPath);
-  const servers =
-    root.mcpServers && typeof root.mcpServers === 'object' && !Array.isArray(root.mcpServers)
-      ? (root.mcpServers as Record<string, unknown>)
-      : null;
-  const entry = servers?.[serverName];
-  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return null;
-  const rec = entry as { args?: unknown; env?: unknown };
-  const env =
-    rec.env && typeof rec.env === 'object' && !Array.isArray(rec.env)
-      ? (rec.env as Record<string, unknown>)
-      : {};
-  const fuseId = typeof env.FUSE_ID === 'string' ? env.FUSE_ID : '';
-  const apiKey = typeof env.FUSE_API_KEY === 'string' ? env.FUSE_API_KEY : '';
-  const proxyUrl = typeof env.FUSE_PROXY_URL === 'string' ? env.FUSE_PROXY_URL : '';
-  if (!fuseId || !apiKey) return null;
+function getContainerKey(format: Exclude<ClientConfigFormat, 'codex-toml'>): string {
+  switch (format) {
+    case 'opencode':
+      return 'mcp';
+    case 'zed':
+      return 'context_servers';
+    case 'vscode':
+      return 'servers';
+    default:
+      return 'mcpServers';
+  }
+}
 
-  const args = Array.isArray(rec.args) ? rec.args.map(String) : [];
+function parseWrapArgs(args: string[]): string[] | undefined {
   const wrapIdx = args.indexOf('wrap');
   const dashIdx = args.indexOf('--');
-  const wrapCommand =
-    wrapIdx >= 0 && dashIdx > wrapIdx ? args.slice(dashIdx + 1) : undefined;
+  return wrapIdx >= 0 && dashIdx > wrapIdx ? args.slice(dashIdx + 1) : undefined;
+}
+
+function parseTomlFuseBlock(
+  raw: string,
+  serverName: string,
+): InstalledFuseEntry | null {
+  const begin = `# BEGIN FUSE MCP (${serverName})`;
+  const end = `# END FUSE MCP (${serverName})`;
+  const startIdx = raw.indexOf(begin);
+  const endIdx = raw.indexOf(end);
+  if (startIdx < 0 || endIdx < 0 || endIdx <= startIdx) return null;
+  const block = raw.slice(startIdx, endIdx);
+  const getVal = (k: string) =>
+    block.match(new RegExp(`^${k}\\s*=\\s*"([^"]*)"`, 'm'))?.[1] ?? '';
+  const fuseId = getVal('FUSE_ID');
+  const apiKey = getVal('FUSE_API_KEY');
+  const proxyUrl = getVal('FUSE_PROXY_URL');
+  if (!fuseId || !apiKey) return null;
+  const argsLine = block.match(/^args\s*=\s*(\[[^\n]+\])/m)?.[1];
+  let wrapCommand: string[] | undefined;
+  if (argsLine) {
+    try {
+      wrapCommand = parseWrapArgs((JSON.parse(argsLine) as unknown[]).map(String));
+    } catch {
+      // Ignore malformed args preview
+    }
+  }
   return { fuseId, apiKey, proxyUrl, wrapCommand };
 }
 
-function buildMcpEntry(options: {
-  fuseId: string;
-  apiKey: string;
-  proxyUrl: string;
-  wrapCommand?: string[];
-}): Record<string, unknown> {
+function formatTomlFuseBlock(
+  serverName: string,
+  options: { fuseId: string; apiKey: string; proxyUrl: string; wrapCommand?: string[] },
+): string {
+  const args =
+    options.wrapCommand && options.wrapCommand.length > 0
+      ? ['-y', 'fuse-agent', 'wrap', '--', ...options.wrapCommand]
+      : ['-y', '-p', 'fuse-agent', 'fuse-mcp'];
+  return [
+    `# BEGIN FUSE MCP (${serverName})`,
+    `[mcp_servers.${serverName}]`,
+    `command = "npx"`,
+    `args = ${JSON.stringify(args)}`,
+    ``,
+    `[mcp_servers.${serverName}.env]`,
+    `FUSE_PROXY_URL = ${JSON.stringify(options.proxyUrl)}`,
+    `FUSE_ID = ${JSON.stringify(options.fuseId)}`,
+    `FUSE_API_KEY = ${JSON.stringify(options.apiKey)}`,
+    `# END FUSE MCP (${serverName})`,
+  ].join('\n');
+}
+
+async function readInstalledFuseConfig(
+  configPath: string,
+  serverName: string,
+  format: ClientConfigFormat = 'mcpServers',
+): Promise<InstalledFuseEntry | null> {
+  if (!existsSync(configPath)) return null;
+  if (format === 'codex-toml') {
+    return parseTomlFuseBlock(await readFile(configPath, 'utf8'), serverName);
+  }
+
+  let root: Record<string, unknown>;
+  try {
+    root = await readMcpJsonRoot(configPath);
+  } catch {
+    return null;
+  }
+  const containerKey = getContainerKey(format);
+  const servers =
+    root[containerKey] && typeof root[containerKey] === 'object' && !Array.isArray(root[containerKey])
+      ? (root[containerKey] as Record<string, unknown>)
+      : null;
+  const entry = servers?.[serverName];
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return null;
+
+  const rec = entry as Record<string, unknown>;
+  let envObj: Record<string, unknown> = {};
+  let args: string[] = [];
+
+  if (format === 'opencode') {
+    envObj =
+      rec.environment && typeof rec.environment === 'object' && !Array.isArray(rec.environment)
+        ? (rec.environment as Record<string, unknown>)
+        : {};
+    args = Array.isArray(rec.command) ? rec.command.map(String) : [];
+  } else if (format === 'zed') {
+    const cmdObj =
+      rec.command && typeof rec.command === 'object' && !Array.isArray(rec.command)
+        ? (rec.command as Record<string, unknown>)
+        : {};
+    envObj =
+      cmdObj.env && typeof cmdObj.env === 'object' && !Array.isArray(cmdObj.env)
+        ? (cmdObj.env as Record<string, unknown>)
+        : {};
+    args = Array.isArray(cmdObj.args) ? cmdObj.args.map(String) : [];
+  } else {
+    envObj =
+      rec.env && typeof rec.env === 'object' && !Array.isArray(rec.env)
+        ? (rec.env as Record<string, unknown>)
+        : {};
+    args = Array.isArray(rec.args) ? rec.args.map(String) : [];
+  }
+
+  const fuseId = typeof envObj.FUSE_ID === 'string' ? envObj.FUSE_ID : '';
+  const apiKey = typeof envObj.FUSE_API_KEY === 'string' ? envObj.FUSE_API_KEY : '';
+  const proxyUrl = typeof envObj.FUSE_PROXY_URL === 'string' ? envObj.FUSE_PROXY_URL : '';
+  if (!fuseId || !apiKey) return null;
+
+  return { fuseId, apiKey, proxyUrl, wrapCommand: parseWrapArgs(args) };
+}
+
+function buildMcpEntry(
+  options: {
+    fuseId: string;
+    apiKey: string;
+    proxyUrl: string;
+    wrapCommand?: string[];
+  },
+  format: Exclude<ClientConfigFormat, 'codex-toml'> = 'mcpServers',
+): Record<string, unknown> {
   const env = {
     FUSE_PROXY_URL: options.proxyUrl,
     FUSE_ID: options.fuseId,
     FUSE_API_KEY: options.apiKey,
   };
-  if (options.wrapCommand && options.wrapCommand.length > 0) {
-    return {
-      command: 'npx',
-      args: ['-y', 'fuse-agent', 'wrap', '--', ...options.wrapCommand],
-      env,
-    };
+  const args =
+    options.wrapCommand && options.wrapCommand.length > 0
+      ? ['-y', 'fuse-agent', 'wrap', '--', ...options.wrapCommand]
+      : ['-y', '-p', 'fuse-agent', 'fuse-mcp'];
+
+  switch (format) {
+    case 'opencode':
+      return {
+        type: 'local',
+        command: ['npx', ...args],
+        environment: env,
+        enabled: true,
+      };
+    case 'zed':
+      return {
+        command: {
+          path: 'npx',
+          args,
+          env,
+        },
+      };
+    case 'vscode':
+      return {
+        type: 'stdio',
+        command: 'npx',
+        args,
+        env,
+      };
+    default:
+      return {
+        command: 'npx',
+        args,
+        env,
+      };
   }
-  return {
-    command: 'npx',
-    args: ['-y', '-p', 'fuse-agent', 'fuse-mcp'],
-    env,
-  };
 }
 
 async function removeMcpServerConfig(
   configPath: string,
   serverName: string,
+  format: ClientConfigFormat = 'mcpServers',
 ): Promise<boolean> {
   if (!existsSync(configPath)) return false;
+  if (format === 'codex-toml') {
+    const raw = await readFile(configPath, 'utf8');
+    const escaped = serverName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`\\n?# BEGIN FUSE MCP \\(${escaped}\\)[\\s\\S]*?# END FUSE MCP \\(${escaped}\\)\\n?`, 'g');
+    if (!re.test(raw)) return false;
+    const next = raw.replace(re, '\n').trimEnd() + '\n';
+    await writeFile(configPath, next, 'utf8');
+    return true;
+  }
+
   const root = await readMcpJsonRoot(configPath);
+  const containerKey = getContainerKey(format);
   const servers =
-    root.mcpServers && typeof root.mcpServers === 'object' && !Array.isArray(root.mcpServers)
-      ? ({ ...(root.mcpServers as Record<string, unknown>) })
+    root[containerKey] && typeof root[containerKey] === 'object' && !Array.isArray(root[containerKey])
+      ? ({ ...(root[containerKey] as Record<string, unknown>) })
       : null;
   if (!servers || !(serverName in servers)) return false;
   delete servers[serverName];
-  root.mcpServers = servers;
+  root[containerKey] = servers;
   await writeFile(configPath, `${JSON.stringify(root, null, 2)}\n`, 'utf8');
   return true;
 }
@@ -662,22 +937,35 @@ function openBrowserUrl(url: string): void {
   }
 }
 
-async function upsertMcpServerConfig(
-  configPath: string,
+async function upsertClientConfig(
+  client: DetectedClient,
   serverName: string,
-  entry: Record<string, unknown>,
+  creds: { fuseId: string; apiKey: string; proxyUrl: string; wrapCommand?: string[] },
 ): Promise<void> {
-  const root = await readMcpJsonRoot(configPath);
+  await mkdir(dirname(client.configPath), { recursive: true });
+  if (client.format === 'codex-toml') {
+    const raw = existsSync(client.configPath) ? await readFile(client.configPath, 'utf8') : '';
+    const escaped = serverName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`# BEGIN FUSE MCP \\(${escaped}\\)[\\s\\S]*?# END FUSE MCP \\(${escaped}\\)`, 'g');
+    const block = formatTomlFuseBlock(serverName, creds);
+    const updated = re.test(raw)
+      ? raw.replace(re, block)
+      : `${raw.trimEnd()}${raw.trim() ? '\n\n' : ''}${block}\n`;
+    await writeFile(client.configPath, updated, 'utf8');
+    return;
+  }
+
+  const root = await readMcpJsonRoot(client.configPath);
+  const containerKey = getContainerKey(client.format);
   const existingServers =
-    root.mcpServers && typeof root.mcpServers === 'object' && !Array.isArray(root.mcpServers)
-      ? (root.mcpServers as Record<string, unknown>)
+    root[containerKey] && typeof root[containerKey] === 'object' && !Array.isArray(root[containerKey])
+      ? (root[containerKey] as Record<string, unknown>)
       : {};
-  root.mcpServers = {
+  root[containerKey] = {
     ...existingServers,
-    [serverName]: entry,
+    [serverName]: buildMcpEntry(creds, client.format),
   };
-  await mkdir(dirname(configPath), { recursive: true });
-  await writeFile(configPath, `${JSON.stringify(root, null, 2)}\n`, 'utf8');
+  await writeFile(client.configPath, `${JSON.stringify(root, null, 2)}\n`, 'utf8');
 }
 
 async function runStatus(options: {
@@ -688,7 +976,11 @@ async function runStatus(options: {
   const clients = detectClients(options.target, options.customConfigPath);
   console.log('');
   for (const client of clients) {
-    const installed = await readInstalledFuseConfig(client.configPath, options.serverName);
+    const installed = await readInstalledFuseConfig(
+      client.configPath,
+      options.serverName,
+      client.format,
+    );
     if (!installed) {
       console.log(`- ${client.label}: NOT LINKED (${client.configPath})`);
       continue;
@@ -739,7 +1031,11 @@ async function runModify(options: {
   const candidates = detectClients(options.target, options.customConfigPath);
   const linked: Array<{ client: DetectedClient; existing: InstalledFuseEntry }> = [];
   for (const client of candidates) {
-    const existing = await readInstalledFuseConfig(client.configPath, options.serverName);
+    const existing = await readInstalledFuseConfig(
+      client.configPath,
+      options.serverName,
+      client.format,
+    );
     if (existing) linked.push({ client, existing });
   }
 
@@ -783,8 +1079,12 @@ async function runModify(options: {
       throw new Error(`No existing Fuse config for ${client.label}; pass --fuse and --api-key or run \`fuse-agent install\`.`);
     }
 
-    const entry = buildMcpEntry({ fuseId, apiKey, proxyUrl, wrapCommand });
-    await upsertMcpServerConfig(client.configPath, options.serverName, entry);
+    await upsertClientConfig(client, options.serverName, {
+      fuseId,
+      apiKey,
+      proxyUrl,
+      wrapCommand,
+    });
     console.log(`✓ Updated ${client.label}: ${client.configPath} (Guard ${fuseId})`);
   }
   console.log('\nRestart your AI client to apply changes.\n');
@@ -798,7 +1098,7 @@ async function runUninstall(options: {
   const candidates = detectClients(options.target, options.customConfigPath);
   const linked: DetectedClient[] = [];
   for (const client of candidates) {
-    if (await readInstalledFuseConfig(client.configPath, options.serverName)) {
+    if (await readInstalledFuseConfig(client.configPath, options.serverName, client.format)) {
       linked.push(client);
     }
   }
@@ -813,7 +1113,7 @@ async function runUninstall(options: {
       : linked;
 
   for (const client of targets) {
-    const removed = await removeMcpServerConfig(client.configPath, options.serverName);
+    const removed = await removeMcpServerConfig(client.configPath, options.serverName, client.format);
     if (removed) {
       console.log(`✓ Uninstalled Fuse from ${client.label}: ${client.configPath}`);
     }
@@ -890,15 +1190,13 @@ async function runAutoInstall(options: {
     }
   }
 
-  const entry = buildMcpEntry({
-    fuseId,
-    apiKey,
-    proxyUrl,
-    wrapCommand: options.wrapCommand,
-  });
-
   for (const client of clients) {
-    await upsertMcpServerConfig(client.configPath, options.serverName, entry);
+    await upsertClientConfig(client, options.serverName, {
+      fuseId,
+      apiKey,
+      proxyUrl,
+      wrapCommand: options.wrapCommand,
+    });
     console.log(`✓ Linked ${client.label}: ${client.configPath}`);
   }
 
