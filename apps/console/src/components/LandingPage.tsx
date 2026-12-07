@@ -1334,20 +1334,13 @@ export function LandingPage() {
               <h2 className="font-display mx-auto mt-6 max-w-xl text-3xl font-medium tracking-[-0.03em] text-[#1F1E1C] sm:text-5xl">
                 Put a safety switch on your AI in 30 seconds.
               </h2>
-              <div className="mt-11 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center sm:gap-4">
+              <div className="mt-11 flex justify-center">
                 <Link
                   href="/console"
-                  className="inline-flex h-12 items-center justify-center gap-1.5 rounded-full bg-[#1F1E1C] px-7 text-sm font-medium text-[#F3F1EC] transition-colors hover:bg-[#3A4FD1]"
+                  className="pressable inline-flex h-12 items-center justify-center gap-1.5 rounded-full bg-[#1F1E1C] px-7 text-sm font-medium text-[#F3F1EC] transition-colors hover:bg-[#3A4FD1]"
                 >
                   Open Console
                   <ChevronRight className="h-4 w-4" />
-                </Link>
-                <Link
-                  href="/console"
-                  className="inline-flex h-12 items-center justify-center gap-1.5 rounded-full border border-[#FFC8C3] bg-[#FFE4E1] px-6 text-sm font-medium text-[#C23B3B] transition-colors hover:bg-[#C23B3B] hover:text-white"
-                >
-                  <OctagonAlert className="h-4 w-4" />
-                  Test Kill Switch
                 </Link>
               </div>
             </Reveal>
