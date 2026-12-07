@@ -227,3 +227,8 @@
   - **What to do:** Add bare `npx fuse-agent` / `fuse-agent install` CLI auto-detector (Claude Desktop, Cursor, Windsurf, Claude Code) with browser pairing flow (`/api/pair/start`, `/api/pair/[code]`, `/api/pair/[code]/approve`), Remote Streamable HTTP JSON-RPC MCP endpoint (`/api/mcp`), and update `LandingPage.tsx` (`npx fuse-agent`) + `FuseConsole.tsx` (`?pair=` approval banner + 1-Command Install / Remote MCP URL / Code SDK Connect AI tabs).
   - **Done when:** `npx fuse-agent` / `install` writes valid `mcpServers` configs cleanly, `/api/mcp` serves MCP `tools/list` & `tools/call`, `/api/pair/*` pairs CLI with Console, and all tests/builds pass live on EC2.
   - **Verification:** `pnpm --filter fuse-agent build && pnpm test && pnpm --filter @fuse/console build` exit `0`, plus live `GET/POST https://app.fuse.rent/api/mcp` and `POST https://app.fuse.rent/api/pair/start` return `200`.
+
+- [ ] **M7-T6: Zero-Wallet Public Verifier & Incident Report (`/verify` + `GET /api/verify`)**
+  - **What to do:** Create a no-login public verification endpoint (`GET /api/verify`) and UI (`apps/console/src/app/verify/page.tsx`, `VerifyPage.tsx`) allowing judges and third-party auditors to inspect live `<13230, 0>` on-chain breaker state, verify Ed25519 hash-chained audit logs against the on-chain root, run live CIS-8004 Counterparty Firewall checks, and export signed incident reports as JSON without installing a wallet.
+  - **Done when:** `/verify` renders cleanly, loads live Testnet contract + registry + audit proof data, and links from `SiteNav`.
+  - **Verification:** `pnpm --filter @fuse/console typecheck && pnpm --filter @fuse/console build` exit `0`, and live `GET https://app.fuse.rent/api/verify` returns `200`.

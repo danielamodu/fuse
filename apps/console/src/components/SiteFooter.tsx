@@ -37,6 +37,11 @@ export function SiteFooter() {
                   </Link>
                 </li>
                 <li>
+                  <Link href="/verify" className="hover:underline">
+                    Public Verifier
+                  </Link>
+                </li>
+                <li>
                   <Link href="/#how-it-works" className="hover:underline">
                     How it works
                   </Link>
@@ -82,6 +87,16 @@ export function SiteFooter() {
                     className="inline-flex items-center gap-1 hover:underline"
                   >
                     Live Kill Switch <ExternalLink className="h-3 w-3" />
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="https://agent-registry-mcp.concordium.com/v1/badge-check/JyP9UuXw1zJ82Dvvozd1f"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 hover:underline"
+                  >
+                    Verified Agent (#1846) <ExternalLink className="h-3 w-3" />
                   </a>
                 </li>
               </ul>

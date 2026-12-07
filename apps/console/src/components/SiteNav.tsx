@@ -44,6 +44,9 @@ export function SiteNav() {
           <Link href="/#proofs" className="transition-colors hover:text-[#3A4FD1]">
             Proofs
           </Link>
+          <Link href="/verify" className="transition-colors hover:text-[#3A4FD1]">
+            Verify
+          </Link>
           <a href="https://docs.fuse.rent" className="transition-colors hover:text-[#3A4FD1]">
             Docs
           </a>
@@ -103,6 +106,13 @@ export function SiteNav() {
               className="px-4 py-3 text-sm font-medium text-[#1F1E1C]"
             >
               Proofs
+            </Link>
+            <Link
+              href="/verify"
+              onClick={() => setMobileOpen(false)}
+              className="px-4 py-3 text-sm font-medium text-[#1F1E1C]"
+            >
+              Verify
             </Link>
             <a
               href="https://docs.fuse.rent"
