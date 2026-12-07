@@ -24,19 +24,40 @@ export async function POST(
     apiKey?: string;
   };
   const fuseId = body.fuseId?.trim() ?? '';
-  const apiKey = body.apiKey?.trim() ?? '';
+  let apiKey = body.apiKey?.trim() ?? '';
 
-  if (!fuseId || !apiKey) {
-    return NextResponse.json({ error: 'fuseId and apiKey are required' }, { status: 400 });
+  if (!fuseId) {
+    return NextResponse.json({ error: 'fuseId is required' }, { status: 400 });
   }
 
   const runtime = await getFuseRuntime();
-  const validKey = await runtime.store.authenticateApiKey(fuseId, apiKey);
-  if (!validKey) {
-    return NextResponse.json(
-      { error: 'Invalid guard credentials — create a fresh guard or paste its API key.' },
-      { status: 401 },
-    );
+
+  if (apiKey) {
+    const validKey = await runtime.store.authenticateApiKey(fuseId, apiKey);
+    if (!validKey) {
+      return NextResponse.json(
+        { error: 'Invalid guard API key — click Approve again without a manual key or create a fresh guard.' },
+        { status: 401 },
+      );
+    }
+  } else {
+    const guard = await runtime.store.getFuse(fuseId);
+    if (!guard) {
+      return NextResponse.json({ error: 'Guard not found' }, { status: 404 });
+    }
+    const cookieToken = req.cookies.get('fuse_session')?.value;
+    const session = runtime.sessionManager.verifyToken(cookieToken);
+    if (
+      !session ||
+      session.mode !== 'wallet' ||
+      session.accountAddress !== guard.signedPolicy.payload.principalAccount
+    ) {
+      return NextResponse.json(
+        { error: 'Connect your Concordium Wallet (or paste the guard API key) to link this guard.' },
+        { status: 401 },
+      );
+    }
+    apiKey = await runtime.store.rotateApiKey(fuseId);
   }
 
   const origin = resolvePublicOrigin(req);
@@ -53,5 +74,5 @@ export async function POST(
     );
   }
 
-  return NextResponse.json({ ok: true, pairCode: code.toUpperCase(), fuseId });
+  return NextResponse.json({ ok: true, pairCode: code.toUpperCase(), fuseId, apiKey });
 }

@@ -64,6 +64,7 @@ export interface FuseStateStore {
   getFuse(fuseId: string): Promise<FuseRuntimeState | undefined>;
   listFuses(): Promise<FuseRuntimeState[]>;
   authenticateApiKey(fuseId: string, bearerApiKey: string): Promise<boolean>;
+  rotateApiKey(fuseId: string): Promise<string>;
   reserveBudgetAndVelocity(
     fuseId: string,
     amount: string,
@@ -507,6 +508,18 @@ export class MemoryFuseStore implements FuseStateStore {
       rec.updatedAt = now;
       await this.persist();
       return this.clone(rec);
+    });
+  }
+
+  async rotateApiKey(fuseId: string): Promise<string> {
+    return this.mutex.runExclusive(async () => {
+      const rec = this.db.fuses[fuseId];
+      if (!rec) throw new Error(`Fuse ${fuseId} not found`);
+      const nextKey = generateFuseApiKey();
+      rec.apiKeyHash = hashApiKey(nextKey);
+      rec.updatedAt = new Date().toISOString();
+      await this.persist();
+      return nextKey;
     });
   }
 

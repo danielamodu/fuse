@@ -133,6 +133,34 @@ export interface VerifyOperatorOptions {
   accountResolver?: ConcordiumAccountResolver;
 }
 
+const ACCOUNT_INFO_TTL_MS = 60_000;
+const accountInfoCache = new Map<
+  string,
+  { info: Awaited<ReturnType<ConcordiumAccountResolver['getAccountInfo']>>; expiresAt: number }
+>();
+
+async function resolveAccountInfoCached(
+  resolver: ConcordiumAccountResolver,
+  accountAddress: string,
+) {
+  const now = Date.now();
+  const hit = accountInfoCache.get(accountAddress);
+  if (hit && hit.expiresAt > now) {
+    return hit.info;
+  }
+  let lastErr: unknown;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const info = await resolver.getAccountInfo(accountAddress);
+      accountInfoCache.set(accountAddress, { info, expiresAt: Date.now() + ACCOUNT_INFO_TTL_MS });
+      return info;
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr;
+}
+
 /**
  * Verifies an OperatorSignature (either Ed25519 keypair or Concordium Wallet message signature).
  */
@@ -156,7 +184,8 @@ export async function verifyOperatorSignature(
   }
 
   try {
-    const accountInfo = await options.accountResolver.getAccountInfo(
+    const accountInfo = await resolveAccountInfoCached(
+      options.accountResolver,
       operatorSignature.accountAddress,
     );
     const message = canonicalJson(payload);

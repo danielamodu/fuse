@@ -691,10 +691,29 @@ export function FuseConsole() {
 
       if (sessionMode === 'wallet' && walletProvider && walletAccount) {
         const payload = {
-          ...oldPolicy,
+          version: oldPolicy.version,
           fuseId,
           principalAccount: walletAccount,
           principalPublicKey: walletAccount.padEnd(32, '0'),
+          principalZkCommitment: oldPolicy.principalZkCommitment,
+          agentTokenAddress: oldPolicy.agentTokenAddress,
+          agentAccount: oldPolicy.agentAccount,
+          network: oldPolicy.network,
+          asset: oldPolicy.asset,
+          maxPerTxAmount: oldPolicy.maxPerTxAmount,
+          maxTotalBudget: oldPolicy.maxTotalBudget,
+          ...(oldPolicy.stepUpThresholdAmount
+            ? { stepUpThresholdAmount: oldPolicy.stepUpThresholdAmount }
+            : {}),
+          velocityWindow: oldPolicy.velocityWindow,
+          allowedOrigins: oldPolicy.allowedOrigins,
+          allowedPathPatterns: oldPolicy.allowedPathPatterns,
+          allowedMethods: oldPolicy.allowedMethods,
+          tripOnScopeViolation: oldPolicy.tripOnScopeViolation,
+          requireVerifiedCounterparty: oldPolicy.requireVerifiedCounterparty,
+          ...(oldPolicy.alertWebhookUrl
+            ? { alertWebhookUrl: oldPolicy.alertWebhookUrl }
+            : {}),
           issuedAt,
           expiresAt,
           nonce,
@@ -987,25 +1006,41 @@ export function FuseConsole() {
   const sdkSnippet = `import { createFuseFetch } from 'fuse-agent';\n\nconst fetchWithFuse = createFuseFetch({\n  proxyUrl: '${originUrl}/api',\n  fuseId: '${snippetFuseId}',\n  apiKey: '${snippetApiKey}',\n});\n\nconst res = await fetchWithFuse('${originUrl}/api/x402/agent-intel/${encodeURIComponent(boundAgentToken || 'JyP9UuXw1zJ82Dvvozd1f')}');`;
 
   async function handleApprovePairing() {
-    if (!pairCode || !selectedFuseId || !currentApiKey) return;
+    if (!pairCode || !selectedFuseId) return;
     setPairStatus('approving');
     setActionError(null);
     try {
       const res = await fetch(`/api/pair/${encodeURIComponent(pairCode)}/approve`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fuseId: selectedFuseId, apiKey: currentApiKey }),
+        body: JSON.stringify({
+          fuseId: selectedFuseId,
+          ...(currentApiKey ? { apiKey: currentApiKey } : {}),
+        }),
       });
       if (!res.ok) {
         const errJson = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(errJson.error ?? `Pairing failed (${res.status})`);
+      }
+      const approved = (await res.json()) as { apiKey?: string };
+      if (approved.apiKey) {
+        setApiKeysByFuse((prev) => {
+          const next = { ...prev, [selectedFuseId]: approved.apiKey! };
+          try {
+            window.sessionStorage.setItem('fuse.session.apiKeys', JSON.stringify(next));
+          } catch {
+            // Ignore storage errors
+          }
+          return next;
+        });
+        setManualApiKey(approved.apiKey);
       }
       setPairStatus('approved');
       window.history.replaceState({}, '', window.location.pathname);
       setToast({
         tone: 'success',
         title: 'Agent Linked!',
-        detail: `Linked ${pairTargets.length > 0 ? pairTargets.join(', ') : 'your AI client'} to guard ${shortenHash(selectedFuseId)}. Restart Claude/Cursor to activate.`,
+        detail: `Linked ${pairTargets.length > 0 ? pairTargets.join(', ') : 'your AI client'} to guard ${shortenHash(selectedFuseId)}. Restart your AI client to activate.`,
       });
     } catch (err) {
       setPairStatus('idle');
@@ -1408,32 +1443,40 @@ export function FuseConsole() {
                 </span>
                 <p className="mt-0.5 text-[#3F3E3B]">
                   {pairStatus === 'approved'
-                    ? `Linked ${pairTargets.length > 0 ? pairTargets.join(', ') : 'your local AI client'}. Return to your terminal and restart Claude or Cursor.`
-                    : selectedFuseId && currentApiKey
-                      ? `Approve linking guard ${shortenHash(selectedFuseId)} to ${pairTargets.length > 0 ? pairTargets.join(', ') : 'your local AI client'}.`
-                      : 'Create a new guard (or paste its fuse_sk_... key in Connect AI) to finish pairing automatically.'}
+                    ? `Linked ${pairTargets.length > 0 ? pairTargets.join(', ') : 'your local AI client'}. Return to your terminal and restart your AI client.`
+                    : selectedFuseId
+                      ? `Click Approve & Link to connect guard ${shortenHash(selectedFuseId)} to ${pairTargets.length > 0 ? pairTargets.join(', ') : 'your local AI client'} (or create a fresh guard).`
+                      : 'Create a guard below to link your AI client automatically.'}
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                {pairStatus !== 'approved' &&
-                  (selectedFuseId && currentApiKey ? (
-                    <button
-                      type="button"
-                      disabled={pairStatus === 'approving'}
-                      onClick={handleApprovePairing}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[#3A4FD1] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#3245AC] disabled:opacity-60"
-                    >
-                      {pairStatus === 'approving' ? 'Linking...' : 'Approve & Link CLI'}
-                    </button>
-                  ) : (
+                {pairStatus !== 'approved' && (
+                  <>
+                    {selectedFuseId && (
+                      <button
+                        type="button"
+                        disabled={pairStatus === 'approving'}
+                        onClick={handleApprovePairing}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#3A4FD1] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#3245AC] disabled:opacity-60"
+                      >
+                        {pairStatus === 'approving'
+                          ? 'Linking...'
+                          : `Approve & Link${pairTargets.length === 1 ? ` ${pairTargets[0]}` : ''}`}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setActiveTab('create')}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[#1F1E1C] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#3A4FD1]"
+                      className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
+                        selectedFuseId
+                          ? 'border border-[#1F1E1C] bg-white text-[#1F1E1C] hover:bg-[#F3F1EC]'
+                          : 'bg-[#1F1E1C] text-white hover:bg-[#3A4FD1]'
+                      }`}
                     >
-                      Create Guard First
+                      {selectedFuseId ? '+ New Guard' : 'Create Guard'}
                     </button>
-                  ))}
+                  </>
+                )}
                 <button
                   type="button"
                   onClick={() => {
