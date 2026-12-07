@@ -134,17 +134,6 @@ export function FuseConsole() {
 
   useEffect(() => {
     setFormAllowedOrigin(window.location.origin);
-    try {
-      const savedKeys = window.sessionStorage.getItem('fuse.session.apiKeys');
-      if (savedKeys) {
-        const parsed = JSON.parse(savedKeys) as Record<string, string>;
-        if (parsed && typeof parsed === 'object') {
-          setApiKeysByFuse(parsed);
-        }
-      }
-    } catch {
-      // Ignore storage errors
-    }
     const pairParam = new URLSearchParams(window.location.search).get('pair')?.trim();
     if (pairParam) {
       const codeUpper = pairParam.toUpperCase();
@@ -215,6 +204,27 @@ export function FuseConsole() {
     }
     setHydratedPrefs(true);
   }, []);
+
+  const apiKeysStorageKey = `fuse.session.apiKeys.${
+    sessionMode === 'wallet' && walletAccount ? walletAccount : 'sandbox'
+  }`;
+
+  useEffect(() => {
+    setManualApiKey('');
+    try {
+      const savedKeys = window.sessionStorage.getItem(apiKeysStorageKey);
+      if (savedKeys) {
+        const parsed = JSON.parse(savedKeys) as Record<string, string>;
+        if (parsed && typeof parsed === 'object') {
+          setApiKeysByFuse(parsed);
+          return;
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    setApiKeysByFuse({});
+  }, [apiKeysStorageKey]);
 
   useEffect(() => {
     if (!hydratedPrefs) return;
@@ -689,7 +699,7 @@ export function FuseConsole() {
       setApiKeysByFuse((prev) => {
         const next = { ...prev, [created.fuseId]: created.apiKey };
         try {
-          window.sessionStorage.setItem('fuse.session.apiKeys', JSON.stringify(next));
+          window.sessionStorage.setItem(apiKeysStorageKey, JSON.stringify(next));
         } catch {
           // Ignore storage errors
         }
@@ -1135,7 +1145,7 @@ export function FuseConsole() {
         setApiKeysByFuse((prev) => {
           const next = { ...prev, [selectedFuseId]: approved.apiKey! };
           try {
-            window.sessionStorage.setItem('fuse.session.apiKeys', JSON.stringify(next));
+            window.sessionStorage.setItem(apiKeysStorageKey, JSON.stringify(next));
           } catch {
             // Ignore storage errors
           }
@@ -1156,6 +1166,33 @@ export function FuseConsole() {
       setPairStatus('idle');
       setActionError(err instanceof Error ? err.message : 'CLI pairing approval failed');
     }
+  }
+
+  async function handleRotateApiKey(fuseId: string) {
+    await runBusy('api-key', async () => {
+      const res = await fetch(`/api/fuses/${encodeURIComponent(fuseId)}/api-key`, {
+        method: 'POST',
+      });
+      const json = (await res.json().catch(() => ({}))) as { apiKey?: string; error?: string };
+      if (!res.ok || !json.apiKey) {
+        throw new Error(json.error ?? `Failed to create API key (${res.status})`);
+      }
+      setApiKeysByFuse((prev) => {
+        const next = { ...prev, [fuseId]: json.apiKey! };
+        try {
+          window.sessionStorage.setItem(apiKeysStorageKey, JSON.stringify(next));
+        } catch {
+          // Ignore storage errors
+        }
+        return next;
+      });
+      setManualApiKey(json.apiKey);
+      setToast({
+        tone: 'success',
+        title: 'API Key Created',
+        detail: `Generated a new fuse_sk_... key for guard ${shortenHash(fuseId)}. Previous key was replaced.`,
+      });
+    });
   }
 
   const navItems: Array<{
@@ -1268,13 +1305,16 @@ export function FuseConsole() {
               <button
                 type="button"
                 onClick={() => setSidebarOpen(true)}
-                title="Expand sidebar"
-                className="group relative flex h-8 w-8 items-center justify-center"
+                title="Open sidebar"
+                aria-label="Open sidebar"
+                className="group relative flex h-8 w-8 items-center justify-center rounded-md transition-colors hover:bg-[#EFEBE2]"
               >
-                <img src="/logo.png" alt="Fuse" className="h-7 w-7 object-cover" />
-                <span className="pointer-events-none absolute -right-1 -bottom-1 flex h-4 w-4 items-center justify-center border border-[#1F1E1C] bg-white opacity-0 transition-opacity group-hover:opacity-100">
-                  <PanelLeftOpen className="h-2.5 w-2.5" />
-                </span>
+                <img
+                  src="/logo.png"
+                  alt="Fuse"
+                  className="h-7 w-7 object-cover transition-opacity duration-150 group-hover:opacity-0 group-focus-visible:opacity-0"
+                />
+                <PanelLeftOpen className="pointer-events-none absolute h-4 w-4 text-[#1F1E1C] opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100" />
               </button>
             )}
           </div>
@@ -2745,23 +2785,39 @@ export function FuseConsole() {
                       </div>
 
                       <div className="border border-[#3A4FD1] bg-[#E4EBFE]/55 p-3.5">
-                        <div className="mono flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#3245AC]">
+                        <div className="mono flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wider text-[#3245AC]">
                           <span>API Key (Safe for AI env)</span>
-                          {currentApiKey && (
-                            <button
-                              type="button"
-                              onClick={() => copyText('apiKey', currentApiKey)}
-                              className="text-[#3A4FD1] hover:underline"
-                            >
-                              {copiedId === 'apiKey' ? 'Copied!' : 'Copy'}
-                            </button>
-                          )}
+                          <div className="flex items-center gap-3">
+                            {selectedFuseId && (
+                              <button
+                                type="button"
+                                disabled={busyAction !== null}
+                                onClick={() => void handleRotateApiKey(selectedFuseId)}
+                                className="text-[#1F1E1C] hover:text-[#3A4FD1] hover:underline disabled:opacity-50"
+                              >
+                                {busyAction === 'api-key'
+                                  ? 'Generating...'
+                                  : currentApiKey
+                                    ? 'Rotate Key'
+                                    : 'Generate Key'}
+                              </button>
+                            )}
+                            {currentApiKey && (
+                              <button
+                                type="button"
+                                onClick={() => copyText('apiKey', currentApiKey)}
+                                className="text-[#3A4FD1] hover:underline"
+                              >
+                                {copiedId === 'apiKey' ? 'Copied!' : 'Copy'}
+                              </button>
+                            )}
+                          </div>
                         </div>
                         <input
                           type="text"
                           value={manualApiKey || currentApiKey}
                           onChange={(e) => setManualApiKey(e.target.value)}
-                          placeholder="fuse_sk_... (created automatically)"
+                          placeholder="Paste fuse_sk_... or click Generate Key above"
                           className="mono mt-1.5 w-full border border-[#C9D6FE] bg-white px-2.5 py-1.5 text-xs outline-none focus:border-[#3A4FD1]"
                         />
                       </div>
@@ -2929,9 +2985,43 @@ export function FuseConsole() {
                     </p>
                   </div>
 
-                  {!selectedFuseId || !currentApiKey ? (
-                    <div className="border border-[#E0A23A] bg-[#FFE7C7]/50 p-4 text-xs text-[#6F4A03]">
-                      Create a guard first so you have a live API key to test with.
+                  {!selectedFuseId ? (
+                    <div className="space-y-3 border border-[#E0A23A] bg-[#FFE7C7]/50 p-4 text-xs text-[#6F4A03]">
+                      <p>Create a guard first so you have an active guard to test.</p>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('create')}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#1F1E1C] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#3A4FD1]"
+                      >
+                        Create Guard
+                      </button>
+                    </div>
+                  ) : !currentApiKey ? (
+                    <div className="space-y-3 border border-[#3A4FD1] bg-[#E4EBFE]/50 p-4 text-xs text-[#1F1E1C]">
+                      <div className="mono text-[10px] font-bold uppercase tracking-wider text-[#3245AC]">
+                        Guard {shortenHash(selectedFuseId)} Ready
+                      </div>
+                      <p className="text-[#54524E]">
+                        API keys are hashed on the server after creation. Generate a fresh key or paste an existing{' '}
+                        <span className="mono text-[#1F1E1C]">fuse_sk_...</span> key to run simulations.
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={busyAction !== null}
+                          onClick={() => void handleRotateApiKey(selectedFuseId)}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-[#3A4FD1] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#3245AC] disabled:opacity-60"
+                        >
+                          {busyAction === 'api-key' ? 'Generating...' : 'Generate API Key & Unlock'}
+                        </button>
+                      </div>
+                      <input
+                        type="text"
+                        value={manualApiKey}
+                        onChange={(e) => setManualApiKey(e.target.value)}
+                        placeholder="Or paste existing fuse_sk_... key"
+                        className="mono w-full border border-[#C9D6FE] bg-white px-2.5 py-1.5 text-xs outline-none focus:border-[#3A4FD1]"
+                      />
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 gap-3 pt-3 sm:grid-cols-2">

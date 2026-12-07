@@ -242,3 +242,13 @@
   - **What to do:** Broadcast `PAIR_APPROVED` over `BroadcastChannel('fuse_console_sync')` (with `localStorage` fallback) whenever pairing is approved in `FuseConsole.tsx`, auto-refresh guards in any already-open Console tab, and attempt `window.close()` after 3s with a clear "You can close this tab" message on the `?pair=` tab.
   - **Done when:** Approving `?pair=...` updates any already-open Console tab automatically without reload, and the console builds with zero errors.
   - **Verification:** `pnpm --filter @fuse/console typecheck && pnpm --filter @fuse/console build` exits `0`, deployed to EC2, and verified live on `https://app.fuse.rent/api/health`.
+
+- [x] **M7-T9: Add 1-click API key generation/rotation endpoint & UI controls (`apps/console`)**
+  - **What to do:** Add `POST /api/fuses/[id]/api-key` (authenticated by wallet session cookie matching `principalAccount` or sandbox principal) calling `runtime.store.rotateApiKey(fuseId)`, add a `Generate New Key` / `Create Key` button in **Connect AI → Your Guard Key**, and replace the misleading `"Create a guard first"` message in **Test Attacks** when a guard is selected without a cached key with a 1-click **Generate API Key** button (+ manual paste option).
+  - **Done when:** Logged-in users can generate or rotate a `fuse_sk_...` key for any owned guard from **Connect AI** or **Test Attacks**, copy it, and run tests immediately without creating a brand-new guard.
+  - **Verification:** `pnpm --filter @fuse/console typecheck && pnpm --filter @fuse/console build` exits `0`, deployed to EC2, and unauthenticated `POST /api/fuses/<id>/api-key` returns `401`.
+
+- [x] **M7-T10: Replace overlapping collapsed sidebar toggle with hover-swap over Fuse logo (`apps/console`)**
+  - **What to do:** In `FuseConsole.tsx` collapsed sidebar header, show only the Fuse logo by default and swap smoothly to the expand-sidebar icon (`PanelLeftOpen`) on hover/focus instead of overlapping the logo corner.
+  - **Done when:** Collapsed sidebar displays a clean centered logo that swaps to expand on hover with zero overlapping border/icon.
+  - **Verification:** `pnpm --filter @fuse/console typecheck && pnpm --filter @fuse/console build` exits `0`, deployed to EC2, and verified live.

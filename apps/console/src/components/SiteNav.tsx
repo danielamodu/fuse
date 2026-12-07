@@ -38,8 +38,8 @@ export function SiteNav() {
           <Link href="/#how-it-works" className="transition-colors hover:text-[#3A4FD1]">
             How it works
           </Link>
-          <Link href="/#scenarios" className="transition-colors hover:text-[#3A4FD1]">
-            Live examples
+          <Link href="/#breaker-demo" className="transition-colors hover:text-[#3A4FD1]">
+            Interactive Demo
           </Link>
           <Link href="/#proofs" className="transition-colors hover:text-[#3A4FD1]">
             Proofs
@@ -94,11 +94,11 @@ export function SiteNav() {
               How it works
             </Link>
             <Link
-              href="/#scenarios"
+              href="/#breaker-demo"
               onClick={() => setMobileOpen(false)}
               className="px-4 py-3 text-sm font-medium text-[#1F1E1C]"
             >
-              Live examples
+              Interactive Demo
             </Link>
             <Link
               href="/#proofs"
