@@ -42,7 +42,7 @@ import type {
   RegistryAgentDto,
   SandboxInfoResponse,
 } from '@/lib/types';
-import { clearSession, readSession } from '@/lib/session';
+import { clearSession, readSession, writeSession } from '@/lib/session';
 import {
   readStoredJson,
   triggerHaptic,
@@ -508,22 +508,36 @@ export function FuseConsole() {
       setWalletProvider(provider);
       setWalletAccount(accountAddress);
       setSessionMode('wallet');
+      writeSession('wallet', accountAddress);
       const vp = await requestWalletHumanityProof(provider);
       await ensureZkCommitment(vp);
     } catch (err) {
       setWalletError(
         err instanceof Error
-          ? `${err.message}. Using Sandbox mode instead.`
-          : 'Concordium Browser Wallet not detected. Using Sandbox mode.',
+          ? err.message
+          : 'Concordium Browser Wallet not detected.',
       );
-      setSessionMode('sandbox');
     }
   }
 
   useEffect(() => {
     const session = readSession();
     if (session?.mode === 'wallet') {
-      void handleConnectWallet();
+      setSessionMode('wallet');
+      if (session.account) {
+        setWalletAccount(session.account);
+      }
+      void (async () => {
+        try {
+          const { provider, accountAddress } = await connectConcordiumWallet();
+          setWalletProvider(provider);
+          setWalletAccount(accountAddress);
+          setSessionMode('wallet');
+          writeSession('wallet', accountAddress);
+        } catch {
+          // Keep saved wallet session account; provider will connect when signing or clicking wallet badge
+        }
+      })();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -1436,8 +1450,8 @@ export function FuseConsole() {
                     </>
                   ) : (
                     <>
-                      <FlaskConical className="h-3.5 w-3.5 shrink-0 text-[#E0A23A]" />
-                      Sandbox Mode
+                      <Wallet className="h-3.5 w-3.5 shrink-0 text-[#3A4FD1]" />
+                      Connect Wallet
                     </>
                   )}
                 </span>

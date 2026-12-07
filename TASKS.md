@@ -252,3 +252,13 @@
   - **What to do:** In `FuseConsole.tsx` collapsed sidebar header, show only the Fuse logo by default and swap smoothly to the expand-sidebar icon (`PanelLeftOpen`) on hover/focus instead of overlapping the logo corner.
   - **Done when:** Collapsed sidebar displays a clean centered logo that swaps to expand on hover with zero overlapping border/icon.
   - **Verification:** `pnpm --filter @fuse/console typecheck && pnpm --filter @fuse/console build` exits `0`, deployed to EC2, and verified live.
+
+- [x] **M7-T11: Build interactive & PDF-printable Fuse-themed 7-slide pitch deck (`/deck`)**
+  - **What to do:** Create `apps/console/src/components/DeckPage.tsx` and `apps/console/src/app/deck/page.tsx` using the Fuse blueprint-grid design system and existing themed artwork (`/art/*.webp`, `/logo.png`) with 7 plain-English slides, keyboard `←`/`→` navigation, slide switcher, and print-to-PDF support (`window.print()` prints all 7 slides, one landscape page each).
+  - **Done when:** `/deck` builds cleanly, renders all 7 themed slides with working navigation and verified proof links, and returns HTTP `200` on `https://app.fuse.rent/deck`.
+  - **Verification:** `pnpm --filter @fuse/console typecheck && pnpm --filter @fuse/console build` exits `0`, deployed to EC2, and live `GET https://app.fuse.rent/deck` returns `200`.
+
+- [x] **M7-T12: Remove Sandbox Mode fallback in `FuseConsole` & hydrate wallet session on reload (`apps/console`)**
+  - **What to do:** Hydrate `walletAccount` and `sessionMode: 'wallet'` immediately from `readSession()` on mount, silently reconnect `walletProvider` without popping a ZK proof or reverting to `Sandbox Mode` on reload, and replace the `"Sandbox Mode"` sidebar footer button with `"Connect Wallet"`.
+  - **Done when:** Reloading `/console` after wallet login preserves the connected wallet address in the sidebar footer instead of reverting to `"Sandbox Mode"`, including wallets connected from inside the console (session is persisted via `writeSession`).
+  - **Verification:** `pnpm --filter @fuse/console typecheck && pnpm --filter @fuse/console build` exits `0`, deployed to EC2, and verified live on `https://app.fuse.rent`.
