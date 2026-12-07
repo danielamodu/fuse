@@ -435,4 +435,26 @@ describe('M2-T1: Core crypto, policy, and atomic state store', () => {
     expect(badCheck.valid).toBe(false);
     expect(badCheck.brokenIndex).toBe(1);
   });
+
+  it('MemoryFuseStore records deduplicated linkedClients and preserves them across resetFuse', async () => {
+    const store = new MemoryFuseStore();
+    const policy = makeTestPolicy();
+    const { state } = await store.createFuse(policy);
+
+    await store.recordLinkedClients(state.fuseId, ['Antigravity', 'OpenCode'], 'cli');
+    await store.recordLinkedClients(state.fuseId, ['Antigravity', 'Claude Desktop'], 'cli');
+
+    const linked = (await store.getFuse(state.fuseId))!.linkedClients ?? [];
+    expect(linked.map((c) => c.label)).toEqual(['Antigravity', 'OpenCode', 'Claude Desktop']);
+    expect(linked.every((c) => c.mode === 'cli')).toBe(true);
+
+    const replacement = makeTestPolicy(undefined, {
+      fuseId: state.fuseId,
+      maxTotalBudget: '1000000',
+    });
+    await store.resetFuse(state.fuseId, replacement);
+
+    const afterReset = (await store.getFuse(state.fuseId))!.linkedClients ?? [];
+    expect(afterReset.map((c) => c.label)).toEqual(['Antigravity', 'OpenCode', 'Claude Desktop']);
+  });
 });

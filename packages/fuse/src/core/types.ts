@@ -150,6 +150,12 @@ export interface PendingApprovalRequest {
   decidedBy?: string;
 }
 
+export interface LinkedClientRecord {
+  label: string;
+  linkedAt: string;
+  mode: 'cli' | 'remote-mcp';
+}
+
 export interface FuseRuntimeState {
   fuseId: string;
   signedPolicy: SignedFusePolicyV1;
@@ -162,6 +168,7 @@ export interface FuseRuntimeState {
   reservations: Record<string, BudgetReservation>;
   pendingApprovals: Record<string, PendingApprovalRequest>;
   usedOperatorNonces: string[];
+  linkedClients?: LinkedClientRecord[];
   tripReason?: string;
   tripCode?: FuseErrorCode;
   trippedAt?: string;

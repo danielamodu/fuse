@@ -65,6 +65,11 @@ export interface FuseStateStore {
   listFuses(): Promise<FuseRuntimeState[]>;
   authenticateApiKey(fuseId: string, bearerApiKey: string): Promise<boolean>;
   rotateApiKey(fuseId: string): Promise<string>;
+  recordLinkedClients(
+    fuseId: string,
+    targets: string[],
+    mode?: 'cli' | 'remote-mcp',
+  ): Promise<FuseRuntimeState>;
   reserveBudgetAndVelocity(
     fuseId: string,
     amount: string,
@@ -520,6 +525,28 @@ export class MemoryFuseStore implements FuseStateStore {
       rec.updatedAt = new Date().toISOString();
       await this.persist();
       return nextKey;
+    });
+  }
+
+  async recordLinkedClients(
+    fuseId: string,
+    targets: string[],
+    mode: 'cli' | 'remote-mcp' = 'cli',
+  ): Promise<FuseRuntimeState> {
+    return this.mutex.runExclusive(async () => {
+      const rec = this.db.fuses[fuseId];
+      if (!rec) throw new Error(`Fuse ${fuseId} not found`);
+      const now = new Date().toISOString();
+      const map = new Map((rec.linkedClients ?? []).map((c) => [c.label, c]));
+      for (const raw of targets) {
+        const label = raw.trim();
+        if (!label) continue;
+        map.set(label, { label, linkedAt: now, mode });
+      }
+      rec.linkedClients = Array.from(map.values());
+      rec.updatedAt = now;
+      await this.persist();
+      return this.clone(rec);
     });
   }
 

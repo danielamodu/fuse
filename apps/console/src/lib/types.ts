@@ -38,6 +38,7 @@ export interface FuseSummaryDto {
   latestAuditRoot?: string;
   onChainTxHash?: string;
   updatedAt: string;
+  linkedClients?: Array<{ label: string; linkedAt: string; mode: 'cli' | 'remote-mcp' }>;
 }
 
 export interface PendingApprovalDto {
@@ -72,6 +73,7 @@ export interface FuseDetailDto {
     onChainTxHash?: string;
     latestAuditRoot?: string;
     pendingApprovals: Record<string, PendingApprovalDto>;
+    linkedClients?: Array<{ label: string; linkedAt: string; mode: 'cli' | 'remote-mcp' }>;
     updatedAt: string;
     signedPolicy: {
       policyHash: string;

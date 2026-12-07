@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { approvePairing } from '@/lib/pairing';
+import { approvePairing, getPairingPublicInfo } from '@/lib/pairing';
 import { getFuseRuntime } from '@/lib/runtime';
 
 export const runtime = 'nodejs';
@@ -60,6 +60,7 @@ export async function POST(
     apiKey = await runtime.store.rotateApiKey(fuseId);
   }
 
+  const info = getPairingPublicInfo(code);
   const origin = resolvePublicOrigin(req);
   const approved = approvePairing(code, {
     fuseId,
@@ -74,5 +75,17 @@ export async function POST(
     );
   }
 
-  return NextResponse.json({ ok: true, pairCode: code.toUpperCase(), fuseId, apiKey });
+  const targets = info.targets ?? [];
+  const updatedState =
+    targets.length > 0
+      ? await runtime.store.recordLinkedClients(fuseId, targets, 'cli')
+      : await runtime.store.getFuse(fuseId);
+
+  return NextResponse.json({
+    ok: true,
+    pairCode: code.toUpperCase(),
+    fuseId,
+    apiKey,
+    linkedClients: updatedState?.linkedClients ?? [],
+  });
 }

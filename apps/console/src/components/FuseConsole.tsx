@@ -111,6 +111,7 @@ export function FuseConsole() {
   const [formWindowSec, setFormWindowSec] = useState(60);
   const [formAllowedOrigin, setFormAllowedOrigin] = useState('');
   const [formTripOnScope, setFormTripOnScope] = useState(false);
+  const [formTtlHours, setFormTtlHours] = useState(24 * 30);
   const [formAlertWebhookUrl, setFormAlertWebhookUrl] = useState('');
   const [alertTestMsg, setAlertTestMsg] = useState<string | null>(null);
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -510,7 +511,7 @@ export function FuseConsole() {
 
       if (sessionMode === 'wallet' && walletProvider && walletAccount && sandboxInfo) {
         const issuedAt = new Date().toISOString();
-        const expiresAt = new Date(Date.now() + 3600_000).toISOString();
+        const expiresAt = new Date(Date.now() + formTtlHours * 3600_000).toISOString();
         const nonce = randomClientNonce(16);
         const fuseId = await clientSha256Hex(
           clientCanonicalJson({
@@ -579,6 +580,7 @@ export function FuseConsole() {
               tripOnScopeViolation: formTripOnScope,
               requireVerifiedCounterparty: true,
               alertWebhookUrl: formAlertWebhookUrl.trim() || undefined,
+              ttlSeconds: formTtlHours * 3600,
             },
           }),
         });
@@ -633,6 +635,7 @@ export function FuseConsole() {
           if (pairRes.ok) {
             setPairStatus('approved');
             window.history.replaceState({}, '', window.location.pathname);
+            await Promise.all([loadFuses(), loadActiveFuse(created.fuseId)]);
             setToast({
               tone: 'success',
               title: 'Agent Linked!',
@@ -710,8 +713,10 @@ export function FuseConsole() {
     await runBusy('reset', async () => {
       if (!activeFuse || !sandboxInfo) return;
       const oldPolicy = activeFuse.state.signedPolicy.payload;
+      const prevTtlMs = Math.max(0, Date.parse(oldPolicy.expiresAt) - Date.parse(oldPolicy.issuedAt));
+      const resetTtlMs = Math.max(24 * 30 * 3600_000, Number.isFinite(prevTtlMs) ? prevTtlMs : 0);
       const issuedAt = new Date().toISOString();
-      const expiresAt = new Date(Date.now() + 3600_000).toISOString();
+      const expiresAt = new Date(Date.now() + resetTtlMs).toISOString();
       const nonce = randomClientNonce(16);
 
       let newSignedPolicy: { payload: typeof oldPolicy; policyHash: string; operatorSignature: unknown };
@@ -773,6 +778,7 @@ export function FuseConsole() {
               tripOnScopeViolation: oldPolicy.tripOnScopeViolation,
               requireVerifiedCounterparty: oldPolicy.requireVerifiedCounterparty,
               alertWebhookUrl: oldPolicy.alertWebhookUrl,
+              ttlSeconds: Math.round(resetTtlMs / 1000),
             },
           }),
         });
@@ -1064,6 +1070,7 @@ export function FuseConsole() {
       }
       setPairStatus('approved');
       window.history.replaceState({}, '', window.location.pathname);
+      await Promise.all([loadFuses(), loadActiveFuse(selectedFuseId)]);
       setToast({
         tone: 'success',
         title: 'Agent Linked!',
@@ -1271,11 +1278,18 @@ export function FuseConsole() {
                             : 'text-[#54524E] hover:bg-[#EFEBE2]'
                         }`}
                       >
-                        <span className="flex items-center gap-2 truncate">
-                          <span className={`h-2 w-2 shrink-0 ${dot}`} />
-                          <span className="mono truncate text-[11px]">{f.agentTokenAddress}</span>
+                        <span className="flex min-w-0 flex-col gap-0.5 truncate">
+                          <span className="flex items-center gap-2 truncate">
+                            <span className={`h-2 w-2 shrink-0 ${dot}`} />
+                            <span className="mono truncate text-[11px]">{f.agentTokenAddress}</span>
+                          </span>
+                          {(f.linkedClients ?? []).length > 0 && (
+                            <span className="mono truncate pl-4 text-[10px] font-medium text-[#2E402C]">
+                              Linked: {(f.linkedClients ?? []).map((c) => c.label).join(', ')}
+                            </span>
+                          )}
                         </span>
-                        <span className="mono text-[9px] uppercase text-[#6B6F76]">{f.status}</span>
+                        <span className="mono shrink-0 text-[9px] uppercase text-[#6B6F76]">{f.status}</span>
                       </button>
                     );
                   })
@@ -2010,9 +2024,15 @@ export function FuseConsole() {
                             <button
                               type="button"
                               onClick={() => setActiveTab('connect')}
-                              className="mono text-[11px] font-semibold text-[#3A4FD1] hover:underline"
+                              className={`mono text-[11px] font-semibold hover:underline ${
+                                (state.linkedClients ?? []).length > 0
+                                  ? 'text-[#2E402C]'
+                                  : 'text-[#3A4FD1]'
+                              }`}
                             >
-                              Connect AI →
+                              {(state.linkedClients ?? []).length > 0
+                                ? `✓ ${(state.linkedClients ?? []).map((c) => c.label).join(', ')} Linked →`
+                                : 'Connect AI →'}
                             </button>
                           </div>
 
@@ -2043,6 +2063,16 @@ export function FuseConsole() {
                                 </div>
                               </div>
                               <span className="mono text-[10px] font-bold uppercase text-[#6F4A03]">Pauses</span>
+                            </div>
+
+                            <div className="flex items-center justify-between border border-[#DAD6CD] bg-[#FBF6ED] px-3.5 py-2.5">
+                              <div>
+                                <div className="text-xs font-semibold">Guard expires</div>
+                                <div className="mono text-[11px] text-[#6B6F76]">
+                                  {new Date(policy.expiresAt).toLocaleString()}
+                                </div>
+                              </div>
+                              <span className="mono text-[10px] font-bold uppercase text-[#6B6F76]">Auto-Lock</span>
                             </div>
 
                             <div className="flex items-center justify-between gap-2 border border-[#DAD6CD] bg-[#FBF6ED] px-3.5 py-2.5">
@@ -2314,6 +2344,48 @@ export function FuseConsole() {
                         </div>
                       </div>
                     </div>
+
+                    <div className="border border-[#DAD6CD] bg-[#FBF6ED] p-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-medium">Guard lifetime</span>
+                        <span className="mono text-xs font-bold text-[#3A4FD1]">
+                          {formTtlHours === 24
+                            ? '24 hours'
+                            : formTtlHours === 24 * 30
+                              ? '30 days'
+                              : formTtlHours === 24 * 90
+                                ? '90 days'
+                                : formTtlHours === 24 * 365
+                                  ? '1 year'
+                                  : '10 years (no expiry)'}
+                        </span>
+                      </div>
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {[
+                          { hours: 24, label: '24h' },
+                          { hours: 24 * 30, label: '30d (Default)' },
+                          { hours: 24 * 90, label: '90d' },
+                          { hours: 24 * 365, label: '1y' },
+                          { hours: 24 * 365 * 10, label: 'No expiry' },
+                        ].map((opt) => (
+                          <button
+                            key={opt.hours}
+                            type="button"
+                            onClick={() => setFormTtlHours(opt.hours)}
+                            className={`mono rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
+                              formTtlHours === opt.hours
+                                ? 'border-[#3A4FD1] bg-[#3A4FD1] text-white'
+                                : 'border-[#DAD6CD] bg-white text-[#54524E] hover:border-[#1F1E1C]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                      <p className="mt-1.5 text-[11px] text-[#6B6F76]">
+                        Rules check every payment individually. When this timer ends, the guard closes until you reset it.
+                      </p>
+                    </div>
                   </div>
 
                   {/* Scope Switch + Collapsible Advanced */}
@@ -2441,6 +2513,24 @@ export function FuseConsole() {
                               Blocks runaway loops at <strong>{formMaxTxCount} payments</strong> per {formWindowSec}s.
                             </span>
                           </li>
+                          <li className="flex items-start gap-3">
+                            <span className="mt-1.5 h-2 w-2 shrink-0 bg-[#C9D6FE]" />
+                            <span>
+                              Auto-locks after{' '}
+                              <strong>
+                                {formTtlHours === 24
+                                  ? '24 hours'
+                                  : formTtlHours === 24 * 30
+                                    ? '30 days'
+                                    : formTtlHours === 24 * 90
+                                      ? '90 days'
+                                      : formTtlHours === 24 * 365
+                                        ? '1 year'
+                                        : '10 years'}
+                              </strong>
+                              {' '}until reset.
+                            </span>
+                          </li>
                         </ul>
 
                         <div className="mt-5 border border-white/15 bg-white/5 p-3">
@@ -2510,6 +2600,45 @@ export function FuseConsole() {
                       <p className="mt-1.5 text-sm text-[#6B6F76]">
                         Paste this command into your AI tool. It only identifies this guard — it cannot spend past your rules or touch your wallet directly.
                       </p>
+
+                      <div className="mt-4 border border-[#DAD6CD] bg-[#FBF6ED] p-3">
+                        <div className="mono flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#6B6F76]">
+                          <span>Connected AI Agents</span>
+                          <span className="text-[#1F1E1C]">
+                            {(state?.linkedClients ?? []).length > 0
+                              ? `${(state?.linkedClients ?? []).length} linked`
+                              : '0 linked'}
+                          </span>
+                        </div>
+                        {(state?.linkedClients ?? []).length > 0 ? (
+                          <div className="mt-2 space-y-1.5">
+                            {(state?.linkedClients ?? []).map((client) => (
+                              <div
+                                key={`${client.label}-${client.mode}`}
+                                className="flex items-center justify-between border border-[#6E8A6A]/50 bg-[#DEF2DB]/65 px-2.5 py-1.5"
+                              >
+                                <div className="flex items-center gap-2">
+                                  <span className="h-2 w-2 bg-[#2E402C]" />
+                                  <span className="mono text-xs font-semibold text-[#1F1E1C]">
+                                    {client.label}
+                                  </span>
+                                </div>
+                                <span className="mono text-[10px] font-semibold uppercase text-[#2E402C]">
+                                  Linked · {client.mode === 'cli' ? 'CLI' : 'MCP'}
+                                </span>
+                              </div>
+                            ))}
+                            <p className="pt-1 text-[11px] text-[#6B6F76]">
+                              Bound to guard {shortenHash(state?.fuseId ?? snippetFuseId)}. Restart newly linked AI apps to load Fuse tools.
+                            </p>
+                          </div>
+                        ) : (
+                          <p className="mt-1.5 text-xs text-[#6B6F76]">
+                            No local AI client linked via browser pairing yet. Run{' '}
+                            <span className="mono text-[#1F1E1C]">npx fuse-agent</span> in your terminal or paste a setup option on the right.
+                          </p>
+                        )}
+                      </div>
                     </div>
 
                     <div className="space-y-3 pt-3">

@@ -103,7 +103,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         tripOnScopeViolation: body.policy.tripOnScopeViolation,
         requireVerifiedCounterparty: body.policy.requireVerifiedCounterparty,
         alertWebhookUrl: body.policy.alertWebhookUrl,
-        ttlSeconds: body.policy.ttlSeconds ?? 3600,
+        ttlSeconds: body.policy.ttlSeconds ?? 24 * 30 * 3600,
       });
 
       return NextResponse.json({ signedPolicy });

@@ -205,6 +205,7 @@ export function createFuseProxyApp(
         txCount: f.txCount,
         latestAuditRoot: f.latestAuditRoot,
         onChainTxHash: f.onChainTxHash,
+        linkedClients: f.linkedClients ?? [],
         updatedAt: f.updatedAt,
       })),
     });
