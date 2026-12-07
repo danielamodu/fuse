@@ -1,73 +1,141 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowRight, ExternalLink, FileCheck2 } from 'lucide-react';
+import { ArrowRight, Bot, ExternalLink, Shield, UserCheck } from 'lucide-react';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteNav } from '@/components/SiteNav';
 
 export const metadata: Metadata = {
   title: 'Terms of Service — Fuse',
   description:
-    'Terms governing use of the Fuse spend-policy proxy, Operator Console, fuse-agent SDK, and Concordium Testnet circuit breaker.',
+    'Plain-English terms for running autonomous AI agents behind Fuse spend caps, step-up human approvals, CIS-8004 firewalling, and the Concordium <13230, 0> circuit breaker.',
 };
 
-const SECTIONS = [
+interface LegalSection {
+  num: string;
+  title: string;
+  paragraphs: string[];
+  bullets?: string[];
+}
+
+const ROLES = [
+  {
+    icon: Bot,
+    kicker: 'YOUR AI AGENT',
+    title: 'Proposes actions & spends',
+    copy: 'Models can hallucinate, loop, or follow untrusted instructions. Your agent suggests payments and paid API calls via fuse-agent, never unsupervised.',
+  },
+  {
+    icon: Shield,
+    kicker: 'FUSE GUARDRAIL',
+    title: 'Enforces hard rules on every call',
+    copy: 'Checks per-tx caps, daily budgets, and CIS-8004 counterparty reputation—and locks hard on Concordium <13230, 0> if you pull the plug.',
+  },
+  {
+    icon: UserCheck,
+    kicker: 'YOU (OPERATOR)',
+    title: 'Owns wallet keys & final authority',
+    copy: 'You set policy thresholds, protect API/wallet keys, approve or reject paused step-up requests, and retain sole power to lock or unlock.',
+  },
+];
+
+const SECTIONS: LegalSection[] = [
   {
     num: '01',
-    title: 'Scope of Service',
-    body: [
-      'Fuse provides a spend-policy proxy, CIS-8004 counterparty firewall, MCP/SDK integration layer (fuse-agent), Operator Console, and on-chain Concordium circuit breaker (<13230, 0>) designed to constrain and monitor autonomous AI agents.',
-      'By connecting a wallet, deploying a guard, or routing requests through the Fuse proxy or documentation interfaces, you agree to these Terms of Service.',
+    title: 'What Fuse Does (and Does Not Do)',
+    paragraphs: [
+      'Fuse provides a cryptographic guardrail suite for autonomous AI agents: a spend-policy proxy, a CIS-8004 counterparty firewall, an MCP and TypeScript integration wrapper (fuse-agent), the Operator Console web dashboard, and an on-chain circuit breaker smart contract (<13230, 0>) on Concordium.',
+      'By connecting a wallet, creating an agent guard, registering a policy, or routing agent tool calls through Fuse endpoints, you agree to these Terms of Service.',
+      'To be completely clear about boundaries: Fuse is safety and policy infrastructure. Fuse is not an AI model provider, investment advisor, bank, money transmitter, or custodian of your digital assets.',
     ],
   },
   {
     num: '02',
-    title: 'Testnet & Experimental Status',
-    body: [
-      'Fuse currently operates on Concordium Testnet using testnet tokens without monetary value. The software, smart contracts, and proxy endpoints remain experimental.',
-      'All services are provided "as is" and "as available" without warranties of uninterrupted availability, error-free execution, or suitability for mainnet production custody.',
+    title: 'Experimental & Concordium Testnet Status',
+    paragraphs: [
+      'Fuse currently operates on Concordium Testnet using testnet tokens that carry no real-world monetary value. Smart contracts, x402 relays, CIS-8004 integrations, and proxy endpoints are actively evolving.',
+      'All Fuse software and hosted endpoints are provided on an "as is" and "as available" basis without warranties of continuous uptime, bug-free operation, or suitability for holding live mainnet funds.',
     ],
   },
   {
     num: '03',
-    title: 'Operator Responsibilities',
-    body: [
-      'You are solely responsible for configuring spend caps, daily budgets, human step-up approval thresholds, and counterparty allowlists appropriate for each AI agent under your control.',
-      'You must safeguard your fuse_sk_ API keys and wallet credentials, carefully verify pending step-up payment approvals, and use the Emergency Stop switch immediately if an agent behaves unexpectedly.',
+    title: 'AI Agent Autonomy & Probabilistic Risk',
+    paragraphs: [
+      'Autonomous AI agents—whether powered by Claude, Cursor, GPT, or custom frameworks—are probabilistic systems. They can misunderstand instructions, retry failed loops rapidly, accept unreliable external inputs, or become targets of prompt injection attacks.',
+      'Fuse exists specifically to bound the financial blast radius of those mistakes by forcing every payment through hard deterministic code and on-chain checks. However, Fuse cannot evaluate whether an AI agent produced accurate research, wrote safe code, or selected a task that makes sense for your workflow outside your configured payment rules.',
+    ],
+    bullets: [
+      'Hard caps stop excessive spend, not poor reasoning on allowed micro-payments.',
+      'Counterparty checks filter unverified addresses, not flawed business logic inside an allowed tool.',
+      'Non-financial side effects triggered locally by your AI agent outside Fuse remain under your control.',
     ],
   },
   {
     num: '04',
-    title: 'Non-Custodial Architecture & Irreversibility',
-    body: [
-      'Fuse enforces policy checks prior to sponsored or delegated execution, but does not act as a bank, broker, money transmitter, or custodian of your wallet keys.',
-      'Transactions recorded or settled on the Concordium blockchain—including guard locks, kill-switch states, and approved transfers—are cryptographic and irreversible once finalized.',
+    title: 'Human Operator Responsibilities',
+    paragraphs: [
+      'Because Fuse enforces the boundaries you configure, safe deployment starts with sensible operator limits. You are responsible for reviewing every agent rule before letting an automated workflow run unattended.',
+    ],
+    bullets: [
+      'Configure conservative per-transaction caps, daily spending budgets, and human step-up confirmation thresholds appropriate for the task.',
+      'Keep counterparty allowlists up to date so unknown external URLs or addresses cannot silently trigger payouts.',
+      'Safeguard your fuse_sk_ agent credentials and wallet signing environment—anyone holding an active key inside an unlocked guard can initiate requests up to your policy limits.',
+      'Carefully inspect paused step-up requests (amount, recipient, and context) before clicking Approve in the Operator Console.',
+      'Trigger the Emergency Stop kill switch immediately if an agent loops, leaks credentials, or behaves unexpectedly.',
     ],
   },
   {
     num: '05',
-    title: 'Open-Source MIT License',
-    body: [
-      'The Fuse console, proxy, smart contracts, and fuse-agent package are made available under the MIT License in our public repository.',
-      'Your rights to copy, modify, self-host, or distribute the underlying software are governed by the terms of the MIT License alongside these service terms for hosted endpoints.',
+    title: 'Spend Caps, Step-Up Approvals & On-Chain Kill Switch',
+    paragraphs: [
+      'Every payment or x402 request routed through Fuse passes through three clear enforcement outcomes based on the policy you publish:',
+    ],
+    bullets: [
+      'Auto-Approved Within Policy: Payments strictly inside your per-tx limit, remaining daily budget, and verified recipient list execute cleanly without interrupting your agent.',
+      'Paused for Human Approval: Requests exceeding your step-up threshold halt cleanly until you explicitly sign or approve them in the Operator Console.',
+      'Blocked & Emergency Locked: Attempts targeting untrusted addresses or arriving while your Emergency Stop is active are rejected before signing. Locking the kill switch records state on Concordium contract <13230, 0> so neither the AI agent nor a compromised proxy server can re-enable spending without your owner signature.',
     ],
   },
   {
     num: '06',
-    title: 'Acceptable Use',
-    body: [
-      'You agree not to use hosted Fuse infrastructure to probe, bypass, or interfere with circuit-breaker controls, abuse testnet faucets or sponsored transaction relays, or facilitate unlawful or fraudulent transactions.',
-      'We reserve the right to rate-limit or revoke hosted proxy access that threatens relay stability or violates these rules.',
+    title: 'Non-Custodial Execution & Irreversible Transactions',
+    paragraphs: [
+      'Fuse never holds your Concordium wallet private keys or recovery phrase. Policy evaluation happens prior to delegated or sponsored execution strictly within parameters you authorized.',
+      'Once a transaction is submitted and finalized on the Concordium blockchain—whether an approved transfer, a guard state update, or an emergency freeze—it is irreversible by protocol design. Fuse cannot cancel, reverse, or refund finalized on-chain transfers.',
     ],
   },
   {
     num: '07',
-    title: 'Limitation of Liability & Updates',
-    body: [
-      'To the maximum extent permitted by applicable law, the Fuse contributors shall not be liable for any indirect, incidental, special, consequential, or punitive damages, or any loss of funds, data, or uptime resulting from agent behavior, misconfigured spend policies, or third-party network outages.',
-      'We may update these Terms of Service as Fuse evolves toward mainnet readiness, updating the effective date at the top of this page.',
+    title: 'Third-Party Tools, MCP Servers & Counterparties',
+    paragraphs: [
+      'Your AI agent may connect to third-party MCP servers, paid APIs, and x402 sellers operated outside Fuse. While CIS-8004 verification and domain allowlists help detect unverified or malicious actors, presence in a registry or successful payment settlement does not constitute an endorsement, audit, or quality guarantee by Fuse.',
+      'You assume responsibility for evaluating any third-party tool, API response, or seller your AI agent interacts with.',
     ],
   },
-] as const;
+  {
+    num: '08',
+    title: 'Open-Source MIT License (fuse-agent & Console)',
+    paragraphs: [
+      'The Fuse codebase—including the smart contract, Operator Console, proxy server, and fuse-agent npm package—is published under the MIT License on GitHub.',
+      'You are free to inspect, fork, modify, or self-host the software in accordance with the MIT License. When using Fuse-hosted web dashboards, endpoints, or sponsored testnet relays, these Terms of Service apply in addition to the MIT License.',
+    ],
+  },
+  {
+    num: '09',
+    title: 'Acceptable Use & Relay Fair Use',
+    paragraphs: [
+      'You agree not to misuse hosted Fuse services or infrastructure. Prohibited behavior includes attempting to bypass circuit-breaker controls, flooding sponsored relays or testnet faucets, probing for unauthorized access to other operators’ guards, or using Fuse to facilitate unlawful activity.',
+      'To preserve reliable execution for legitimate builders and AI agent evaluations, we may rate-limit, throttle, or suspend hosted proxy keys that exhibit abusive traffic patterns.',
+    ],
+  },
+  {
+    num: '10',
+    title: 'Disclaimers, Limitation of Liability & Updates',
+    paragraphs: [
+      'To the maximum extent permitted by applicable law, the Fuse contributors and maintainers shall not be liable for any indirect, incidental, special, consequential, or punitive damages, or any loss of tokens, data, revenue, or service availability resulting from AI agent mistakes, prompt injections, misconfigured spend caps, smart contract risks, or third-party blockchain outages.',
+      'As Fuse matures toward mainnet readiness and expanded agent protocols, we may revise these Terms of Service by posting the updated version here with a new effective date. Continued use of hosted Fuse tools after an update indicates acceptance of the revised terms.',
+    ],
+  },
+];
 
 export default function TermsOfServicePage() {
   return (
@@ -91,30 +159,30 @@ export default function TermsOfServicePage() {
               Terms of Service
             </h1>
             <p className="mt-4 max-w-2xl text-base leading-relaxed text-[#6D6C69] sm:text-lg">
-              Clear rules for using the Fuse Operator Console, spend-policy proxy,{' '}
-              <span className="mono text-[#1F1E1C]">fuse-agent</span> package, and on-chain
-              circuit breaker on Concordium Testnet.
+              Plain-English terms explaining how responsibility is shared between your AI agent,
+              Fuse&apos;s spend-policy firewall, and you as the human operator on Concordium Testnet.
             </p>
 
-            {/* Architectural Summary Callout */}
-            <div className="corner-ticks mt-8 border border-[#DAD6CD] bg-[#FBF6ED] p-5 sm:p-6">
-              <div className="corner-ticks-bottom flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div className="flex items-start gap-3">
-                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center border border-[#DAD6CD] bg-[#FFFFFF] text-[#3A4FD1]">
-                    <FileCheck2 className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <p className="mono text-[11px] font-semibold uppercase tracking-widest text-[#1F1E1C]">
-                      AT A GLANCE
-                    </p>
-                    <p className="mt-1 text-sm leading-relaxed text-[#6D6C69]">
-                      Non-custodial guardrails on Concordium Testnet{' '}
-                      <span className="mono text-[#1F1E1C]">&lt;13230, 0&gt;</span>. You own your
-                      wallet keys and policy limits; the software is MIT-licensed and provided
-                      &ldquo;as is&rdquo; for experimental testing.
-                    </p>
-                  </div>
-                </div>
+            {/* 3-Column Responsibility Matrix */}
+            <div className="corner-ticks mt-8 border border-[#DAD6CD] bg-[#FFFFFF]">
+              <div className="corner-ticks-bottom grid grid-cols-1 divide-y divide-[#DAD6CD] md:grid-cols-3 md:divide-x md:divide-y-0">
+                {ROLES.map((role) => {
+                  const Icon = role.icon;
+                  return (
+                    <div key={role.kicker} className="bg-[#FBF6ED] p-6">
+                      <div className="flex items-center gap-2.5">
+                        <span className="flex h-7 w-7 items-center justify-center border border-[#DAD6CD] bg-[#FFFFFF] text-[#3A4FD1]">
+                          <Icon className="h-4 w-4" />
+                        </span>
+                        <span className="mono text-[11px] font-semibold uppercase tracking-widest text-[#3A4FD1]">
+                          {role.kicker}
+                        </span>
+                      </div>
+                      <h2 className="mt-3 text-base font-semibold text-[#1F1E1C]">{role.title}</h2>
+                      <p className="mt-1.5 text-sm leading-relaxed text-[#6D6C69]">{role.copy}</p>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -139,12 +207,22 @@ export default function TermsOfServicePage() {
                       </h2>
                     </div>
 
-                    <div className="space-y-3 text-sm leading-relaxed text-[#6D6C69] sm:col-span-8 sm:text-[15px]">
-                      {section.body.map((paragraph, idx) => (
+                    <div className="space-y-3.5 text-sm leading-relaxed text-[#6D6C69] sm:col-span-8 sm:text-[15px]">
+                      {section.paragraphs.map((paragraph, idx) => (
                         <p key={idx}>{paragraph}</p>
                       ))}
 
-                      {section.num === '05' && (
+                      {section.bullets && (
+                        <ul className="mt-2 space-y-2 border-l-2 border-[#DAD6CD] pl-4 text-sm text-[#1F1E1C]">
+                          {section.bullets.map((bullet, idx) => (
+                            <li key={idx} className="leading-relaxed">
+                              {bullet}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+
+                      {section.num === '08' && (
                         <div className="pt-2">
                           <a
                             href="https://github.com/danielamodu/fuse"
@@ -170,7 +248,7 @@ export default function TermsOfServicePage() {
                   RELATED DOCUMENT
                 </p>
                 <p className="mt-1 text-base font-medium text-[#1F1E1C]">
-                  See how Fuse handles zero-PII proofs, local storage, and on-chain commitments.
+                  See exactly what Fuse logs, what stays local, and how zero-PII proofs work.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-3">

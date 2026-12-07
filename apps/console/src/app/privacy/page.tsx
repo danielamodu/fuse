@@ -1,72 +1,129 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowRight, ExternalLink, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Check, ExternalLink, EyeOff, ShieldCheck } from 'lucide-react';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteNav } from '@/components/SiteNav';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy — Fuse',
   description:
-    'How Fuse handles zero-PII Web3 ID verification, non-custodial wallet ownership, on-chain audit roots, and proxy telemetry.',
+    'Plain-English privacy policy explaining what data Fuse sees when guarding autonomous AI agents, zero-PII Web3 ID verification, non-custodial wallet keys, and Concordium <13230, 0> audit proofs.',
 };
 
-const SECTIONS = [
+interface LegalSection {
+  num: string;
+  title: string;
+  paragraphs: string[];
+  bullets?: string[];
+}
+
+const FUSE_SEES = [
+  'Requested payment amount, asset, and target counterparty address or endpoint URL',
+  'Scoped agent identifier (fuse_sk_ prefix) and wallet owner address tied to your guard',
+  'Policy evaluation outcome (Allowed, Paused for Human Approval, or Blocked) and timestamp',
+  'Public on-chain guard status, emergency lock state, and SHA-256 audit roots on <13230, 0>',
+];
+
+const FUSE_NEVER_SEES = [
+  'Your Concordium wallet private keys, recovery phrase, or signing secrets',
+  'Personal identifiers like email addresses, passwords, phone numbers, or raw ID documents',
+  'Full AI chat histories or unrelated workspace files that never touch a payment or guarded tool call',
+  'Any model training dataset: Fuse never trains AI models on your prompts, tools, or spending history',
+];
+
+const SECTIONS: LegalSection[] = [
   {
     num: '01',
-    title: 'Zero-PII Identity & Authentication',
-    body: [
-      'Fuse uses Concordium Web3 ID zero-knowledge proofs and wallet-signed sessions to establish operator control.',
-      'We do not collect, request, or store email addresses, passwords, phone numbers, government identification numbers, or raw identity documents.',
+    title: 'What Fuse Is & Who This Policy Covers',
+    paragraphs: [
+      'Fuse is a security and spending control layer built specifically for autonomous AI agents—such as Claude, Cursor, custom Node/TypeScript scripts, or MCP-connected workflows using the fuse-agent package.',
+      'Instead of handing an AI agent raw access to your wallet or unrestricted payment credentials, Fuse sits cleanly between three parties: (1) you, the human operator who owns the wallet and defines the rules; (2) your AI agent, which requests payments or paid tool calls; and (3) external services or x402 sellers that receive those payments.',
+      'This Privacy Policy explains in plain English what information moves through that middle guardrail layer, what gets stored permanently on the Concordium blockchain, and what never leaves your device.',
     ],
   },
   {
     num: '02',
-    title: 'Non-Custodial Wallet Ownership',
-    body: [
-      'Your Concordium wallet private keys remain exclusively inside your browser wallet extension or local signing environment.',
-      'Fuse cannot sign transactions on your behalf or move funds outside the spend caps, allowlists, and on-chain guard rules you explicitly authorize.',
+    title: 'Zero-PII Human Verification (Concordium Web3 ID)',
+    paragraphs: [
+      'Most financial dashboards require an email signup, password, phone verification, or uploaded identity documents. Fuse takes the opposite approach using Concordium Web3 ID zero-knowledge proofs and cryptographic wallet signatures.',
+      'When you connect your wallet or verify ownership of a guard, Fuse confirms mathematical proof of your wallet control and optional zero-knowledge eligibility checks without ever receiving, collecting, or storing your legal name, email address, home address, or government ID.',
     ],
   },
   {
     num: '03',
-    title: 'Public On-Chain State',
-    body: [
-      'Guard registrations, emergency kill-switch lock states, and SHA-256 audit log roots submitted to Concordium Testnet contract <13230, 0> are public and immutable by protocol design.',
-      'No personal data or human identity attributes are written on-chain; only cryptographic commitments, agent identifiers, and policy enforcement states appear on the ledger.',
+    title: 'What Data Your AI Agent Sends Through Fuse',
+    paragraphs: [
+      'When your AI agent tries to pay for an API call, fetch a paid dataset, or invoke a guarded MCP tool via fuse-agent, it routes only the payment and policy check request through the Fuse proxy—not your full conversation transcript with an LLM.',
+      'We inspect the minimum structured fields needed to decide whether a transaction respects your rules before any money can move, and we strictly commit to never using your agent activity or requests to train AI models.',
+    ],
+    bullets: [
+      'Payment metadata: amount requested, asset type, destination Concordium address or x402 URL, and optional agent-supplied memo or reason.',
+      'Rule context: which guard policy applies (per-transaction limit, daily cap, human step-up threshold, or allowlist) and current cycle usage.',
+      'Execution verdict: whether Fuse approved automatically, paused the agent for your manual approval, or blocked the transfer.',
+      'Strict No-Training Guarantee: Fuse is deterministic infrastructure, not an AI model provider. Your prompts, URLs, and policy records are never sold or fed into model training pipelines.',
     ],
   },
   {
     num: '04',
-    title: 'Proxy Telemetry & Audit Logs',
-    body: [
-      'When an AI agent routes tool calls or x402 payments through the Fuse spend-policy proxy, the proxy records policy evaluation decisions, timestamps, asset amounts, counterparty addresses, and rule outcomes.',
-      'These records exist solely to enforce your spend limits, surface pending human step-up approvals, and generate tamper-evident compliance exports aligned with EU AI Act Article 12.',
+    title: 'Non-Custodial Wallet Keys & Scoped Agent Keys',
+    paragraphs: [
+      'Your Concordium wallet private keys never leave your browser wallet extension or local signing environment. Fuse never asks for your seed phrase and has zero capability to sweep your wallet or change your rules without your signature.',
+      'When you pair an AI agent, you issue a scoped agent key (prefixed with fuse_sk_). That key represents bounded delegated permission—capped by your daily budget, counterparty list, and on-chain pause status—and can be rotated or permanently frozen from the Operator Console in one action.',
     ],
   },
   {
     num: '05',
-    title: 'Browser Storage & Essential Sessions',
-    body: [
-      'The Operator Console uses essential session storage and cookies strictly to keep your authenticated wallet session active across page reloads.',
-      'Local UI preferences—such as selected filters, expanded inspection drawers, and dashboard state—are stored locally in browser localStorage. Fuse does not run third-party advertising trackers or behavioral analytics cookies.',
+    title: 'Public On-Chain Data on Concordium (<13230, 0>)',
+    paragraphs: [
+      'Blockchains are public and permanent by design, so Fuse is carefully engineered to put only verification state and cryptographic commitments on Concordium Testnet contract <13230, 0>, while keeping readable operational details off-chain.',
+      'Specifically, if an Emergency Stop (Kill Switch) is triggered or a policy root is anchored, anyone inspecting a Concordium explorer can verify that your guard is locked or verify a SHA-256 hash—without seeing human identity details, prompts, or private workspace context.',
+    ],
+    bullets: [
+      'Visible on-chain: guard registration status, pause/kill-switch state, owner public address, and SHA-256 hashes of audit batches.',
+      'Never placed on-chain: emails, personal attributes, full LLM prompts, API payloads, or secret fuse_sk_ tokens.',
     ],
   },
   {
     num: '06',
-    title: 'Infrastructure & Network Dependencies',
-    body: [
-      'Processing requests may transit Concordium Testnet gRPC nodes, the CIS-8004 counterparty registry, and cloud hosting infrastructure (including Vercel and proxy servers) strictly as required to validate policies and execute approved transactions.',
+    title: 'Prompt-Injection & Counterparty Checks (CIS-8004)',
+    paragraphs: [
+      'One of the biggest risks with AI agents is indirect prompt injection: an external webpage, README, or tool response tricks the AI into sending funds to an attacker-controlled address.',
+      'To stop this automatically, Fuse checks destination addresses and domains against your allowlist and the CIS-8004 identity/reputation registry before any transaction is signed. When a suspicious or unverified recipient is caught, Fuse logs the blocked destination and reason so you can audit the attempted attack in your Activity Feed.',
     ],
   },
   {
     num: '07',
-    title: 'Open Source & Contact',
-    body: [
-      'Fuse and the fuse-agent SDK are published openly under the MIT License so operators can inspect every byte of telemetry and policy logic.',
-      'If you have questions about privacy practices, data retention, or wish to report a security issue, please open an issue or security advisory in the GitHub repository.',
+    title: 'Audit Logs, Receipts & EU AI Act Article 12 Exports',
+    paragraphs: [
+      'Every decision Fuse makes—whether an autonomous micro-payment succeeded, paused for human step-up confirmation, or got stopped by a security rule—generates a structured audit receipt tied to your guard.',
+      'These records allow engineers, teams, and compliance reviewers to inspect why an AI agent spent funds, trace every tool call chronologically, and export tamper-evident audit logs consistent with EU AI Act Article 12 record-keeping standards.',
     ],
   },
-] as const;
+  {
+    num: '08',
+    title: 'Alerts, Browser Storage & Zero Ad Tracking',
+    paragraphs: [
+      'If you optionally configure webhook or Telegram alerts for paused step-up approvals or kill-switch triggers, Fuse sends those notifications only to the destination you supply.',
+      'In the Operator Console, we use essential session authentication storage so you remain signed in while reviewing approvals, plus browser localStorage for local interface state (such as active dashboard tabs, filter choices, and confirmation settings). Fuse sets zero advertising cookies and loads zero third-party behavioral trackers.',
+    ],
+  },
+  {
+    num: '09',
+    title: 'Infrastructure, Subprocessors & Self-Hosting Option',
+    paragraphs: [
+      'Running a request through hosted Fuse infrastructure involves communication with Concordium Testnet gRPC nodes, the CIS-8004 registry endpoints, and cloud application hosting (such as Vercel and proxy API servers) strictly to evaluate policies and relay approved transactions.',
+      'If your organization requires strict air-gapped or private network isolation, every core component of Fuse—including the console, spend-policy proxy, and fuse-agent MCP server—is open-source under the MIT License so you can inspect and self-host it entirely on your own servers.',
+    ],
+  },
+  {
+    num: '10',
+    title: 'Updates & Open-Source Security Contact',
+    paragraphs: [
+      'As Fuse progresses from Concordium Testnet toward broader production deployments, we may update this Privacy Policy to reflect new protocol capabilities, data export controls, or storage defaults, updating the effective date shown at the top of this document.',
+      'Because Fuse is open source, you can verify how data is handled directly in code or reach out regarding privacy questions or security vulnerabilities through our GitHub repository.',
+    ],
+  },
+];
 
 export default function PrivacyPolicyPage() {
   return (
@@ -90,28 +147,50 @@ export default function PrivacyPolicyPage() {
               Privacy Policy
             </h1>
             <p className="mt-4 max-w-2xl text-base leading-relaxed text-[#6D6C69] sm:text-lg">
-              Fuse is engineered to minimize trust and minimize personal data. Identity checks run
-              through Concordium zero-knowledge proofs, keys remain non-custodial, and audit trails
-              record cryptographic commitments rather than personal profiles.
+              Fuse is built to give AI agents strict financial guardrails without invading your
+              privacy. Here is exactly what our proxy inspects to keep your funds safe, what goes
+              on Concordium Testnet, and what we never collect or train on.
             </p>
 
-            {/* Architectural Summary Callout */}
-            <div className="corner-ticks mt-8 border border-[#DAD6CD] bg-[#FBF6ED] p-5 sm:p-6">
-              <div className="corner-ticks-bottom flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div className="flex items-start gap-3">
-                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center border border-[#DAD6CD] bg-[#FFFFFF] text-[#3A4FD1]">
-                    <ShieldCheck className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <p className="mono text-[11px] font-semibold uppercase tracking-widest text-[#1F1E1C]">
-                      AT A GLANCE
-                    </p>
-                    <p className="mt-1 text-sm leading-relaxed text-[#6D6C69]">
-                      Zero email signups. Zero third-party ad trackers. Only spend-policy metadata
-                      required to guard your agent and anchor proofs on Concordium Testnet contract{' '}
-                      <span className="mono text-[#1F1E1C]">&lt;13230, 0&gt;</span>.
-                    </p>
+            {/* 2-Column Plain-English Boundary Matrix */}
+            <div className="corner-ticks mt-8 border border-[#DAD6CD] bg-[#FFFFFF]">
+              <div className="corner-ticks-bottom grid grid-cols-1 divide-y divide-[#DAD6CD] md:grid-cols-2 md:divide-x md:divide-y-0">
+                <div className="bg-[#FBF6ED] p-6">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-7 w-7 items-center justify-center border border-[#DAD6CD] bg-[#FFFFFF] text-[#3A4FD1]">
+                      <ShieldCheck className="h-4 w-4" />
+                    </span>
+                    <h2 className="mono text-[11px] font-semibold uppercase tracking-widest text-[#1F1E1C]">
+                      WHAT FUSE SEES (TO GUARD YOUR AGENT)
+                    </h2>
                   </div>
+                  <ul className="mt-4 space-y-2.5 text-sm leading-relaxed text-[#6D6C69]">
+                    {FUSE_SEES.map((item) => (
+                      <li key={item} className="flex items-start gap-2.5">
+                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#3A4FD1]" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="bg-[#FFFFFF] p-6">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-7 w-7 items-center justify-center border border-[#DAD6CD] bg-[#F3F1EC] text-[#1F1E1C]">
+                      <EyeOff className="h-4 w-4" />
+                    </span>
+                    <h2 className="mono text-[11px] font-semibold uppercase tracking-widest text-[#1F1E1C]">
+                      WHAT FUSE NEVER COLLECTS OR DOES
+                    </h2>
+                  </div>
+                  <ul className="mt-4 space-y-2.5 text-sm leading-relaxed text-[#6D6C69]">
+                    {FUSE_NEVER_SEES.map((item) => (
+                      <li key={item} className="flex items-start gap-2.5">
+                        <span className="mono mt-0.5 text-xs font-semibold text-[#1F1E1C]">—</span>
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               </div>
             </div>
@@ -137,12 +216,22 @@ export default function PrivacyPolicyPage() {
                       </h2>
                     </div>
 
-                    <div className="space-y-3 text-sm leading-relaxed text-[#6D6C69] sm:col-span-8 sm:text-[15px]">
-                      {section.body.map((paragraph, idx) => (
+                    <div className="space-y-3.5 text-sm leading-relaxed text-[#6D6C69] sm:col-span-8 sm:text-[15px]">
+                      {section.paragraphs.map((paragraph, idx) => (
                         <p key={idx}>{paragraph}</p>
                       ))}
 
-                      {section.num === '07' && (
+                      {section.bullets && (
+                        <ul className="mt-2 space-y-2 border-l-2 border-[#DAD6CD] pl-4 text-sm text-[#1F1E1C]">
+                          {section.bullets.map((bullet, idx) => (
+                            <li key={idx} className="leading-relaxed">
+                              {bullet}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+
+                      {section.num === '10' && (
                         <div className="pt-2">
                           <a
                             href="https://github.com/danielamodu/fuse"
@@ -168,7 +257,7 @@ export default function PrivacyPolicyPage() {
                   NEXT DOCUMENT
                 </p>
                 <p className="mt-1 text-base font-medium text-[#1F1E1C]">
-                  Review the rules governing testnet usage, spend policies, and operator control.
+                  Understand how agent caps, step-up approvals, and operator responsibility work.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-3">
