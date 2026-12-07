@@ -43,7 +43,7 @@ export function SiteFooter() {
                 </li>
                 <li>
                   <a href="https://docs.fuse.rent" className="hover:underline">
-                    Documentation
+                    Docs
                   </a>
                 </li>
               </ul>
@@ -58,7 +58,7 @@ export function SiteFooter() {
                   <a
                     href="https://ccdexplorer.io/testnet/contract/13230/0"
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 hover:underline"
                   >
                     Smart Contract <ExternalLink className="h-3 w-3" />
@@ -68,7 +68,7 @@ export function SiteFooter() {
                   <a
                     href="https://ccdexplorer.io/testnet/transaction/714a5845c894094dde8fdea78900a6082d275ffeae39d8c7f8d0ac95bdd1cdb6"
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 hover:underline"
                   >
                     Live Payment <ExternalLink className="h-3 w-3" />
@@ -78,7 +78,7 @@ export function SiteFooter() {
                   <a
                     href="https://ccdexplorer.io/testnet/transaction/ce84dcce1875a4c50b4b41124ce478fdf3983d9a7965bd3af0cc1a7b5518eedf"
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 hover:underline"
                   >
                     Live Kill Switch <ExternalLink className="h-3 w-3" />
@@ -89,26 +89,38 @@ export function SiteFooter() {
 
             <div>
               <h3 className="mono mb-3 text-[11px] font-semibold uppercase tracking-widest text-white/70">
-                Code
+                Legal &amp; Code
               </h3>
               <ul className="space-y-2.5 text-sm text-white/95">
                 <li>
                   <a
                     href="https://github.com/danielamodu/fuse"
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 hover:underline"
                   >
                     GitHub <ExternalLink className="h-3 w-3" />
                   </a>
                 </li>
                 <li>
-                  <Link href="/api/well-known/agent-card/fuse-seller" className="hover:underline">
-                    Seller Agent Card
+                  <a
+                    href="https://www.npmjs.com/package/fuse-agent"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 hover:underline"
+                  >
+                    npm (fuse-agent) <ExternalLink className="h-3 w-3" />
+                  </a>
+                </li>
+                <li>
+                  <Link href="/privacy" className="hover:underline">
+                    Privacy Policy
                   </Link>
                 </li>
                 <li>
-                  <span className="text-white/80">MIT License</span>
+                  <Link href="/terms" className="hover:underline">
+                    Terms of Service
+                  </Link>
                 </li>
               </ul>
             </div>
