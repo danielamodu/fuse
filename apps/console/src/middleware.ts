@@ -22,6 +22,9 @@ export function middleware(request: NextRequest) {
     if (pathname === '/console' || pathname === '/login') {
       return NextResponse.redirect(`https://app.${rootDomain}${pathname}${search}`);
     }
+    if (pathname === '/changelog') {
+      return NextResponse.redirect(`https://${rootDomain}${pathname}`, 308);
+    }
     return NextResponse.next();
   }
 
@@ -36,6 +39,9 @@ export function middleware(request: NextRequest) {
     }
     if (pathname === '/docs') {
       return NextResponse.redirect(`https://docs.${rootDomain}`);
+    }
+    if (pathname === '/changelog') {
+      return NextResponse.redirect(`https://${rootDomain}${pathname}`, 308);
     }
     return NextResponse.next();
   }
@@ -53,5 +59,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/', '/console', '/login', '/docs'],
+  matcher: ['/', '/console', '/login', '/docs', '/changelog'],
 };
