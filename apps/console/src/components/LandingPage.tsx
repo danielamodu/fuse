@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { SiteFooter } from './SiteFooter';
 import { SiteNav } from './SiteNav';
+import { SocialButtons } from './SocialButtons';
 
 function Reveal({
   children,
@@ -1343,6 +1344,8 @@ export function LandingPage() {
                   <ChevronRight className="h-4 w-4" />
                 </Link>
               </div>
+
+              <SocialButtons />
             </Reveal>
           </div>
         </div>
