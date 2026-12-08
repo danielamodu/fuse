@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ExternalLink } from 'lucide-react';
+import { SocialButtons } from './SocialButtons';
 
 export function SiteFooter() {
   return (
@@ -23,6 +24,7 @@ export function SiteFooter() {
               Spending limits, scam protection, and a real emergency stop button for AI agents on
               Concordium.
             </p>
+            <SocialButtons />
           </div>
 
           <div className="grid grid-cols-1 gap-8 sm:grid-cols-3 lg:col-span-7">
