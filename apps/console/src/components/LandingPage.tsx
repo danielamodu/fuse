@@ -1285,10 +1285,10 @@ export function LandingPage() {
 
               <div className="bg-[#DEF2DB] p-9 sm:p-12">
                 <div className="font-display text-3xl font-semibold tracking-tight text-[#1F1E1C] sm:text-4xl">
-                  <CountUp to={37} suffix=" / 37" />
+                  <CountUp to={47} suffix=" / 47" />
                 </div>
                 <div className="mono mt-3 text-[11px] font-semibold uppercase tracking-widest text-[#2E402C]">
-                  ATTACK TESTS PASSED
+                  TESTS PASSING
                 </div>
               </div>
 

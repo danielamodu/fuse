@@ -13,7 +13,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/built%20on%20concordium%20testnet-1e56d9?style=flat-square&logo=concordium" alt="Built on Concordium Testnet" />
   <img src="https://img.shields.io/badge/node-20%2B-4c9f52?style=flat-square&logo=node.js&logoColor=white" alt="Node 20+" />
-  <img src="https://img.shields.io/badge/tests-46%20passing-4c9f52?style=flat-square" alt="46 tests passing" />
+  <img src="https://img.shields.io/badge/tests-47%20passing-4c9f52?style=flat-square" alt="47 tests passing" />
   <img src="https://img.shields.io/badge/npm-fuse--agent%200.1.8-2451c7?style=flat-square&logo=npm&logoColor=white" alt="npm fuse-agent 0.1.8" />
   <img src="https://img.shields.io/badge/concordium-%3C13230%2C%200%3E-1e56d9?style=flat-square" alt="Concordium Contract 13230,0" />
   <img src="https://img.shields.io/badge/status-live%20at%20app.fuse.rent-e86c2c?style=flat-square" alt="Live at app.fuse.rent" />
@@ -195,7 +195,7 @@ pnpm test
 cargo test --manifest-path contracts/fuse-breaker/Cargo.toml
 ```
 
-> **Test count:** `pnpm test` → **46 passing** (Vitest, 7 files); `cargo test` → **2 passing** (Rust contract integration tests, 48 across both). The README badge reflects the 46. The landing page renders a separate stat (`37 / 37`, labeled "ATTACK TESTS PASSED") which is stale — the full suite count lives in the README and this note.
+> **Test count:** `pnpm test` → **47 passing** (Vitest, 7 files); `cargo test` → **2 passing** (Rust contract integration tests, 49 across both). The README badge and the landing-page stat both reflect the 47.
 
 Single-host Ubuntu 24.04 EC2 production setup (PostgreSQL + Next.js + Caddy HTTPS):
 

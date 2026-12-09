@@ -119,6 +119,12 @@ async function main() {
     return;
   }
 
+  if (flags.fuse || flags['api-key']) {
+    throw new Error(
+      'Manual credentials were removed. Run `fuse-agent install` to pair through the Fuse Console — there are no keys to paste.',
+    );
+  }
+
   if (!cmd || cmd === 'install') {
     await runAutoInstall({
       target: cmd === 'install' ? sub : undefined,

@@ -1693,7 +1693,7 @@ npx fuse-agent wrap -- npx -y @playwright/mcp@latest`}</pre>
                   <div className="space-y-2">
                     {[
                       ['npx fuse-agent wrap -- <cmd>', 'Wrap stdio MCP servers with live breaker enforcement'],
-                      ['npx fuse-agent status <fuseId>', 'Print remaining budget, speed window & contract state'],
+                      ['npx fuse-agent status', 'Show the linked guard, remaining budget, speed window & contract state'],
                       ['npx fuse-agent audit verify <file>', 'Verify SHA-256 hash chain + Ed25519 signatures offline'],
                     ].map(([cmd, desc]) => (
                       <div key={cmd} className="border border-[#DAD6CD] bg-[#FBF6ED] p-3.5">
