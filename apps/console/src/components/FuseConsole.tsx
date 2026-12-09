@@ -2736,7 +2736,7 @@ export function FuseConsole() {
                         Your Guard Key
                       </h2>
                       <p className="mt-1.5 text-sm text-[#6B6F76]">
-                        Paste this command into your AI tool. It only identifies this guard — it cannot spend past your rules or touch your wallet directly.
+                        Link this guard to the AI you already use. Pairing writes the config for you, and the agent only ever holds a scoped key — it cannot spend past your rules or touch your wallet directly.
                       </p>
 
                       <div className="mt-4 border border-[#DAD6CD] bg-[#FBF6ED] p-3">
@@ -2772,8 +2772,8 @@ export function FuseConsole() {
                           </div>
                         ) : (
                           <p className="mt-1.5 text-xs text-[#6B6F76]">
-                            No local AI client linked via browser pairing yet. Run{' '}
-                            <span className="mono text-[#1F1E1C]">npx fuse-agent</span> in your terminal or paste a setup option on the right.
+                            No local AI client linked yet. Run{' '}
+                            <span className="mono text-[#1F1E1C]">npx fuse-agent install</span> in your terminal and approve the pairing — this list updates when it lands.
                           </p>
                         )}
                       </div>
