@@ -647,7 +647,7 @@ export function DocsPage() {
   const fuseIdVal = customFuseId.trim() || 'YOUR_GUARD_ID';
   const apiKeyVal = customApiKey.trim() || 'fuse_sk_YOUR_KEY';
 
-  const wrapCmd = `FUSE_PROXY_URL=https://app.fuse.rent \\\nFUSE_ID=${fuseIdVal} \\\nFUSE_API_KEY=${apiKeyVal} \\\nnpx fuse-agent wrap -- ${preset.cmd.join(' ')}`;
+  const wrapCmd = `npx fuse-agent wrap -- ${preset.cmd.join(' ')}`;
 
   const claudeConfig = JSON.stringify(
     {
@@ -1122,7 +1122,7 @@ await fuse.executeTask({
 
                   <div className="grid grid-cols-1 gap-px border border-[#DAD6CD] bg-[#DAD6CD] sm:grid-cols-3">
                     {[
-                      ['STEP 01', 'Create Guard', 'Set per-tx & total CCD sliders in /console and copy your fuse_sk_ key.'],
+                      ['STEP 01', 'Pair a Guard', 'Create a guard in /console, then approve the browser pairing from npx fuse-agent install. No keys to copy.'],
                       ['STEP 02', 'Wrap or Call', 'Wrap Claude/Cursor via npx fuse-agent wrap, or call fuse.executeTask().'],
                       ['STEP 03', 'Stay in Control', 'Approve big spends or click Emergency Stop to lock <13230, 0>.'],
                     ].map(([step, title, desc]) => (
@@ -1134,7 +1134,14 @@ await fuse.executeTask({
                     ))}
                   </div>
 
-                  <div className="overflow-x-auto border border-[#DAD6CD]">
+                  <div>
+                    <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+                      <h2 className="font-display text-sm font-semibold">Written for you by pairing</h2>
+                      <span className="mono text-[10px] font-bold uppercase tracking-wider text-[#6B6F76]">
+                        No manual export
+                      </span>
+                    </div>
+                    <div className="overflow-x-auto border border-[#DAD6CD]">
                     <table className="w-full text-left text-xs">
                       <thead className="mono border-b border-[#DAD6CD] bg-[#FBF6ED] text-[10px] font-bold uppercase tracking-wider text-[#6B6F76]">
                         <tr>
@@ -1156,7 +1163,8 @@ await fuse.executeTask({
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                      </table>
+                    </div>
                   </div>
                 </div>
 
@@ -1176,13 +1184,13 @@ await fuse.executeTask({
                     <pre className="mono mt-3 text-sm text-[#F3F1EC]">npm install fuse-agent</pre>
 
                     <div className="mt-6 flex items-center justify-between border-b border-white/10 pb-3">
-                      <span className="mono text-xs text-white/60">2. Export Env &amp; Run</span>
+                      <span className="mono text-xs text-white/60">2. Pair &amp; Wrap</span>
                       <button
                         type="button"
                         onClick={() =>
                           copy(
                             'qsEnv',
-                            'export FUSE_PROXY_URL=https://app.fuse.rent\nexport FUSE_ID=YOUR_GUARD_ID\nexport FUSE_API_KEY=fuse_sk_YOUR_KEY\nnpx fuse-agent wrap -- npx -y @playwright/mcp@latest',
+                            'npx fuse-agent install\nnpx fuse-agent wrap -- npx -y @playwright/mcp@latest',
                           )
                         }
                         className="mono inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[10px] font-bold text-[#1F1E1C]"
@@ -1190,10 +1198,7 @@ await fuse.executeTask({
                         {copiedKey === 'qsEnv' ? 'Copied!' : 'Copy'}
                       </button>
                     </div>
-                    <pre className="mono mt-3 overflow-x-auto text-xs leading-relaxed text-[#F3F1EC]">{`export FUSE_PROXY_URL=https://app.fuse.rent
-export FUSE_ID=YOUR_GUARD_ID
-export FUSE_API_KEY=fuse_sk_YOUR_KEY
-
+                    <pre className="mono mt-3 overflow-x-auto text-xs leading-relaxed text-[#F3F1EC]">{`npx fuse-agent install
 npx fuse-agent wrap -- npx -y @playwright/mcp@latest`}</pre>
                   </div>
 
@@ -1202,7 +1207,7 @@ npx fuse-agent wrap -- npx -y @playwright/mcp@latest`}</pre>
                       href="/console"
                       className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full bg-[#3A4FD1] px-5 text-xs font-semibold text-white transition-colors hover:bg-white hover:text-[#1F1E1C]"
                     >
-                      Open Console to Generate Keys
+                      Open Console to Pair a Guard
                       <ChevronRight className="h-3.5 w-3.5" />
                     </Link>
                   </div>
@@ -1557,7 +1562,7 @@ npx fuse-agent wrap -- npx -y @playwright/mcp@latest`}</pre>
                       Wrap Claude, Cursor, or any MCP Server
                     </h1>
                     <p className="mt-2 text-sm text-[#6B6F76]">
-                      <code className="mono bg-[#FBF6ED] px-1.5 py-0.5 text-xs text-[#1F1E1C]">npx fuse-agent wrap</code> proxies stdio JSON-RPC traffic and cuts off upstream tools immediately if tripped or killed.
+                      <code className="mono bg-[#FBF6ED] px-1.5 py-0.5 text-xs text-[#1F1E1C]">npx fuse-agent install</code> pairs your guard and writes this client config for you. <code className="mono bg-[#FBF6ED] px-1.5 py-0.5 text-xs text-[#1F1E1C]">npx fuse-agent wrap</code> proxies stdio JSON-RPC traffic and cuts off upstream tools immediately if tripped or killed.
                     </p>
                   </div>
 
@@ -1587,7 +1592,7 @@ npx fuse-agent wrap -- npx -y @playwright/mcp@latest`}</pre>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <label className="block">
                         <span className="mono text-[10px] font-bold uppercase text-[#6B6F76]">
-                          2. Guard ID
+                          2. Guard ID (written by pairing)
                         </span>
                         <input
                           type="text"
@@ -1600,7 +1605,7 @@ npx fuse-agent wrap -- npx -y @playwright/mcp@latest`}</pre>
 
                       <label className="block">
                         <span className="mono text-[10px] font-bold uppercase text-[#6B6F76]">
-                          3. API Key
+                          3. Agent Key (written by pairing)
                         </span>
                         <input
                           type="text"

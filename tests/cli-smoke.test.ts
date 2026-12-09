@@ -19,28 +19,43 @@ describe('M3-T3: fuse CLI smoke tests', () => {
     const help = await execFileAsync('node', [CLI_BIN, '--help']);
     expect(help.stdout).toContain('On-Chain Concordium Circuit Breaker');
 
-    const mcpNative = await execFileAsync('node', [
-      CLI_BIN,
-      'mcp',
-      'config',
-      '--fuse',
-      'abc123',
-      '--api-key',
-      'fuse_sk_demo',
-    ]);
+    const dir = await mkdtemp(join(tmpdir(), 'fuse-mcp-'));
+    const cfgPath = join(dir, 'claude_desktop_config.json');
+    await writeFile(
+      cfgPath,
+      JSON.stringify({
+        mcpServers: {
+          fuse: {
+            command: 'npx',
+            args: ['fuse-mcp'],
+            env: {
+              FUSE_PROXY_URL: 'https://app.fuse.rent/api',
+              FUSE_ID: 'abc123',
+              FUSE_API_KEY: 'fuse_sk_demo',
+            },
+          },
+        },
+      }),
+      'utf8',
+    );
+
+    const mcpNative = await execFileAsync('node', [CLI_BIN, 'mcp', 'config', '--config', cfgPath]);
     const parsedNative = JSON.parse(mcpNative.stdout) as {
-      mcpServers: { fuse?: { command: string; args: string[] } };
+      mcpServers: { fuse?: { command: string; args: string[]; env?: Record<string, string> } };
     };
     expect(parsedNative.mcpServers.fuse?.args).toEqual(['fuse-mcp']);
+    expect(parsedNative.mcpServers.fuse?.env).toEqual({
+      FUSE_PROXY_URL: 'https://app.fuse.rent/api',
+      FUSE_ID: 'abc123',
+      FUSE_API_KEY: 'fuse_sk_demo',
+    });
 
     const mcpWrap = await execFileAsync('node', [
       CLI_BIN,
       'mcp',
       'config',
-      '--fuse',
-      'abc123',
-      '--api-key',
-      'fuse_sk_demo',
+      '--config',
+      cfgPath,
       '--',
       'npx',
       '-y',
@@ -104,7 +119,20 @@ describe('M3-T3: fuse CLI smoke tests', () => {
       const cfgPath = join(dir, 'claude_desktop_config.json');
       await writeFile(
         cfgPath,
-        JSON.stringify({ mcpServers: { existing: { command: 'node', args: ['other.js'] } } }),
+        JSON.stringify({
+          mcpServers: {
+            existing: { command: 'node', args: ['other.js'] },
+            fuse: {
+              command: 'npx',
+              args: ['fuse-mcp'],
+              env: {
+                FUSE_PROXY_URL: 'https://app.fuse.rent/api',
+                FUSE_ID: 'test-id',
+                FUSE_API_KEY: 'fuse_sk_test',
+              },
+            },
+          },
+        }),
         'utf8',
       );
       await execFileAsync('node', [
@@ -112,10 +140,6 @@ describe('M3-T3: fuse CLI smoke tests', () => {
         'install',
         '--config',
         cfgPath,
-        '--fuse',
-        'test-id',
-        '--api-key',
-        'fuse_sk_test',
         '--proxy',
         'https://app.fuse.rent',
       ]);
@@ -133,23 +157,14 @@ describe('M3-T3: fuse CLI smoke tests', () => {
       expect(statusRes.stdout).toContain('LINKED');
       expect(statusRes.stdout).toContain('test-id');
 
-      await execFileAsync('node', [
-        CLI_BIN,
-        'modify',
-        '--config',
-        cfgPath,
-        '--fuse',
-        'test-id-2',
-        '--api-key',
-        'fuse_sk_updated',
-      ]);
+      await execFileAsync('node', [CLI_BIN, 'modify', '--config', cfgPath]);
       const modified = JSON.parse(await readFile(cfgPath, 'utf8')) as {
         mcpServers: Record<string, { env?: Record<string, string> }>;
       };
       expect(modified.mcpServers.fuse?.env).toEqual({
         FUSE_PROXY_URL: 'https://app.fuse.rent/api',
-        FUSE_ID: 'test-id-2',
-        FUSE_API_KEY: 'fuse_sk_updated',
+        FUSE_ID: 'test-id',
+        FUSE_API_KEY: 'fuse_sk_test',
       });
       expect(modified.mcpServers.existing).toBeDefined();
 
@@ -168,53 +183,77 @@ describe('M3-T3: fuse CLI smoke tests', () => {
     const dir = await mkdtemp(join(tmpdir(), 'fuse-formats-'));
     try {
       const openCodePath = join(dir, 'opencode.json');
-      await writeFile(openCodePath, JSON.stringify({ model: 'claude-sonnet' }), 'utf8');
-      await execFileAsync('node', [
-        CLI_BIN,
-        'install',
-        'opencode',
-        '--config',
+      await writeFile(
         openCodePath,
-        '--fuse',
-        'oc-guard',
-        '--api-key',
-        'fuse_sk_oc',
-      ]);
+        JSON.stringify({
+          model: 'claude-sonnet',
+          mcp: {
+            fuse: {
+              type: 'local',
+              command: ['npx'],
+              args: ['fuse-mcp'],
+              environment: {
+                FUSE_PROXY_URL: 'https://app.fuse.rent/api',
+                FUSE_ID: 'oc-guard',
+                FUSE_API_KEY: 'fuse_sk_oc',
+              },
+              enabled: true,
+            },
+          },
+        }),
+        'utf8',
+      );
+      await execFileAsync('node', [CLI_BIN, 'install', 'opencode', '--config', openCodePath]);
       const ocJson = JSON.parse(await readFile(openCodePath, 'utf8')) as {
         model: string;
-        mcp: Record<string, { type: string; command: string[]; environment: Record<string, string>; enabled: boolean }>;
+        mcp: Record<string, { type: string; enabled: boolean; command: unknown; environment?: Record<string, string> }>;
       };
       expect(ocJson.model).toBe('claude-sonnet');
       expect(ocJson.mcp.fuse?.type).toBe('local');
       expect(ocJson.mcp.fuse?.enabled).toBe(true);
-      expect(ocJson.mcp.fuse?.environment.FUSE_ID).toBe('oc-guard');
-
-      const zedPath = join(dir, 'settings.json');
-      await writeFile(zedPath, '// Zed settings\n{\n  "theme": "One Dark"\n}\n', 'utf8');
-      await execFileAsync('node', [
-        CLI_BIN,
-        'install',
-        'zed',
-        '--config',
-        zedPath,
-        '--fuse',
-        'zed-guard',
-        '--api-key',
-        'fuse_sk_zed',
-      ]);
-      const zedJson = JSON.parse(await readFile(zedPath, 'utf8')) as {
-        theme: string;
-        context_servers: Record<string, { command: { path: string; args: string[]; env: Record<string, string> } }>;
-      };
-      expect(zedJson.theme).toBe('One Dark');
-      expect(zedJson.context_servers.fuse?.command.path).toBe('npx');
-      expect(zedJson.context_servers.fuse?.command.env.FUSE_ID).toBe('zed-guard');
+      expect(JSON.stringify(ocJson.mcp.fuse?.command)).toContain('fuse-mcp');
+      expect(ocJson.mcp.fuse?.environment?.FUSE_ID).toBe('oc-guard');
 
       const ocStatus = await execFileAsync('node', [CLI_BIN, 'status', 'opencode', '--config', openCodePath]);
       expect(ocStatus.stdout).toContain('oc-guard');
       await execFileAsync('node', [CLI_BIN, 'uninstall', 'opencode', '--config', openCodePath]);
       const ocAfter = JSON.parse(await readFile(openCodePath, 'utf8')) as { mcp: Record<string, unknown> };
       expect(ocAfter.mcp.fuse).toBeUndefined();
+
+      const zedPath = join(dir, 'settings.json');
+      await writeFile(
+        zedPath,
+        JSON.stringify({
+          theme: 'One Dark',
+          context_servers: {
+            fuse: {
+              command: {
+                path: 'npx',
+                args: ['fuse-mcp'],
+                env: {
+                  FUSE_PROXY_URL: 'https://app.fuse.rent/api',
+                  FUSE_ID: 'zed-guard',
+                  FUSE_API_KEY: 'fuse_sk_zed',
+                },
+              },
+            },
+          },
+        }),
+        'utf8',
+      );
+      await execFileAsync('node', [CLI_BIN, 'install', 'zed', '--config', zedPath]);
+      const zedJson = JSON.parse(await readFile(zedPath, 'utf8')) as {
+        theme: string;
+        context_servers: Record<string, { command: { path: string; args: string[]; env: Record<string, string> } }>;
+      };
+      expect(zedJson.theme).toBe('One Dark');
+      expect(zedJson.context_servers.fuse?.command.path).toBe('npx');
+      expect(zedJson.context_servers.fuse?.command.args).toEqual(['-y', '-p', 'fuse-agent', 'fuse-mcp']);
+      expect(zedJson.context_servers.fuse?.command.env.FUSE_ID).toBe('zed-guard');
+
+      const zedStatus = await execFileAsync('node', [CLI_BIN, 'status', 'zed', '--config', zedPath]);
+      expect(zedStatus.stdout).toContain('zed-guard');
+      await execFileAsync('node', [CLI_BIN, 'uninstall', 'zed', '--config', zedPath]);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

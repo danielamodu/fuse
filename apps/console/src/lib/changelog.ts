@@ -28,6 +28,29 @@ export const CHANGELOG_CATEGORIES: ChangelogCategory[] = [
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    slug: 'pairing-only-signin',
+    date: '2026-12-09',
+    category: 'Security',
+    surface: 'CLI 0.2.0',
+    title: 'One sign-in path: approve it in the browser',
+    summary:
+      'The CLI no longer accepts pasted guard keys. Sign-in is a single browser pairing approved from your Concordium Wallet, and every command reuses the guard the pairing already linked.',
+    bullets: [
+      '`npx fuse-agent install` is the only way in. No `--fuse`, no `--api-key`, no env-based manual login.',
+      'Already paired? `install` finds the linked guard and skips the browser round-trip.',
+      '`wrap`, `fetch`, `audit`, and `mcp config` read the guard from the linked client config instead of asking for credentials.',
+      'Fewer places for a key to leak: nothing to copy, paste, or accidentally commit.',
+    ],
+    code: {
+      label: 'The whole flow',
+      body: 'npx fuse-agent install\nnpx fuse-agent wrap -- npx -y @playwright/mcp@latest',
+    },
+    links: [
+      { label: 'Pair a guard', href: '/console' },
+      { label: 'Read the CLI docs', href: 'https://docs.fuse.rent', external: true },
+    ],
+  },
+  {
     slug: 'wallet-session-reload',
     date: '2026-12-07',
     category: 'Product',
@@ -75,7 +98,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       'npx fuse-agent detects the MCP clients on your machine, opens a browser pairing flow, and writes the config. Antigravity, Claude Code, Claude Desktop, Cursor, Windsurf, OpenCode, Zed, VS Code, Codex, and Gemini.',
     bullets: [
       'Detects real PATH binaries instead of guessing at config folders.',
-      'Pair in the browser or paste an account-bound fuse_sk_... key.',
+      'Pair in the browser only — no keys to copy, paste, or leak.',
       'New status, modify, and uninstall commands for day-two maintenance.',
       'Open console tabs sync the moment pairing completes.',
     ],

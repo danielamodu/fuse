@@ -14,7 +14,7 @@
   <img src="https://img.shields.io/badge/built%20on%20concordium%20testnet-1e56d9?style=flat-square&logo=concordium" alt="Built on Concordium Testnet" />
   <img src="https://img.shields.io/badge/node-20%2B-4c9f52?style=flat-square&logo=node.js&logoColor=white" alt="Node 20+" />
   <img src="https://img.shields.io/badge/tests-46%20passing-4c9f52?style=flat-square" alt="46 tests passing" />
-  <img src="https://img.shields.io/badge/npm-fuse--agent%200.1.8-2451c7?style=flat-square&logo=npm&logoColor=white" alt="npm fuse-agent 0.1.8" />
+  <img src="https://img.shields.io/badge/npm-fuse--agent%200.2.0-2451c7?style=flat-square&logo=npm&logoColor=white" alt="npm fuse-agent 0.2.0" />
   <img src="https://img.shields.io/badge/concordium-%3C13230%2C%200%3E-1e56d9?style=flat-square" alt="Concordium Contract 13230,0" />
   <img src="https://img.shields.io/badge/status-live%20at%20app.fuse.rent-e86c2c?style=flat-square" alt="Live at app.fuse.rent" />
 </p>
@@ -79,9 +79,7 @@ Which links are live today:
 ### Option 1: Protect any existing MCP server (`fuse-agent wrap`)
 
 ```bash
-FUSE_PROXY_URL=https://app.fuse.rent \
-FUSE_ID=YOUR_GUARD_ID \
-FUSE_API_KEY=fuse_sk_YOUR_KEY \
+npx fuse-agent install   # opens the browser pairing flow with your Concordium Wallet
 npx fuse-agent wrap -- npx -y @modelcontextprotocol/server-filesystem .
 ```
 
@@ -123,8 +121,6 @@ Create a guard in the [Operator Console](https://app.fuse.rent) (or via `fuse-ag
 
 ```bash
 npx fuse-agent fetch https://app.fuse.rent/api/x402/injection-trap \
-  --fuse <FUSE_ID> \
-  --api-key fuse_sk_YOUR_KEY \
   --proxy https://app.fuse.rent/api
 ```
 
@@ -177,7 +173,7 @@ Every core claim can be checked directly on-chain or via the **[Zero-Wallet Publ
 | Proof | Hash / Address | Explorer | Reproduce it yourself |
 |---|---|---|---|
 | **Breaker contract** (`fuse-breaker`) | `<13230, 0>` | [View Contract](https://ccdexplorer.io/testnet/contract/13230/0) | `fuse contract status <FUSE_ID>` |
-| **Sponsored `@x402/concordium` payment** | `714a5845c894094dde8fdea78900a6082d275ffeae39d8c7f8d0ac95bdd1cdb6` | [View Tx](https://ccdexplorer.io/testnet/transaction/714a5845c894094dde8fdea78900a6082d275ffeae39d8c7f8d0ac95bdd1cdb6) | `fuse fetch <PAYABLE_RESOURCE> --fuse <FUSE_ID> --api-key fuse_sk_... --proxy https://app.fuse.rent/api` |
+| **Sponsored `@x402/concordium` payment** | `714a5845c894094dde8fdea78900a6082d275ffeae39d8c7f8d0ac95bdd1cdb6` | [View Tx](https://ccdexplorer.io/testnet/transaction/714a5845c894094dde8fdea78900a6082d275ffeae39d8c7f8d0ac95bdd1cdb6) | `npx fuse-agent fetch <PAYABLE_RESOURCE> --proxy https://app.fuse.rent/api` |
 | **Firewall trip (`trip_fuse` + root anchor)** | `36854af53842e5ef9a46c9e449ed106eef86af04c0169521bdfa4386cba4e576` | [View Tx](https://ccdexplorer.io/testnet/transaction/36854af53842e5ef9a46c9e449ed106eef86af04c0169521bdfa4386cba4e576) | — |
 | **Emergency stop (`kill_fuse`)** | `ce84dcce1875a4c50b4b41124ce478fdf3983d9a7965bd3af0cc1a7b5518eedf` | [View Tx](https://ccdexplorer.io/testnet/transaction/ce84dcce1875a4c50b4b41124ce478fdf3983d9a7965bd3af0cc1a7b5518eedf) | — |
 | **Live CIS-8004 seller (`#1846`)** | token `JyP9UuXw1zJ82Dvvozd1f`, card `f532ffe432d2953d1ab670613a6657aa10366b7cf66ebd3fe76646384fddad33` | [Agent registry lookup](https://app.fuse.rent/api/registry/agents?tokenAddress=JyP9UuXw1zJ82Dvvozd1f) | — |

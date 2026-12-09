@@ -45,19 +45,21 @@ function printHelp(): void {
   console.log(`fuse — On-Chain Concordium Circuit Breaker & MCP Guard CLI
 
 Usage:
-  fuse-agent [install] [target] [--fuse <fuseId> --api-key <fuse_sk_...>]
+  fuse-agent install [target] [--proxy <url>] [--config <path>] [-- <mcp-cmd>...]
   fuse-agent status [target] [--config <path>] [--name <serverName>]
-  fuse-agent modify [target] [--fuse <fuseId>] [--api-key <fuse_sk_...>] [--proxy <url>] [--config <path>] [-- <mcp-cmd>...]
+  fuse-agent modify [target] [--proxy <url>] [--config <path>] [-- <mcp-cmd>...]
   fuse-agent uninstall [target] [--config <path>] [--name <serverName>]
   fuse <command> [options]
+
+  Sign-in is pairing-only: run \`fuse-agent install\` and approve the Concordium Wallet pairing in the Fuse Console.
 
 Targets:
   antigravity, claude, claude-code, opencode, zed, hermes, gemini, codex, vscode, cursor, windsurf, all
 
 Commands:
-  install [target] [--fuse <fuseId>] [--api-key <fuse_sk_...>] [--proxy <url>] [--config <path>] [-- <mcp-cmd>...]
+  install [target] [--proxy <url>] [--config <path>] [-- <mcp-cmd>...]
   status|list [target] [--config <path>] [--name <serverName>]
-  modify|update [target] [--fuse <fuseId>] [--api-key <fuse_sk_...>] [--proxy <url>] [--config <path>] [-- <mcp-cmd>...]
+  modify|update [target] [--proxy <url>] [--config <path>] [-- <mcp-cmd>...]
   uninstall|remove [target] [--config <path>] [--name <serverName>]
   agent verify <payTo> [--token <cis8004>] [--origin <url>] [--network testnet|mainnet]
   contract status <fuseId> [--contract-index <n>] [--subindex <n>]
@@ -65,11 +67,11 @@ Commands:
   kill <fuseId> --proxy <url> --privkey <hex> [--pubkey <hex>]
   reset <fuseId> --policy <file> --proxy <url> --privkey <hex>
   anchor <fuseId> --proxy <url> --privkey <hex>
-  fetch <url> --fuse <fuseId> --api-key <fuse_sk_...> [--proxy <url>] [--method GET|POST]
-  wrap --fuse <fuseId> --api-key <fuse_sk_...> [--proxy <url>] -- <mcp-cmd> [args...]
-  audit export <fuseId> --api-key <fuse_sk_...> [--proxy <url>] [--out <file>]
+  fetch <url> [--proxy <url>] [--method GET|POST]
+  wrap [--proxy <url>] -- <mcp-cmd> [args...]
+  audit export [--proxy <url>] [--out <file>]
   audit verify <bundle.json>
-  mcp config [--fuse <fuseId>] [--api-key <fuse_sk_...>] [--proxy <url>] [-- <mcp-cmd>...]
+  mcp config [--proxy <url>] [--config <path>] [-- <mcp-cmd>...]
 `);
 }
 
@@ -120,8 +122,6 @@ async function main() {
   if (!cmd || cmd === 'install') {
     await runAutoInstall({
       target: cmd === 'install' ? sub : undefined,
-      fuseId: typeof flags.fuse === 'string' ? flags.fuse : process.env.FUSE_ID,
-      apiKey: typeof flags['api-key'] === 'string' ? flags['api-key'] : process.env.FUSE_API_KEY,
       proxyInput: String(flags.proxy ?? process.env.FUSE_PROXY_URL ?? 'https://app.fuse.rent'),
       customConfigPath: typeof flags.config === 'string' ? flags.config : undefined,
       serverName: typeof flags.name === 'string' ? flags.name : 'fuse',
@@ -142,8 +142,6 @@ async function main() {
   if (cmd === 'modify' || cmd === 'update') {
     await runModify({
       target: sub,
-      fuseId: typeof flags.fuse === 'string' ? flags.fuse : undefined,
-      apiKey: typeof flags['api-key'] === 'string' ? flags['api-key'] : undefined,
       proxyInput: typeof flags.proxy === 'string' ? flags.proxy : undefined,
       customConfigPath: typeof flags.config === 'string' ? flags.config : undefined,
       serverName: typeof flags.name === 'string' ? flags.name : 'fuse',
@@ -331,11 +329,16 @@ async function main() {
 
   if (cmd === 'fetch') {
     const url = positionals[1];
-    const fuseId = String(flags.fuse ?? process.env.FUSE_ID ?? '');
-    const apiKey = String(flags['api-key'] ?? process.env.FUSE_API_KEY ?? '');
     const proxyUrl = String(flags.proxy ?? process.env.FUSE_PROXY_URL ?? 'http://localhost:3000/api');
+    const creds = await resolveLinkedFuseEntry(
+      typeof flags.name === 'string' ? flags.name : 'fuse',
+      typeof flags.target === 'string' ? flags.target : undefined,
+      typeof flags.config === 'string' ? flags.config : undefined,
+    );
+    const fuseId = creds?.fuseId ?? '';
+    const apiKey = creds?.apiKey ?? '';
     if (!url || !fuseId || !apiKey) {
-      throw new Error('Usage: fuse fetch <url> --fuse <fuseId> --api-key <fuse_sk_...>');
+      throw new Error('No linked Fuse guard found. Run `fuse-agent install` to pair via the Fuse Console, then retry.');
     }
     const { FuseClient } = await import('../sdk/index.js');
     const client = new FuseClient({ proxyUrl, fuseId, apiKey });
@@ -362,12 +365,22 @@ async function main() {
   }
 
   if (cmd === 'wrap') {
-    const fuseId = String(flags.fuse ?? process.env.FUSE_ID ?? '');
-    const apiKey = String(flags['api-key'] ?? process.env.FUSE_API_KEY ?? '');
     const proxyUrl = String(flags.proxy ?? process.env.FUSE_PROXY_URL ?? 'http://localhost:3000/api');
     const [childCmd, ...childArgs] = passthrough;
+    const envFuseId = String(process.env.FUSE_ID ?? '');
+    const envApiKey = String(process.env.FUSE_API_KEY ?? '');
+    const linkedCreds =
+      envFuseId && envApiKey
+        ? null
+        : await resolveLinkedFuseEntry(
+            typeof flags.name === 'string' ? flags.name : 'fuse',
+            typeof flags.target === 'string' ? flags.target : undefined,
+            typeof flags.config === 'string' ? flags.config : undefined,
+          );
+    const fuseId = linkedCreds?.fuseId ?? envFuseId;
+    const apiKey = linkedCreds?.apiKey ?? envApiKey;
     if (!childCmd || !fuseId || !apiKey) {
-      throw new Error('Usage: fuse wrap --fuse <fuseId> --api-key <fuse_sk_...> -- <cmd> [args...]');
+      throw new Error('No linked Fuse guard found. Run `fuse-agent install` to pair via the Fuse Console, then retry.');
     }
     const { startFuseMcpWrapper } = await import('../mcp/wrapper.js');
     await startFuseMcpWrapper({
@@ -381,11 +394,16 @@ async function main() {
   }
 
   if (cmd === 'audit' && sub === 'export') {
-    const fuseId = positionals[2] ?? String(flags.fuse ?? process.env.FUSE_ID ?? '');
-    const apiKey = String(flags['api-key'] ?? process.env.FUSE_API_KEY ?? '');
     const proxyUrl = String(flags.proxy ?? process.env.FUSE_PROXY_URL ?? 'http://localhost:3000/api');
+    const creds = await resolveLinkedFuseEntry(
+      typeof flags.name === 'string' ? flags.name : 'fuse',
+      typeof flags.target === 'string' ? flags.target : undefined,
+      typeof flags.config === 'string' ? flags.config : undefined,
+    );
+    const fuseId = creds?.fuseId ?? '';
+    const apiKey = creds?.apiKey ?? '';
     if (!fuseId || !apiKey) {
-      throw new Error('Usage: fuse audit export <fuseId> --api-key <fuse_sk_...>');
+      throw new Error('No linked Fuse guard found. Run `fuse-agent install` to pair via the Fuse Console, then retry.');
     }
     const { FuseClient } = await import('../sdk/index.js');
     const client = new FuseClient({ proxyUrl, fuseId, apiKey });
@@ -413,10 +431,18 @@ async function main() {
 
   if (cmd === 'mcp' && sub === 'config') {
     const { buildMcpClientConfig } = await import('../mcp/server.js');
+    const creds = await resolveLinkedFuseEntry(
+      typeof flags.name === 'string' ? flags.name : 'fuse',
+      typeof flags.target === 'string' ? flags.target : undefined,
+      typeof flags.config === 'string' ? flags.config : undefined,
+    );
+    if (!creds) {
+      throw new Error('No linked Fuse guard found. Run `fuse-agent install` to pair via the Fuse Console first.');
+    }
     const cfg = buildMcpClientConfig({
-      proxyUrl: String(flags.proxy ?? process.env.FUSE_PROXY_URL ?? 'http://localhost:3000/api'),
-      fuseId: String(flags.fuse ?? process.env.FUSE_ID ?? '<FUSE_ID>'),
-      apiKey: String(flags['api-key'] ?? process.env.FUSE_API_KEY ?? '<FUSE_API_KEY>'),
+      proxyUrl: creds.proxyUrl ? normalizeProxyUrl(creds.proxyUrl) : String(flags.proxy ?? process.env.FUSE_PROXY_URL ?? 'http://localhost:3000/api'),
+      fuseId: creds.fuseId,
+      apiKey: creds.apiKey,
       wrapCommand: passthrough.length > 0 ? passthrough : undefined,
     });
     console.log(JSON.stringify(cfg, null, 2));
@@ -1038,8 +1064,6 @@ async function runStatus(options: {
 
 async function runModify(options: {
   target?: string;
-  fuseId?: string;
-  apiKey?: string;
   proxyInput?: string;
   customConfigPath?: string;
   serverName: string;
@@ -1065,44 +1089,32 @@ async function runModify(options: {
   const primaryExisting =
     linked.find((l) => l.client.id === selectedClients[0]?.id)?.existing;
 
-  const hasExplicitOverrides = Boolean(
-    options.fuseId || options.apiKey || options.proxyInput || options.wrapCommand.length > 0,
-  );
-  if (!hasExplicitOverrides || (!options.fuseId && !options.apiKey && !primaryExisting)) {
-    await runAutoInstall({
-      target: options.target ?? selectedClients[0]?.id,
-      fuseId: options.fuseId,
-      apiKey: options.apiKey,
-      proxyInput:
-        options.proxyInput ?? primaryExisting?.proxyUrl ?? 'https://app.fuse.rent',
-      customConfigPath: options.customConfigPath,
-      serverName: options.serverName,
-      wrapCommand: options.wrapCommand,
-    });
-    return;
-  }
-
   for (const client of selectedClients) {
     const existing = linked.find((l) => l.client.id === client.id)?.existing ?? primaryExisting;
-    const fuseId = (options.fuseId ?? existing?.fuseId ?? '').trim();
-    const apiKey = (options.apiKey ?? existing?.apiKey ?? '').trim();
     const proxyUrl = normalizeProxyUrl(
       options.proxyInput ?? existing?.proxyUrl ?? 'https://app.fuse.rent',
     );
     const wrapCommand =
       options.wrapCommand.length > 0 ? options.wrapCommand : existing?.wrapCommand;
 
-    if (!fuseId || !apiKey) {
-      throw new Error(`No existing Fuse config for ${client.label}; pass --fuse and --api-key or run \`fuse-agent install\`.`);
+    if (existing) {
+      await upsertClientConfig(client, options.serverName, {
+        fuseId: existing.fuseId,
+        apiKey: existing.apiKey,
+        proxyUrl,
+        wrapCommand,
+      });
+      console.log(`✓ Updated ${client.label}: ${client.configPath} (Guard ${existing.fuseId})`);
+      continue;
     }
 
-    await upsertClientConfig(client, options.serverName, {
-      fuseId,
-      apiKey,
-      proxyUrl,
-      wrapCommand,
+    await runAutoInstall({
+      target: client.id,
+      proxyInput: options.proxyInput ?? 'https://app.fuse.rent',
+      customConfigPath: options.customConfigPath,
+      serverName: options.serverName,
+      wrapCommand: options.wrapCommand,
     });
-    console.log(`✓ Updated ${client.label}: ${client.configPath} (Guard ${fuseId})`);
   }
   console.log('\nRestart your AI client to apply changes.\n');
 }
@@ -1138,65 +1150,21 @@ async function runUninstall(options: {
   console.log('\nRestart your AI client to complete removal.\n');
 }
 
-async function promptManualCredentials(defaultOrigin: string): Promise<{
-  fuseId: string;
-  apiKey: string;
-  origin: string;
-}> {
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
-  try {
-    console.log(`\n${ansi.bold('Paste from Fuse Console → Connect AI:')}`);
-    const first = (
-      await rl.question(`  ${ansi.cobalt('Remote MCP URL')} or ${ansi.cobalt('Guard ID')}: `)
-    ).trim();
-    if (!first) {
-      throw new Error('Guard ID or Remote MCP URL is required.');
-    }
-
-    if (first.startsWith('http://') || first.startsWith('https://')) {
-      const parsed = new URL(first);
-      const urlFuseId = parsed.searchParams.get('fuseId')?.trim() ?? '';
-      const urlApiKey = parsed.searchParams.get('apiKey')?.trim() ?? '';
-      if (!urlFuseId || !urlApiKey) {
-        throw new Error('Remote MCP URL must contain ?fuseId=...&apiKey=fuse_sk_...');
-      }
-      return {
-        fuseId: urlFuseId,
-        apiKey: urlApiKey,
-        origin: parsed.origin,
-      };
-    }
-
-    const apiKey = (
-      await rl.question(`  ${ansi.cobalt('API Key')} ${ansi.dim('(fuse_sk_...)')}: `)
-    ).trim();
-    if (!apiKey) {
-      throw new Error('API key (fuse_sk_...) is required.');
-    }
-    return { fuseId: first, apiKey, origin: defaultOrigin };
-  } finally {
-    rl.close();
+async function resolveLinkedFuseEntry(
+  serverName: string,
+  target?: string,
+  customConfigPath?: string,
+): Promise<InstalledFuseEntry | null> {
+  const clients = detectClients(target, customConfigPath);
+  for (const client of clients) {
+    const entry = await readInstalledFuseConfig(client.configPath, serverName, client.format);
+    if (entry) return entry;
   }
-}
-
-async function promptInstallMethod(): Promise<'browser' | 'paste'> {
-  if (!process.stdin.isTTY) return 'browser';
-  console.log(`\n${ansi.bold('How would you like to connect?')}`);
-  console.log(`  ${ansi.cobalt('[1]')} Browser connect ${ansi.dim('(Concordium Wallet — recommended)')}`);
-  console.log(`  ${ansi.cobalt('[2]')} Paste Guard ID & API key ${ansi.dim('(or Remote MCP URL)')}`);
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
-  try {
-    const pick = (await rl.question(`\nChoose ${ansi.dim('[1/2, default 1]')}: `)).trim();
-    return pick === '2' ? 'paste' : 'browser';
-  } finally {
-    rl.close();
-  }
+  return null;
 }
 
 async function runAutoInstall(options: {
   target?: string;
-  fuseId?: string;
-  apiKey?: string;
   proxyInput: string;
   customConfigPath?: string;
   serverName: string;
@@ -1209,86 +1177,89 @@ async function runAutoInstall(options: {
   if (!options.target && !options.customConfigPath) {
     clients = await promptClientSelection(clients);
   }
-  let origin = normalizeOrigin(options.proxyInput);
-
-  let fuseId = options.fuseId?.trim() || '';
-  let apiKey = options.apiKey?.trim() || '';
+  const origin = normalizeOrigin(options.proxyInput);
   let proxyUrl = normalizeProxyUrl(options.proxyInput);
 
+  // Pairing is the only sign-in path: reuse an already-linked agent guard when present, else arm via browser pairing.
+  let creds: InstalledFuseEntry | undefined;
+  for (const client of clients) {
+    const existing = await readInstalledFuseConfig(client.configPath, options.serverName, client.format);
+    if (existing) {
+      creds = existing;
+      break;
+    }
+  }
+
+  let fuseId = creds?.fuseId ?? '';
+  let apiKey = creds?.apiKey ?? '';
+  if (creds?.proxyUrl) {
+    proxyUrl = normalizeProxyUrl(creds.proxyUrl);
+  }
+
   if (!fuseId || !apiKey) {
-    const method = await promptInstallMethod();
+    console.log(`\n${ansi.bold('Target:')} ${clients.map((c) => c.label).join(', ')}`);
+    console.log(`${ansi.dim(`Opening Concordium Wallet pairing at ${origin} ...`)}`);
 
-    if (method === 'paste') {
-      const manual = await promptManualCredentials(origin);
-      fuseId = manual.fuseId;
-      apiKey = manual.apiKey;
-      origin = manual.origin;
-      proxyUrl = normalizeProxyUrl(origin);
-    } else {
-      console.log(`\n${ansi.bold('Target:')} ${clients.map((c) => c.label).join(', ')}`);
-      console.log(`${ansi.dim(`Opening Concordium Wallet pairing at ${origin} ...`)}`);
+    const startRes = await fetch(`${origin}/api/pair/start`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ targets: clients.map((c) => c.label) }),
+    });
+    if (!startRes.ok) {
+      throw new Error(`Failed to start pairing (${startRes.status}): ${await startRes.text()}`);
+    }
+    const started = (await startRes.json()) as {
+      pairCode: string;
+      pairSecret: string;
+      approveUrl: string;
+    };
 
-      const startRes = await fetch(`${origin}/api/pair/start`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ targets: clients.map((c) => c.label) }),
-      });
-      if (!startRes.ok) {
-        throw new Error(`Failed to start pairing (${startRes.status}): ${await startRes.text()}`);
-      }
-      const started = (await startRes.json()) as {
-        pairCode: string;
-        pairSecret: string;
-        approveUrl: string;
-      };
+    console.log(`\n  Pair Code: ${ansi.cobalt(ansi.bold(started.pairCode))}`);
+    console.log(`  Approve:   ${ansi.ice(started.approveUrl)}\n`);
+    openBrowserUrl(started.approveUrl);
 
-      console.log(`\n  Pair Code: ${ansi.cobalt(ansi.bold(started.pairCode))}`);
-      console.log(`  Approve:   ${ansi.ice(started.approveUrl)}\n`);
-      openBrowserUrl(started.approveUrl);
+    const frames = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+    let tick = 0;
+    const spinner = process.stdout.isTTY
+      ? setInterval(() => {
+          const frame = ansi.cobalt(frames[tick++ % frames.length]!);
+          process.stdout.write(`\r  ${frame} Waiting for approval in Fuse Console ${ansi.dim(`(${started.pairCode})`)}...`);
+        }, 120)
+      : null;
 
-      const frames = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
-      let tick = 0;
-      const spinner = process.stdout.isTTY
-        ? setInterval(() => {
-            const frame = ansi.cobalt(frames[tick++ % frames.length]!);
-            process.stdout.write(`\r  ${frame} Waiting for approval in Fuse Console ${ansi.dim(`(${started.pairCode})`)}...`);
-          }, 120)
-        : null;
-
-      try {
-        const deadline = Date.now() + 5 * 60_000;
-        while (Date.now() < deadline) {
-          await new Promise((r) => setTimeout(r, 2000));
-          const pollRes = await fetch(
-            `${origin}/api/pair/${encodeURIComponent(started.pairCode)}?secret=${encodeURIComponent(started.pairSecret)}`,
-          );
-          if (pollRes.status === 410 || pollRes.status === 404) {
-            throw new Error('Pairing session expired. Re-run `npx fuse-agent` to try again.');
-          }
-          if (!pollRes.ok) continue;
-          const polled = (await pollRes.json()) as {
-            status: string;
-            fuseId?: string;
-            apiKey?: string;
-            proxyUrl?: string;
-          };
-          if (polled.status === 'APPROVED' && polled.fuseId && polled.apiKey) {
-            fuseId = polled.fuseId;
-            apiKey = polled.apiKey;
-            if (polled.proxyUrl) proxyUrl = normalizeProxyUrl(polled.proxyUrl);
-            break;
-          }
+    try {
+      const deadline = Date.now() + 5 * 60_000;
+      while (Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 2000));
+        const pollRes = await fetch(
+          `${origin}/api/pair/${encodeURIComponent(started.pairCode)}?secret=${encodeURIComponent(started.pairSecret)}`,
+        );
+        if (pollRes.status === 410 || pollRes.status === 404) {
+          throw new Error('Pairing session expired. Re-run `npx fuse-agent` to try again.');
         }
-      } finally {
-        if (spinner) {
-          clearInterval(spinner);
-          process.stdout.write('\r\x1b[K');
+        if (!pollRes.ok) continue;
+        const polled = (await pollRes.json()) as {
+          status: string;
+          fuseId?: string;
+          apiKey?: string;
+          proxyUrl?: string;
+        };
+        if (polled.status === 'APPROVED' && polled.fuseId && polled.apiKey) {
+          fuseId = polled.fuseId;
+          apiKey = polled.apiKey;
+          if (polled.proxyUrl) proxyUrl = normalizeProxyUrl(polled.proxyUrl);
+          break;
         }
       }
-
-      if (!fuseId || !apiKey) {
-        throw new Error('Timed out waiting for Fuse Console approval.');
+    } finally {
+      if (spinner) {
+        clearInterval(spinner);
+        process.stdout.write('\r\x1b[K');
       }
+    }
+
+    if (!fuseId || !apiKey) {
+      throw new Error('Timed out waiting for Fuse Console approval.');
     }
   }
 

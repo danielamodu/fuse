@@ -1131,7 +1131,7 @@ export function FuseConsole() {
   const snippetFuseId = selectedFuseId ?? '<GUARD_ID>';
   const snippetApiKey = currentApiKey || '<API_KEY>';
 
-  const installSnippet = `npx fuse-agent --fuse ${snippetFuseId} --api-key ${snippetApiKey}`;
+  const installSnippet = 'npx fuse-agent install';
 
   const mcpUrlSnippet = `${originUrl}/api/mcp?fuseId=${encodeURIComponent(snippetFuseId)}&apiKey=${encodeURIComponent(snippetApiKey)}`;
 
