@@ -43,7 +43,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
     code: {
       label: 'The whole flow',
-      body: 'npx fuse-agent install\nnpx fuse-agent wrap -- npx -y @playwright/mcp@latest',
+      body: 'npx fuse-agent install',
     },
     links: [
       { label: 'Pair a guard', href: '/console' },

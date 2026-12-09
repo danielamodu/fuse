@@ -20,13 +20,10 @@ npm install fuse-agent
 Fuse interposes stdio MCP traffic without changing your prompts or upstream tools. If the human flips the Kill Switch on Concordium `<13230, 0>`, wrapped tools stop executing immediately.
 
 ```bash
-npx fuse-agent install   # opens browser pairing with your Concordium Wallet
-npx fuse-agent wrap -- npx -y @modelcontextprotocol/server-filesystem .
+npx fuse-agent install -- npx -y @modelcontextprotocol/server-filesystem .
 ```
 
-The guard credentials are issued through the browser pairing flow (`npx fuse-agent install`) and written into your AI client's MCP config automatically.
-
-`npx fuse-agent install` writes this for you — the guard ID and key come from the browser pairing flow, so there is nothing to paste:
+The browser pairing issues the guard credentials and writes them into your AI client's MCP config, so there is nothing to paste:
 
 ```json
 {

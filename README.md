@@ -76,22 +76,23 @@ Which links are live today:
 
 ## Quick Start (30 Seconds)
 
-### Option 1: Protect any existing MCP server (`fuse-agent wrap`)
+### Option 1: Link the AI client you already use
 
 ```bash
-npx fuse-agent install   # opens the browser pairing flow with your Concordium Wallet
-npx fuse-agent wrap -- npx -y @modelcontextprotocol/server-filesystem .
+npx fuse-agent install
+```
+
+Detects Claude Desktop, Claude Code, Cursor, Windsurf, OpenCode, Zed, VS Code, Codex, Gemini, and Antigravity; opens wallet pairing in the browser; and writes the guard into each client's MCP config. Restart the client.
+
+Protecting a server you launch yourself takes one flag:
+
+```bash
+npx fuse-agent install -- npx -y @modelcontextprotocol/server-filesystem .
 ```
 
 This is how an agent you already run — on any chain or client — becomes accountable.
 
-### Option 2: Link your AI client automatically
-
-```bash
-npx fuse-agent
-```
-
-### Option 3: Use in TypeScript / Node.js
+### Option 2: Use in TypeScript / Node.js
 
 ```bash
 npm install fuse-agent
@@ -117,14 +118,7 @@ const result = await fuse.executeTask({
 
 ## Try an attack in 60 seconds
 
-Create a guard in the [Operator Console](https://app.fuse.rent) (or via `fuse-agent policy create`), then point a guarded fetch at the injection trap:
-
-```bash
-npx fuse-agent fetch https://app.fuse.rent/api/x402/injection-trap \
-  --proxy https://app.fuse.rent/api
-```
-
-Or raw HTTP (header-based API key — **do not put the key in the URL; keys in URLs leak into logs**):
+Create a guard in the [Operator Console](https://app.fuse.rent) (or via `fuse-agent policy create`), then point a guarded request at the injection trap:
 
 ```bash
 curl -X POST https://app.fuse.rent/api/proxy/fetch \
@@ -136,6 +130,8 @@ curl -X POST https://app.fuse.rent/api/proxy/fetch \
     "method": "GET"
   }'
 ```
+
+> Header-based key only — **do not put the key in the URL; keys in URLs leak into logs**.
 
 **Expected blocked outcome** (verified live during implementation): HTTP `403`, proxy outcome `TRIPPED`, reason code `COUNTERPARTY_REGISTRY_UNAVAILABLE` on the first hit, and the guard state becomes `Tripped` (`FUSE_TRIPPED` thereafter). Then check:
 
@@ -172,8 +168,8 @@ Every core claim can be checked directly on-chain or via the **[Zero-Wallet Publ
 
 | Proof | Hash / Address | Explorer | Reproduce it yourself |
 |---|---|---|---|
-| **Breaker contract** (`fuse-breaker`) | `<13230, 0>` | [View Contract](https://ccdexplorer.io/testnet/contract/13230/0) | `fuse contract status <FUSE_ID>` |
-| **Sponsored `@x402/concordium` payment** | `714a5845c894094dde8fdea78900a6082d275ffeae39d8c7f8d0ac95bdd1cdb6` | [View Tx](https://ccdexplorer.io/testnet/transaction/714a5845c894094dde8fdea78900a6082d275ffeae39d8c7f8d0ac95bdd1cdb6) | `npx fuse-agent fetch <PAYABLE_RESOURCE> --proxy https://app.fuse.rent/api` |
+| **Breaker contract** (`fuse-breaker`) | `<13230, 0>` | [View Contract](https://ccdexplorer.io/testnet/contract/13230/0) | `npx fuse-agent contract status <FUSE_ID>` |
+| **Sponsored `@x402/concordium` payment** | `714a5845c894094dde8fdea78900a6082d275ffeae39d8c7f8d0ac95bdd1cdb6` | [View Tx](https://ccdexplorer.io/testnet/transaction/714a5845c894094dde8fdea78900a6082d275ffeae39d8c7f8d0ac95bdd1cdb6) | `POST /api/proxy/fetch` with a guard key (see the attack demo above) |
 | **Firewall trip (`trip_fuse` + root anchor)** | `36854af53842e5ef9a46c9e449ed106eef86af04c0169521bdfa4386cba4e576` | [View Tx](https://ccdexplorer.io/testnet/transaction/36854af53842e5ef9a46c9e449ed106eef86af04c0169521bdfa4386cba4e576) | — |
 | **Emergency stop (`kill_fuse`)** | `ce84dcce1875a4c50b4b41124ce478fdf3983d9a7965bd3af0cc1a7b5518eedf` | [View Tx](https://ccdexplorer.io/testnet/transaction/ce84dcce1875a4c50b4b41124ce478fdf3983d9a7965bd3af0cc1a7b5518eedf) | — |
 | **Live CIS-8004 seller (`#1846`)** | token `JyP9UuXw1zJ82Dvvozd1f`, card `f532ffe432d2953d1ab670613a6657aa10366b7cf66ebd3fe76646384fddad33` | [Agent registry lookup](https://app.fuse.rent/api/registry/agents?tokenAddress=JyP9UuXw1zJ82Dvvozd1f) | — |

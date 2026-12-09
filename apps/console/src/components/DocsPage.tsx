@@ -647,7 +647,7 @@ export function DocsPage() {
   const fuseIdVal = customFuseId.trim() || 'YOUR_GUARD_ID';
   const apiKeyVal = customApiKey.trim() || 'fuse_sk_YOUR_KEY';
 
-  const wrapCmd = `npx fuse-agent wrap -- ${preset.cmd.join(' ')}`;
+  const wrapCmd = `npx fuse-agent install -- ${preset.cmd.join(' ')}`;
 
   const claudeConfig = JSON.stringify(
     {
@@ -1123,7 +1123,7 @@ await fuse.executeTask({
                   <div className="grid grid-cols-1 gap-px border border-[#DAD6CD] bg-[#DAD6CD] sm:grid-cols-3">
                     {[
                       ['STEP 01', 'Pair a Guard', 'Create a guard in /console, then approve the browser pairing from npx fuse-agent install. No keys to copy.'],
-                      ['STEP 02', 'Wrap or Call', 'Wrap Claude/Cursor via npx fuse-agent wrap, or call fuse.executeTask().'],
+                      ['STEP 02', 'Link & Wrap', 'Link Claude or Cursor with npx fuse-agent install, or call fuse.executeTask().'],
                       ['STEP 03', 'Stay in Control', 'Approve big spends or click Emergency Stop to lock <13230, 0>.'],
                     ].map(([step, title, desc]) => (
                       <div key={step} className="bg-[#FBF6ED] p-4">
@@ -1184,13 +1184,13 @@ await fuse.executeTask({
                     <pre className="mono mt-3 text-sm text-[#F3F1EC]">npm install fuse-agent</pre>
 
                     <div className="mt-6 flex items-center justify-between border-b border-white/10 pb-3">
-                      <span className="mono text-xs text-white/60">2. Pair &amp; Wrap</span>
+                      <span className="mono text-xs text-white/60">2. Pair &amp; Link</span>
                       <button
                         type="button"
                         onClick={() =>
                           copy(
                             'qsEnv',
-                            'npx fuse-agent install\nnpx fuse-agent wrap -- npx -y @playwright/mcp@latest',
+                            'npx fuse-agent install',
                           )
                         }
                         className="mono inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[10px] font-bold text-[#1F1E1C]"
@@ -1199,7 +1199,9 @@ await fuse.executeTask({
                       </button>
                     </div>
                     <pre className="mono mt-3 overflow-x-auto text-xs leading-relaxed text-[#F3F1EC]">{`npx fuse-agent install
-npx fuse-agent wrap -- npx -y @playwright/mcp@latest`}</pre>
+
+# custom stdio server
+npx fuse-agent install -- npx -y @playwright/mcp@latest`}</pre>
                   </div>
 
                   <div className="mt-6 border-t border-white/10 pt-4">
@@ -1692,7 +1694,7 @@ npx fuse-agent wrap -- npx -y @playwright/mcp@latest`}</pre>
 
                   <div className="space-y-2">
                     {[
-                      ['npx fuse-agent wrap -- <cmd>', 'Wrap stdio MCP servers with live breaker enforcement'],
+                      ['npx fuse-agent install -- <cmd>', 'Link and wrap stdio MCP servers with live breaker enforcement'],
                       ['npx fuse-agent status', 'Show the linked guard, remaining budget, speed window & contract state'],
                       ['npx fuse-agent audit verify <file>', 'Verify SHA-256 hash chain + Ed25519 signatures offline'],
                     ].map(([cmd, desc]) => (

@@ -94,7 +94,7 @@ export function PolicyCreatorPanel({
 
   const proxyBaseUrl = typeof window !== 'undefined' ? `${window.location.origin}/api` : 'http://127.0.0.1:3000/api';
   const wrapCommand = createdResult
-    ? `npx fuse-agent wrap -- npx -y @modelcontextprotocol/server-filesystem .`
+    ? `npx fuse-agent install`
     : '';
 
   const claudeConfig = createdResult
