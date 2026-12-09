@@ -31,7 +31,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     slug: 'pairing-only-signin',
     date: '2026-12-09',
     category: 'Security',
-    surface: 'CLI 0.2.0',
+    surface: 'CLI',
     title: 'One sign-in path: approve it in the browser',
     summary:
       'The CLI no longer accepts pasted guard keys. Sign-in is a single browser pairing approved from your Concordium Wallet, and every command reuses the guard the pairing already linked.',

@@ -14,7 +14,7 @@
   <img src="https://img.shields.io/badge/built%20on%20concordium%20testnet-1e56d9?style=flat-square&logo=concordium" alt="Built on Concordium Testnet" />
   <img src="https://img.shields.io/badge/node-20%2B-4c9f52?style=flat-square&logo=node.js&logoColor=white" alt="Node 20+" />
   <img src="https://img.shields.io/badge/tests-46%20passing-4c9f52?style=flat-square" alt="46 tests passing" />
-  <img src="https://img.shields.io/badge/npm-fuse--agent%200.2.0-2451c7?style=flat-square&logo=npm&logoColor=white" alt="npm fuse-agent 0.2.0" />
+  <img src="https://img.shields.io/badge/npm-fuse--agent%200.1.8-2451c7?style=flat-square&logo=npm&logoColor=white" alt="npm fuse-agent 0.1.8" />
   <img src="https://img.shields.io/badge/concordium-%3C13230%2C%200%3E-1e56d9?style=flat-square" alt="Concordium Contract 13230,0" />
   <img src="https://img.shields.io/badge/status-live%20at%20app.fuse.rent-e86c2c?style=flat-square" alt="Live at app.fuse.rent" />
 </p>
