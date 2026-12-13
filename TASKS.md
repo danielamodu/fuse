@@ -170,7 +170,7 @@
 
 ## Milestone 6: Single-Host Deployment & Hackathon Submission (Before Dec 9, 23:59 UTC)
 
-- [ ] **M6-T1: Deploy unified `apps/console` publicly on AWS EC2 (single persistent Node host)**
+- [x] **M6-T1: Deploy unified `apps/console` publicly on AWS EC2 (single persistent Node host)**
   - **What to do:** Deploy unified `apps/console` (Next.js + embedded Proxy, Facilitator, Agent Card, x402 Seller & Injection Trap) to AWS EC2 behind HTTPS (Caddy/Nginx) with `fuse_sk_...` auth, facilitator rate-limiting/seller allowlist, and capped demo budgets. Verify `fuse wrap` / MCP works against the public HTTPS URL.
   - **Done when:** Single public HTTPS URL serves Console, `/api/x402/agent-intel/...`, `/api/x402/injection-trap`, and Facilitator with zero split-deployment errors.
   - **Verification:** Live `curl` + `fuse fetch` against the public URL succeeds with a finalized testnet tx hash; unauthenticated `/api/proxy/fetch` returns `401`.
@@ -189,7 +189,7 @@
 
 ## Milestone 4 addendum
 
-- [ ] **M4-T4: Add clean first-time `/login` page (`apps/console`)**
+- [x] **M4-T4: Add clean first-time `/login` page (`apps/console`)**
   - **What to do:** Add `/login` (split layout: clean sign-in panel + halftone artwork). Two honest paths: **Continue with Concordium Wallet** (real `connectConcordiumWallet()`; shows a clear error + install link if the extension is missing) and **Try the sandbox** (demo operator, no wallet). Persist the choice in `sessionStorage` (`fuse.session`) via `src/lib/session.ts`; `/console` redirects to `/login` when no session exists and auto-reconnects the wallet when `mode === 'wallet'`. No passwords/emails (Concordium has no such auth).
   - **Done when:** `/login` renders on all screen sizes, both paths land on `/console`, and `/console` without a session redirects to `/login`.
   - **Verification:** `pnpm --filter @fuse/console typecheck` + `build` exit 0; `200` on `/login`; browser walkthrough of both paths.
