@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./apps/console/public/logo.png" alt="Fuse logo" width="104" />
+  <img src="./apps/console/public/logo.png" alt="Fuse logo" width="108" />
 </p>
 
 <h1 align="center">FUSE</h1>
@@ -30,23 +30,48 @@
 
 ## Why Fuse (Built on Concordium)
 
-AI assistants now call paid APIs and external tools on your behalf. If you put a wallet key inside the AI, **one hidden prompt injection or retry loop can drain the account in seconds.**
+AI assistants now hold real tools — paid APIs, MCP servers, and crypto wallets. If a wallet private key sits inside the agent's environment, **one hidden prompt injection or runaway retry loop can drain the account in seconds.**
 
-**Fuse keeps wallet keys completely outside the AI** and uses **Concordium** as the neutral source of truth:
-- Your AI only holds a scoped, per-client `fuse_sk_...` guard key — never your private keys.
-- Every payment must pass your spending/speed rules and **Concordium's CIS-8004 seller check** before money moves.
-- One click on **Emergency Stop** locks every connected AI tool globally on Concordium smart contract [`<13230, 0>`](https://ccdexplorer.io/testnet/contract/13230/0) with a signed, hash-chained audit trail.
+**Fuse acts as a cryptographic circuit breaker between your AI and your wallet, anchored on Concordium:**
+- **Zero keys in the AI:** Your agent only receives a scoped, per-client `fuse_sk_...` guard key — never your seed phrase or signing keys.
+- **Verified before settlement:** Every payment must pass your human-signed spending rules and **Concordium's CIS-8004 seller identity check** before money moves.
+- **Unforgeable kill switch:** One click on **Emergency Stop** locks every linked AI tool globally via Concordium smart contract [`<13230, 0>`](https://ccdexplorer.io/testnet/contract/13230/0) and anchors a signed audit root on-chain.
+
+> **Real-world example:** A coding agent (Antigravity, Claude Code, or OpenCode) reads a poisoned GitHub issue that tricks it into paying a spoofed vendor address. Fuse's proxy intercepts the HTTP `402` quote, fails the Concordium CIS-8004 seller check, trips the guard before any funds leave, and anchors the refusal on-chain.
+
+```mermaid
+flowchart LR
+  AI["Your AI Tool\n(holds fuse_sk_... key only)"] -->|"1. Tool / Payment Request"| Proxy["Fuse Guard Proxy\nBudget + Speed + Approval Rules"]
+  Proxy -->|"2. Check Active / Killed"| Contract["Concordium Contract <13230, 0>\nfuse-breaker (zero funds held)"]
+  Proxy -->|"3. Verify Seller & Card SHA-256"| Registry["CIS-8004 Agent Registry MCP\nTestnet <12802, 0>"]
+  Proxy -->|"4. Valid -> Gasless @x402/concordium\nSpoofed -> Trip Guard + Anchor Root"| Seller["Verified Seller or Trap"]
+```
 
 ---
 
 ## How Fuse Uses Concordium
 
-| Concordium Primitive | Role in Fuse | Status |
+Every Concordium primitive in Fuse is load-bearing — not decorative:
+
+| Concordium Primitive | What It Does in Fuse | Status |
 |---|---|---|
-| **Rust/Wasm Smart Contract (`<13230, 0>`)** | Zero-fund circuit breaker storing `Active / Tripped / Killed` state and SHA-256 audit roots on-chain | Live on Testnet |
-| **CIS-8004 Agent Registry & MCP** | Verifies seller status, `payTo == agent_wallet`, badge validity, and Agent Card SHA-256 (`#1846`) before paying | Live on Testnet |
-| **`@x402/concordium` Sponsored Tx** | Gasless CCD settlement (USDR PLT ready) so AI agents pay verified APIs without holding gas or keys | Live on Testnet |
-| **Concordium Wallet & Verify & Access** | Owner-signed policies, per-client guard keys, kill/reset controls, and zero-PII human ZK commitment | Live (mainnet ZK verifier ready) |
+| **Rust/Wasm Smart Contract (`<13230, 0>`)** | Zero-fund circuit breaker storing `Active / Tripped / Killed` state, policy hash, and SHA-256 audit roots on-chain | Live on Testnet |
+| **CIS-8004 Agent Registry & MCP** | Queries Concordium's Agent Registry MCP to verify seller status, `payTo == agent_wallet`, badge validity, and Agent Card SHA-256 (`#1846`) | Live on Testnet |
+| **`@x402/concordium` Sponsored Tx** | Gasless CCD settlement (USDR PLT ready) via protocol-level sponsored transactions so AI agents hold zero gas or keys | Live on Testnet |
+| **Concordium Wallet & Verify & Access** | Owner-signed policies, per-client API keys, kill/reset/approve envelopes, and zero-PII human ZK commitment binding | Live (mainnet ZK attestation ready) |
+| **EU AI Act Art. 12 & 14 Forensics** | Ed25519-signed, SHA-256 hash-chained audit logs anchored to `<13230, 0>` and independently verifiable without a wallet | Live on Testnet |
+
+---
+
+## Built-In Safety Guarantees
+
+| Protection | What It Prevents |
+|---|---|
+| **No Wallet Keys in AI** | Agents authenticate only with a revocable `fuse_sk_...` bearer key — never raw wallet keys |
+| **Per-Client Guard Keys** | Linking a second tool (e.g., OpenCode alongside Antigravity) issues its own key without breaking existing clients |
+| **Spend, Speed & Pause Rules** | Enforces per-payment caps, cumulative budgets, sliding velocity windows, human step-up pauses (`HTTP 202`), and guard lifetime (`30d` default) |
+| **Scam Seller Firewall** | Blocks spoofed `payTo` wallets, tampered Agent Cards, and `3xx` open redirects automatically |
+| **Global On-Chain Kill Switch** | Flipping **Emergency Stop** writes `Killed` to `<13230, 0>` so every proxy and wrapped MCP tool refuses calls immediately |
 
 ---
 
@@ -64,7 +89,7 @@ Auto-detects **Antigravity, Claude Desktop, Claude Code, Cursor, Windsurf, OpenC
 # Headless / CI 1-key install
 npx fuse-agent install opencode --api-key fuse_sk_YOUR_KEY
 
-# Wrap any existing stdio MCP server
+# Wrap any existing stdio MCP server with live circuit-breaker enforcement
 npx fuse-agent install -- npx -y @modelcontextprotocol/server-filesystem .
 ```
 
@@ -75,7 +100,7 @@ npm install fuse-agent
 ```
 
 ```ts
-import { FuseClient } from 'fuse-agent';
+import { FuseClient, createFuseFetch } from 'fuse-agent';
 
 const fuse = new FuseClient({
   proxyUrl: 'https://app.fuse.rent',
@@ -83,18 +108,39 @@ const fuse = new FuseClient({
   apiKey: process.env.FUSE_API_KEY!,
 });
 
+// Task-scoped execution with atomic budget + kill-switch tracking
 const res = await fuse.executeTask({
   taskId: 'task_research_001',
   url: 'https://app.fuse.rent/api/x402/agent-intel/JyP9UuXw1zJ82Dvvozd1f',
   method: 'GET',
 });
+
+// Or drop-in replacement for global fetch()
+const guardedFetch = createFuseFetch(fuse);
 ```
 
 ---
 
-## Live Concordium Testnet Proofs
+## Try an Attack in 60 Seconds
 
-Judges and auditors can verify live on-chain state, hash-chained logs, and CIS-8004 checks with **zero wallet required** at **[app.fuse.rent/verify](https://app.fuse.rent/verify)**.
+Create a guard in the [Operator Console](https://app.fuse.rent), generate or copy its `fuse_sk_...` key, and send a guarded request to Fuse's live prompt-injection trap:
+
+```bash
+curl -X POST https://app.fuse.rent/api/proxy/fetch \
+  -H "Authorization: Bearer fuse_sk_YOUR_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "fuseId": "<FUSE_ID>",
+    "url": "https://app.fuse.rent/api/x402/injection-trap",
+    "method": "GET"
+  }'
+```
+
+Fuse intercepts the spoofed `402` payment quote, returns **`HTTP 403`** (`TRIPPED`), freezes the guard, and anchors the event to the audit chain. Inspect the result live — with **no wallet required** — at **[app.fuse.rent/verify](https://app.fuse.rent/verify)**.
+
+---
+
+## Live Concordium Testnet Proofs
 
 | Proof | Reference | Link |
 |---|---|---|
@@ -106,7 +152,7 @@ Judges and auditors can verify live on-chain state, hash-chained logs, and CIS-8
 
 ---
 
-## Repository & Local Tests
+## Repository & Local Development
 
 | Folder | What It Does |
 |---|---|
@@ -124,13 +170,15 @@ pnpm test                                                   # 48 Vitest tests (7
 cargo test --manifest-path contracts/fuse-breaker/Cargo.toml # 2 Rust contract tests
 ```
 
+Single-host Ubuntu 24.04 EC2 production update (PostgreSQL + Next.js + Caddy HTTPS): `bash deploy/ec2-update.sh`.
+
 ---
 
 ## Mainnet Roadmap
 
-1. **KMS / HSM Custody:** Upgrade per-guard AES-256-GCM vaults into hardware-backed KMS/HSM sub-accounts with user-funded CCD & USDR allowances.
-2. **Contract Audit & Mainnet Deploy:** Third-party audit of `contracts/fuse-breaker` (~200 lines of `concordium-std` Rust) with multi-sig recovery controls.
-3. **Production Identity & Teams:** Wire live mainnet Concordium Verify & Access attestation, org multi-approver workflows, and Article 12 compliance exports.
+1. **Hardened Mainnet Beta:** Upgrade per-guard AES-256-GCM vaults into hardware-backed KMS/HSM sub-accounts, audit `contracts/fuse-breaker` (~200 lines of `concordium-std` Rust), and deploy on Concordium Mainnet with live Verify & Access attestation.
+2. **Multi-Agent & Enterprise Controls:** Org accounts, multi-approver step-up workflows (Telegram / Slack / Webhook), and virtual API-spend proxies for non-crypto tools anchored to Concordium.
+3. **Open Standard & Compliance Packs:** Open breaker policy schema, Fuse-verified seller badges, and one-click EU AI Act Article 12 & 14 audit evidence bundles.
 
 ---
 
