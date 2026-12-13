@@ -273,3 +273,8 @@
     4. Update `packages/fuse/src/cli/bin.ts` so `fuse-agent install` offers both **Browser pairing** and **Paste API key (`fuse_sk_...`)** (plus `--api-key fuse_sk_...`), strictly rejects 64-char hex Guard IDs with a clear hint, never silently copies another client's guard onto a newly selected client, and makes `status` list all linked clients when multiple clients are configured.
   - **Done when:** Unit & CLI tests pass for per-client keys, `/api/fuses/resolve-key`, prefix validation, and multi-client separation; `fuse-agent` & `@fuse/console` build cleanly.
   - **Verification:** `npx pnpm@latest --filter fuse-agent build && npx pnpm@latest --filter fuse-agent typecheck && npx pnpm@latest test && npx pnpm@latest --filter @fuse/console typecheck && npx pnpm@latest --filter @fuse/console build` exits `0`.
+
+- [x] **M8-T2: Declutter root `README.md` into a concise, Concordium-first guide (`README.md`)**
+  - **What to do:** Replace the repetitive 251-line README with a crisp, scannable, Concordium-first layout (~115 lines) preserving every verified Concordium Testnet proof link, accurate `48 passing` + `0.2.1` badges, and the new `0.2.1` CLI flows.
+  - **Done when:** `README.md` leads clearly with Concordium, removes duplicate sections and dense table paragraphs, and matches verified test/npm/contract facts.
+  - **Verification:** Inspect `README.md`, confirm referenced paths exist, commit, and push to `origin/main`.
