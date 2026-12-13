@@ -74,9 +74,9 @@ export function LoginPage() {
   }
 
   return (
-    <div className="grid min-h-screen bg-[#F3F1EC] text-[#1F1E1C] lg:grid-cols-2">
+    <div className="grid min-h-[100dvh] bg-[#F3F1EC] text-[#1F1E1C] lg:grid-cols-2">
       {/* Sign-in panel */}
-      <div className="flex min-h-screen flex-col px-6 py-8 sm:px-12 lg:px-16">
+      <div className="flex min-h-[100dvh] flex-col px-5 py-6 sm:px-12 sm:py-8 lg:px-16">
         <Link
           href={homeHref}
           className="mono inline-flex w-fit items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-[#6B6F76] transition-colors hover:text-[#3A4FD1]"
@@ -92,7 +92,7 @@ export function LoginPage() {
           </div>
 
           <h1
-            className="font-display animate-hero-rise mt-10 text-4xl leading-[1.08] font-medium tracking-[-0.035em] sm:text-5xl"
+            className="font-display animate-hero-rise mt-8 text-3xl leading-[1.08] font-medium tracking-[-0.035em] sm:mt-10 sm:text-5xl"
             style={{ animationDelay: '80ms' }}
           >
             Welcome to Fuse.

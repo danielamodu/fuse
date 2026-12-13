@@ -598,7 +598,7 @@ export function LandingPage() {
 
       {/* FULL-SCREEN HERO BAND */}
       <section className="relative border-b border-[#DAD6CD]">
-        <div className="rail-frame relative flex min-h-[calc(100svh-3.5rem)] flex-col justify-between overflow-hidden bg-[#F3F1EC] px-5 py-14 sm:px-12 sm:py-20 lg:px-16 lg:py-24">
+        <div className="rail-frame relative flex min-h-[calc(100svh-3.5rem)] flex-col justify-between overflow-hidden bg-[#F3F1EC] px-4 py-10 sm:px-12 sm:py-20 lg:px-16 lg:py-24">
           {/* Full-bleed Halftone Temple Hero Artwork */}
           <img
             src="/art/hero-parthenon.webp"
@@ -619,7 +619,7 @@ export function LandingPage() {
 
           {/* Vertically Centered Hero Copy */}
           <div className="relative z-10 my-auto max-w-2xl text-left">
-            <h1 className="font-display text-[2.35rem] leading-[1.08] font-medium tracking-[-0.035em] text-[#1F1E1C] sm:text-5xl lg:text-[4rem]">
+            <h1 className="font-display text-[2.05rem] leading-[1.08] font-medium tracking-[-0.035em] text-[#1F1E1C] sm:text-5xl lg:text-[4rem]">
               Spending limits &amp; a kill switch{' '}
               <span className="animate-slab-wipe mt-2 inline-block bg-[#3A4FD1] px-3 py-0.5 text-white sm:px-4 sm:py-1">
                 for any AI agent.
@@ -687,7 +687,7 @@ export function LandingPage() {
         <div className="rail-frame bg-[#F3F1EC] pt-10 sm:pt-14">
           <PixelHorizonArt />
         </div>
-        <div className="rail-frame blueprint-grid px-5 py-24 sm:px-12 sm:py-32 lg:px-16">
+        <div className="rail-frame blueprint-grid px-4 py-14 sm:px-12 sm:py-28 lg:px-16">
           <Reveal>
             <div className="mx-auto max-w-4xl">
               <div className="corner-ticks border border-[#1F1E1C] bg-[#FFFFFF]">

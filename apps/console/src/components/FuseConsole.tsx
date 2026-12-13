@@ -1258,7 +1258,7 @@ export function FuseConsole() {
         <div
           role="status"
           aria-live="polite"
-          className={`fixed top-4 right-4 z-50 w-full max-w-sm border p-4 shadow-[4px_4px_0px_#1F1E1C] ${
+          className={`fixed top-4 right-4 left-4 z-50 border p-4 shadow-[4px_4px_0px_#1F1E1C] sm:left-auto sm:w-full sm:max-w-sm ${
             toast.tone === 'success'
               ? 'border-[#6E8A6A] bg-[#EAF2E8] text-[#1F1E1C]'
               : 'border-[#3A4FD1] bg-[#E4EBFE] text-[#1F1E1C]'
@@ -1493,7 +1493,10 @@ export function FuseConsole() {
       </aside>
 
       {/* MOBILE BOTTOM NAVIGATION BAR */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-between border-t border-[#1F1E1C] bg-[#FFFFFF] p-1 md:hidden">
+      <nav
+        aria-label="Mobile navigation"
+        className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-between border-t border-[#1F1E1C] bg-[#FFFFFF]/95 px-1 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom))] backdrop-blur-sm md:hidden"
+      >
         {navItems.map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;
@@ -1502,14 +1505,14 @@ export function FuseConsole() {
               key={item.id}
               type="button"
               onClick={() => setActiveTab(item.id)}
-              className={`relative flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] font-medium ${
+              className={`relative flex min-w-0 flex-1 flex-col items-center gap-0.5 px-1 py-2 text-[10px] font-medium ${
                 active ? 'bg-[#3A4FD1] text-white' : 'text-[#6B6F76]'
               }`}
             >
-              <Icon className="h-4 w-4" />
-              <span className="truncate">{item.label.split(' ')[0]}</span>
+              <Icon className="h-4 w-4 shrink-0" />
+              <span className="max-w-full truncate">{item.label.split(' ')[0]}</span>
               {item.badge && item.badge > 0 ? (
-                <span className="mono absolute top-1 right-2 h-2 w-2 bg-[#E0A23A]" />
+                <span className="mono absolute top-1 right-1.5 h-2 w-2 bg-[#E0A23A]" />
               ) : null}
             </button>
           );
@@ -1517,7 +1520,7 @@ export function FuseConsole() {
         <button
           type="button"
           onClick={handleSignOut}
-          className="flex flex-col items-center gap-0.5 px-3 py-2 text-[10px] font-medium text-[#C23B3B]"
+          className="flex shrink-0 flex-col items-center gap-0.5 px-2 py-2 text-[10px] font-medium text-[#C23B3B]"
         >
           <LogOut className="h-4 w-4" />
           <span>Exit</span>
@@ -1527,10 +1530,10 @@ export function FuseConsole() {
       {/* EDGE-TO-EDGE MAIN WORKSPACE */}
       <div className="relative z-10 flex min-w-0 flex-1 flex-col lg:h-screen lg:overflow-hidden">
         {/* Top Bar */}
-        <header className="flex h-14 shrink-0 items-center justify-between border-b border-[#DAD6CD] bg-[#F3F1EC]/85 px-5 backdrop-blur-sm sm:px-8">
-          <div className="flex items-center gap-3">
-            <img src="/logo.png" alt="Fuse" className="h-6 w-6 object-cover md:hidden" />
-            <h1 className="font-display text-sm font-semibold tracking-[-0.01em] sm:text-base">
+        <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-[#DAD6CD] bg-[#F3F1EC]/85 px-4 backdrop-blur-sm sm:px-8">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <img src="/logo.png" alt="Fuse" className="h-6 w-6 shrink-0 object-cover md:hidden" />
+            <h1 className="font-display truncate text-sm font-semibold tracking-[-0.01em] sm:text-base">
               {navItems.find((i) => i.id === activeTab)?.label}
             </h1>
             {state && (
@@ -1541,7 +1544,7 @@ export function FuseConsole() {
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {sandboxInfo?.contractAddress && (
               <a
                 href={sandboxInfo.contractAddress.explorerUrl ?? 'https://ccdexplorer.io/testnet/contract/13230/0'}
@@ -1557,15 +1560,58 @@ export function FuseConsole() {
             <button
               type="button"
               onClick={() => setActiveTab('create')}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#3A4FD1] px-3.5 text-xs font-medium text-white transition-colors hover:bg-[#3245AC]"
+              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#3A4FD1] px-3 text-xs font-medium text-white transition-colors hover:bg-[#3245AC] sm:px-3.5"
             >
               <Plus className="h-3.5 w-3.5" />
-              New Guard
+              <span>New Guard</span>
             </button>
           </div>
         </header>
 
-        <div className="flex min-h-0 flex-1 flex-col p-4 sm:p-5 lg:overflow-hidden lg:p-6">
+        {/* Mobile Guard Switcher & Wallet Bar */}
+        <div className="flex items-center justify-between gap-2 border-b border-[#DAD6CD] bg-[#FBF6ED] px-4 py-2 md:hidden">
+          {fuses.length > 0 ? (
+            <select
+              aria-label="Switch active guard"
+              value={selectedFuseId ?? ''}
+              onChange={(e) => {
+                setSelectedFuseId(e.target.value);
+                if (activeTab === 'create') setActiveTab('overview');
+              }}
+              className="mono h-8 min-w-0 flex-1 border border-[#1F1E1C] bg-white px-2 text-[11px] font-semibold text-[#1F1E1C] outline-none"
+            >
+              {fuses.map((f) => {
+                const label =
+                  (f.linkedClients ?? []).length > 0
+                    ? (f.linkedClients ?? []).map((c) => c.label).join(', ')
+                    : f.agentTokenAddress;
+                return (
+                  <option key={f.fuseId} value={f.fuseId}>
+                    {label} ({shortenHash(f.fuseId, 5, 4)}) · {f.status}
+                  </option>
+                );
+              })}
+            </select>
+          ) : (
+            <span className="mono text-[11px] text-[#6B6F76]">No guards yet</span>
+          )}
+          <button
+            type="button"
+            onClick={handleConnectWallet}
+            className={`mono inline-flex h-8 shrink-0 items-center gap-1.5 border px-2.5 text-[10px] font-semibold ${
+              sessionMode === 'wallet' && walletAccount
+                ? 'border-[#6E8A6A] bg-[#DEF2DB] text-[#2E402C]'
+                : 'border-[#DAD6CD] bg-white text-[#1F1E1C]'
+            }`}
+          >
+            <Wallet className="h-3 w-3 shrink-0" />
+            {sessionMode === 'wallet' && walletAccount
+              ? shortenHash(walletAccount, 4, 4)
+              : 'Wallet'}
+          </button>
+        </div>
+
+        <div className="flex min-h-0 flex-1 flex-col p-3.5 pb-24 sm:p-5 sm:pb-24 md:pb-5 lg:overflow-hidden lg:p-6">
           {!isOnline && (
             <div
               role="status"
@@ -1639,7 +1685,7 @@ export function FuseConsole() {
                           aria-label="Choose guard to link"
                           value={selectedFuseId}
                           onChange={(e) => setSelectedFuseId(e.target.value)}
-                          className="mono h-8 max-w-[230px] border border-[#1F1E1C] bg-white px-2.5 text-[11px] font-semibold text-[#1F1E1C] outline-none"
+                          className="mono h-8 w-full border border-[#1F1E1C] bg-white px-2.5 text-[11px] font-semibold text-[#1F1E1C] outline-none sm:w-auto sm:max-w-[230px]"
                         >
                           {fuses.map((f) => {
                             const name =

@@ -46,14 +46,14 @@ export function ChangelogPage() {
       <main>
         {/* Header */}
         <section className="blueprint-grid border-b border-[#DAD6CD] bg-[#FBF6ED]">
-          <div className="rail-frame px-5 py-14 sm:px-10 sm:py-20">
+          <div className="rail-frame px-4 py-10 sm:px-10 sm:py-20">
             <div className="grid items-end gap-10 lg:grid-cols-12">
               <div className="lg:col-span-8">
                 <div className="mono inline-flex items-center gap-2 border border-[#DAD6CD] bg-white px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[#3A4FD1]">
                   <span className="h-1.5 w-1.5 bg-[#3A4FD1]" />
                   Changelog
                 </div>
-                <h1 className="font-display mt-5 max-w-3xl text-[2.65rem] font-semibold leading-[1.02] tracking-[-0.035em] sm:text-6xl">
+                <h1 className="font-display mt-5 max-w-3xl text-3xl font-semibold leading-[1.04] tracking-[-0.035em] sm:text-5xl lg:text-6xl">
                   Every guardrail, ship by ship.
                 </h1>
                 <p className="mt-5 max-w-xl text-base leading-relaxed text-[#54524E]">
@@ -104,7 +104,7 @@ export function ChangelogPage() {
         <section className="rail-frame border-b border-[#DAD6CD] px-5 sm:px-10">
           <div className="sticky top-14 z-30 -mx-5 border-b border-[#DAD6CD] bg-[#F3F1EC]/95 px-5 py-3 backdrop-blur-sm sm:-mx-10 sm:px-10">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter changelog entries">
+              <div className="snap-strip flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0" role="group" aria-label="Filter changelog entries">
                 {(['All', ...CHANGELOG_CATEGORIES] as Filter[]).map((category) => {
                   const active = filter === category;
                   return (
@@ -113,7 +113,7 @@ export function ChangelogPage() {
                       type="button"
                       onClick={() => setFilter(category)}
                       aria-pressed={active}
-                      className={`mono inline-flex items-center gap-1.5 border px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider transition-colors ${
+                      className={`mono inline-flex shrink-0 items-center gap-1.5 border px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider transition-colors ${
                         active
                           ? 'border-[#1F1E1C] bg-[#1F1E1C] text-white'
                           : 'border-[#DAD6CD] bg-white text-[#54524E] hover:border-[#1F1E1C] hover:text-[#1F1E1C]'

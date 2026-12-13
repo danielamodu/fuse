@@ -278,3 +278,8 @@
   - **What to do:** Replace the repetitive 251-line README with a crisp, scannable, Concordium-first layout (~115 lines) preserving every verified Concordium Testnet proof link, accurate `48 passing` + `0.2.1` badges, and the new `0.2.1` CLI flows.
   - **Done when:** `README.md` leads clearly with Concordium, removes duplicate sections and dense table paragraphs, and matches verified test/npm/contract facts.
   - **Verification:** Inspect `README.md`, confirm referenced paths exist, commit, and push to `origin/main`.
+
+- [x] **M8-T3: Optimize all `apps/console` pages for mobile & multi-viewport viewing (`apps/console`)**
+  - **What to do:** Audit and fix mobile/tablet responsiveness across `globals.css`, `SiteNav`, `SiteFooter`, `LandingPage`, `LoginPage`, `FuseConsole`, `VerifyPage`, `DocsPage`, `Changelog`, and legal pages — eliminating horizontal overflow, fixing mobile bottom-nav clearance and toast widths, making tables/code blocks scroll cleanly inside their containers, and ensuring comfortable touch targets & fluid typography from `360px` to ultrawide.
+  - **Done when:** All pages build cleanly with zero TypeScript errors, zero unintended horizontal overflow patterns, and mobile-safe layout/spacing across every route.
+  - **Verification:** `npx --yes pnpm@latest --filter @fuse/console typecheck && npx --yes pnpm@latest --filter @fuse/console build` exits `0`, deployed to EC2, and verified live on `https://app.fuse.rent`.

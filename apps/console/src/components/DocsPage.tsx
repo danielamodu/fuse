@@ -856,7 +856,7 @@ await fuse.executeTask({
             className="fixed inset-0 bg-[#1F1E1C]/40"
             onClick={() => setMobileNavOpen(false)}
           />
-          <aside className="relative z-10 flex h-full w-72 flex-col border-r border-[#DAD6CD] bg-white">
+          <aside className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r border-[#DAD6CD] bg-white">
             <div className="flex h-14 items-center justify-between border-b border-[#DAD6CD] px-4">
               <div className="flex items-center gap-2">
                 <img src="/logo.png" alt="Fuse" className="h-6 w-6 object-cover" />
@@ -865,14 +865,29 @@ await fuse.executeTask({
               <button
                 type="button"
                 onClick={() => setMobileNavOpen(false)}
-                className="flex h-8 w-8 items-center justify-center border border-[#DAD6CD]"
+                aria-label="Close docs menu"
+                className="flex h-9 w-9 items-center justify-center border border-[#DAD6CD]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="flex-1 space-y-4 overflow-y-auto p-3">
+            <div className="shrink-0 border-b border-[#DAD6CD] p-3">
+              <div className="relative">
+                <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#6B6F76]" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Filter docs..."
+                  aria-label="Filter documentation sections"
+                  className="mono h-9 w-full border border-[#DAD6CD] bg-[#FBF6ED] pr-3 pl-8 text-xs outline-none focus:border-[#3A4FD1]"
+                />
+              </div>
+            </div>
+            <div className="scroll-contain flex-1 space-y-4 overflow-y-auto p-3">
               {GROUP_ORDER.map((groupName) => {
-                const items = DOC_PAGES.filter((p) => p.group === groupName);
+                const items = visiblePages.filter((p) => p.group === groupName);
+                if (items.length === 0) return null;
                 return (
                   <div key={groupName}>
                     <div className="mono px-2 text-[10px] font-bold uppercase tracking-widest text-[#6B6F76]">

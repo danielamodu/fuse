@@ -305,7 +305,7 @@ export function VerifyPage() {
         {/* Main Verification Grid */}
         <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Panel 1: On-Chain Circuit Breaker State */}
-          <section className="border border-[#1F1E1C] bg-[#FFFFFF] p-6 shadow-[4px_4px_0px_#3A4FD1] lg:col-span-6">
+          <section className="border border-[#1F1E1C] bg-[#FFFFFF] p-4 shadow-[4px_4px_0px_#3A4FD1] sm:p-6 lg:col-span-6">
             <div className="flex items-center justify-between gap-3 border-b border-[#DAD6CD] pb-3.5">
               <div>
                 <div className="mono text-[10px] font-bold uppercase tracking-widest text-[#3A4FD1]">
@@ -350,7 +350,7 @@ export function VerifyPage() {
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F3F1EC] pb-2">
                   <dt className="mono text-[#6B6F76]">Policy SHA-256</dt>
-                  <dd className="mono flex items-center gap-2 font-semibold">
+                  <dd className="mono flex flex-wrap items-center gap-2 font-semibold">
                     {shortHex(data.onChainState.policyHash, 10, 8)}
                     {data.guard && (
                       <span
@@ -367,7 +367,7 @@ export function VerifyPage() {
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F3F1EC] pb-2">
                   <dt className="mono text-[#6B6F76]">Anchored Audit Root</dt>
-                  <dd className="mono flex items-center gap-2 font-semibold">
+                  <dd className="mono flex flex-wrap items-center gap-2 font-semibold">
                     {data.onChainState.latestAuditRoot === zeroHash
                       ? 'Not yet anchored (genesis)'
                       : shortHex(data.onChainState.latestAuditRoot, 10, 8)}
@@ -409,7 +409,7 @@ export function VerifyPage() {
           </section>
 
           {/* Panel 2: Live CIS-8004 Counterparty Firewall Check */}
-          <section className="border border-[#DAD6CD] bg-[#FFFFFF] p-6 lg:col-span-6">
+          <section className="border border-[#DAD6CD] bg-[#FFFFFF] p-4 sm:p-6 lg:col-span-6">
             <div className="border-b border-[#DAD6CD] pb-3.5">
               <div className="mono text-[10px] font-bold uppercase tracking-widest text-[#3A4FD1]">
                 02 · CIS-8004 Counterparty Firewall (Live MCP)
@@ -493,7 +493,7 @@ export function VerifyPage() {
           </section>
 
           {/* Panel 3: Tamper-Evident Audit Chain & Incident Export */}
-          <section className="border border-[#DAD6CD] bg-[#FFFFFF] p-6 lg:col-span-12">
+          <section className="border border-[#DAD6CD] bg-[#FFFFFF] p-4 sm:p-6 lg:col-span-12">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DAD6CD] pb-3.5">
               <div>
                 <div className="mono text-[10px] font-bold uppercase tracking-widest text-[#3A4FD1]">
@@ -552,7 +552,7 @@ export function VerifyPage() {
                         </p>
                       )}
                     </div>
-                    <div className="mono text-right text-[11px] text-[#6B6F76]">
+                    <div className="mono text-left text-[11px] text-[#6B6F76] sm:text-right">
                       <div>Hash: {shortHex(evt.eventHash, 8, 6)}</div>
                       <div>{new Date(evt.payload.timestamp).toLocaleString()}</div>
                     </div>
