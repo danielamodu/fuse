@@ -28,6 +28,29 @@ export const CHANGELOG_CATEGORIES: ChangelogCategory[] = [
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    slug: 'multi-agent-keys-and-one-key-signin',
+    date: '2026-12-13',
+    category: 'Product',
+    surface: 'CLI 0.2.1 · Console',
+    title: 'Per-client guard keys, pairing picker, and 1-key sign-in',
+    summary:
+      'Linking a second AI tool (like OpenCode alongside Antigravity) now issues its own key instead of breaking existing clients, lets you pick which guard to share or create a dedicated one, and restores 1-key `fuse_sk_...` sign-in without Guard ID confusion.',
+    bullets: [
+      'Each linked AI client gets its own `keyHash` on the guard — approving OpenCode on a shared guard never invalidates Antigravity.',
+      'The pairing banner now includes an explicit guard selector (`Link <Client> Here` vs `+ New Guard for <Client>`), and the sidebar labels guards by linked client name first.',
+      'Headless and API-key users can run `npx fuse-agent install --api-key fuse_sk_...` (or pick Paste API key interactively); `/api/fuses/resolve-key` resolves the guard automatically and flags 64-char hex Guard IDs immediately.',
+      '`fuse-agent install` never silently copies an already-linked client’s guard onto a newly selected client.',
+    ],
+    code: {
+      label: 'Browser pairing or 1-key headless link',
+      body: 'npx fuse-agent install\n# or\nnpx fuse-agent install opencode --api-key fuse_sk_...',
+    },
+    links: [
+      { label: 'Open Console', href: '/console' },
+      { label: 'fuse-agent on npm', href: 'https://www.npmjs.com/package/fuse-agent', external: true },
+    ],
+  },
+  {
     slug: 'pairing-only-signin',
     date: '2026-12-09',
     category: 'Security',
