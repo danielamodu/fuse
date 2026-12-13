@@ -180,7 +180,7 @@
   - **Done when:** Fresh clone with zero `.env` secrets passes `cargo test && pnpm build && pnpm test`, and every claim matches verified outputs.
   - **Verification:** Clean build & offline test suite pass; all links in `README.md` resolve.
 
-- [ ] **M6-T3: Record <=3-minute Demo Video & Submit Checkpoint 2 on Encode Club**
+- [x] **M6-T3: Record <=3-minute Demo Video & Submit Checkpoint 2 on Encode Club**
   - **What to do:** Record a tight <=3-min video showing: (1) 10s problem, (2) agent wrapped with `fuse` hitting indirect prompt injection -> Counterparty Firewall trips & anchors on-chain `trip_fuse`, (3) legitimate verified CIS-8004 call -> gasless x402 sponsored settlement -> live `ccdexplorer.io` tx, (4) 1-click **On-Chain Kill Switch** (`kill_fuse`) immediately freezing wrapped MCP tools + EU AI Act Art. 12 export. Submit all 8 Checkpoint 2 fields on Encode Club before **Wed Dec 9, 2026 @ 23:59 UTC**.
   - **Done when:** Encode Club submission confirmation is visible with public GitHub repo, video, live URL, slides, and `ccdexplorer.io` links.
   - **Verification:** Incognito verification of all submitted public URLs + Encode portal receipt.
