@@ -1147,7 +1147,7 @@ export function FuseConsole() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           fuseId: selectedFuseId,
-          ...(currentApiKey ? { apiKey: currentApiKey } : {}),
+          ...(sessionMode !== 'wallet' && currentApiKey ? { apiKey: currentApiKey } : {}),
         }),
       });
       if (!res.ok) {
@@ -1411,13 +1411,15 @@ export function FuseConsole() {
                         <span className="flex min-w-0 flex-col gap-0.5 truncate">
                           <span className="flex items-center gap-2 truncate">
                             <span className={`h-2 w-2 shrink-0 ${dot}`} />
-                            <span className="mono truncate text-[11px]">{f.agentTokenAddress}</span>
-                          </span>
-                          {(f.linkedClients ?? []).length > 0 && (
-                            <span className="mono truncate pl-4 text-[10px] font-medium text-[#2E402C]">
-                              Linked: {(f.linkedClients ?? []).map((c) => c.label).join(', ')}
+                            <span className="mono truncate text-[11px] font-semibold">
+                              {(f.linkedClients ?? []).length > 0
+                                ? (f.linkedClients ?? []).map((c) => c.label).join(', ')
+                                : f.agentTokenAddress}
                             </span>
-                          )}
+                          </span>
+                          <span className="mono truncate pl-4 text-[10px] text-[#6B6F76]">
+                            {f.agentTokenAddress} · {shortenHash(f.fuseId, 6, 4)}
+                          </span>
                         </span>
                         <span className="mono shrink-0 text-[9px] uppercase text-[#6B6F76]">{f.status}</span>
                       </button>
@@ -1615,12 +1617,12 @@ export function FuseConsole() {
                 <p className="mt-0.5 text-[#3F3E3B]">
                   {pairStatus === 'approved'
                     ? `Linked ${pairTargets.length > 0 ? pairTargets.join(', ') : 'your local AI client'}. Your open Console tabs are synced — you can close this tab and restart your AI client.`
-                    : selectedFuseId
-                      ? `Click Approve & Link to connect guard ${shortenHash(selectedFuseId)} to ${pairTargets.length > 0 ? pairTargets.join(', ') : 'your local AI client'} (or create a fresh guard).`
+                    : fuses.length > 0
+                      ? `Share an existing guard (issues its own key without breaking other agents) or create a dedicated guard for ${pairTargets.length > 0 ? pairTargets.join(', ') : 'this AI client'}.`
                       : 'Create a guard below to link your AI client automatically.'}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {pairStatus === 'approved' ? (
                   <button
                     type="button"
@@ -1631,17 +1633,37 @@ export function FuseConsole() {
                   </button>
                 ) : (
                   <>
-                    {selectedFuseId && (
-                      <button
-                        type="button"
-                        disabled={pairStatus === 'approving'}
-                        onClick={handleApprovePairing}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-[#3A4FD1] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#3245AC] disabled:opacity-60"
-                      >
-                        {pairStatus === 'approving'
-                          ? 'Linking...'
-                          : `Approve & Link${pairTargets.length === 1 ? ` ${pairTargets[0]}` : ''}`}
-                      </button>
+                    {fuses.length > 0 && selectedFuseId && (
+                      <>
+                        <select
+                          aria-label="Choose guard to link"
+                          value={selectedFuseId}
+                          onChange={(e) => setSelectedFuseId(e.target.value)}
+                          className="mono h-8 max-w-[230px] border border-[#1F1E1C] bg-white px-2.5 text-[11px] font-semibold text-[#1F1E1C] outline-none"
+                        >
+                          {fuses.map((f) => {
+                            const name =
+                              (f.linkedClients ?? []).length > 0
+                                ? (f.linkedClients ?? []).map((c) => c.label).join(', ')
+                                : f.agentTokenAddress;
+                            return (
+                              <option key={f.fuseId} value={f.fuseId}>
+                                {name} ({shortenHash(f.fuseId, 6, 4)}) · {f.status}
+                              </option>
+                            );
+                          })}
+                        </select>
+                        <button
+                          type="button"
+                          disabled={pairStatus === 'approving'}
+                          onClick={handleApprovePairing}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-[#3A4FD1] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#3245AC] disabled:opacity-60"
+                        >
+                          {pairStatus === 'approving'
+                            ? 'Linking...'
+                            : `Link ${pairTargets.length === 1 ? pairTargets[0] : 'Client'} Here`}
+                        </button>
+                      </>
                     )}
                     <button
                       type="button"
@@ -1652,7 +1674,9 @@ export function FuseConsole() {
                           : 'bg-[#1F1E1C] text-white hover:bg-[#3A4FD1]'
                       }`}
                     >
-                      {selectedFuseId ? '+ New Guard' : 'Create Guard'}
+                      {selectedFuseId
+                        ? `+ New Guard${pairTargets.length === 1 ? ` for ${pairTargets[0]}` : ''}`
+                        : 'Create Guard'}
                     </button>
                   </>
                 )}

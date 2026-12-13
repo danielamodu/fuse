@@ -154,6 +154,7 @@ export interface LinkedClientRecord {
   label: string;
   linkedAt: string;
   mode: 'cli' | 'remote-mcp';
+  keyHash?: string;
 }
 
 export interface FuseRuntimeState {

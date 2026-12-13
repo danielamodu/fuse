@@ -205,7 +205,11 @@ export function createFuseProxyApp(
         txCount: f.txCount,
         latestAuditRoot: f.latestAuditRoot,
         onChainTxHash: f.onChainTxHash,
-        linkedClients: f.linkedClients ?? [],
+        linkedClients: (f.linkedClients ?? []).map(({ label, linkedAt, mode }) => ({
+          label,
+          linkedAt,
+          mode,
+        })),
         updatedAt: f.updatedAt,
       })),
     });
@@ -223,6 +227,11 @@ export function createFuseProxyApp(
       state: {
         ...state,
         apiKeyHash: undefined,
+        linkedClients: (state.linkedClients ?? []).map(({ label, linkedAt, mode }) => ({
+          label,
+          linkedAt,
+          mode,
+        })),
       },
       events,
       chainVerification,

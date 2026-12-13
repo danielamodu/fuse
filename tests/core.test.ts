@@ -457,4 +457,22 @@ describe('M2-T1: Core crypto, policy, and atomic state store', () => {
     const afterReset = (await store.getFuse(state.fuseId))!.linkedClients ?? [];
     expect(afterReset.map((c) => c.label)).toEqual(['Antigravity', 'OpenCode', 'Claude Desktop']);
   });
+
+  it('MemoryFuseStore issues independent per-client keys and resolves guards by API key', async () => {
+    const store = new MemoryFuseStore();
+    const policy = makeTestPolicy();
+    const { state, apiKey: primaryKey } = await store.createFuse(policy);
+
+    const { apiKey: antigravityKey } = await store.issueClientApiKey(state.fuseId, ['Antigravity'], 'cli');
+    const { apiKey: opencodeKey } = await store.issueClientApiKey(state.fuseId, ['OpenCode'], 'cli');
+
+    expect(antigravityKey).not.toBe(opencodeKey);
+    expect(await store.authenticateApiKey(state.fuseId, primaryKey)).toBe(true);
+    expect(await store.authenticateApiKey(state.fuseId, antigravityKey)).toBe(true);
+    expect(await store.authenticateApiKey(state.fuseId, opencodeKey)).toBe(true);
+
+    const resolved = await store.findFuseByApiKey(opencodeKey);
+    expect(resolved?.fuseId).toBe(state.fuseId);
+    expect(await store.findFuseByApiKey('fuse_sk_nonexistent')).toBeUndefined();
+  });
 });

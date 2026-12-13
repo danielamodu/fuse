@@ -260,3 +260,16 @@
   - **What to do:** Hydrate `walletAccount` and `sessionMode: 'wallet'` immediately from `readSession()` on mount, silently reconnect `walletProvider` without popping a ZK proof or reverting to `Sandbox Mode` on reload, and replace the `"Sandbox Mode"` sidebar footer button with `"Connect Wallet"`.
   - **Done when:** Reloading `/console` after wallet login preserves the connected wallet address in the sidebar footer instead of reverting to `"Sandbox Mode"`, including wallets connected from inside the console (session is persisted via `writeSession`).
   - **Verification:** `pnpm --filter @fuse/console typecheck && pnpm --filter @fuse/console build` exits `0`, deployed to EC2, and verified live on `https://app.fuse.rent`.
+
+---
+
+## Milestone 8: Multi-Agent Guard Isolation & 1-Key CLI Sign-In
+
+- [x] **M8-T1: Per-client API keys, explicit guard picker on pairing, and 1-key (`fuse_sk_...`) CLI sign-in (`packages/fuse`, `apps/console`)**
+  - **What to do:**
+    1. Add `keyHash?: string` on `LinkedClientRecord` plus `issueClientApiKey()` and `findFuseByApiKey()` on `FuseStateStore` / `MemoryFuseStore` so sharing a guard across multiple AI clients issues per-client keys without invalidating already-linked clients, and `authenticateApiKey()` accepts both primary `apiKeyHash` and per-client `keyHash`.
+    2. Update `POST /api/pair/[code]/approve` to issue per-client keys via `issueClientApiKey` (preserving existing linked clients), and add `POST /api/fuses/resolve-key` to resolve `{ apiKey }` (`fuse_sk_...`) to `{ fuseId, status, linkedClients }`.
+    3. Update `FuseConsole.tsx` pairing banner with an explicit guard selector (`Share existing guard` vs `+ New Guard for <client>`) and display linked client names clearly in the sidebar `Your Guards` list.
+    4. Update `packages/fuse/src/cli/bin.ts` so `fuse-agent install` offers both **Browser pairing** and **Paste API key (`fuse_sk_...`)** (plus `--api-key fuse_sk_...`), strictly rejects 64-char hex Guard IDs with a clear hint, never silently copies another client's guard onto a newly selected client, and makes `status` list all linked clients when multiple clients are configured.
+  - **Done when:** Unit & CLI tests pass for per-client keys, `/api/fuses/resolve-key`, prefix validation, and multi-client separation; `fuse-agent` & `@fuse/console` build cleanly.
+  - **Verification:** `npx pnpm@latest --filter fuse-agent build && npx pnpm@latest --filter fuse-agent typecheck && npx pnpm@latest test && npx pnpm@latest --filter @fuse/console typecheck && npx pnpm@latest --filter @fuse/console build` exits `0`.

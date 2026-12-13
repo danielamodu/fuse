@@ -31,6 +31,9 @@ export async function POST(
   }
 
   const runtime = await getFuseRuntime();
+  const info = getPairingPublicInfo(code);
+  const targets = info.targets ?? [];
+  let updatedState = await runtime.store.getFuse(fuseId);
 
   if (apiKey) {
     const validKey = await runtime.store.authenticateApiKey(fuseId, apiKey);
@@ -40,9 +43,11 @@ export async function POST(
         { status: 401 },
       );
     }
+    if (targets.length > 0) {
+      updatedState = await runtime.store.recordLinkedClients(fuseId, targets, 'cli');
+    }
   } else {
-    const guard = await runtime.store.getFuse(fuseId);
-    if (!guard) {
+    if (!updatedState) {
       return NextResponse.json({ error: 'Guard not found' }, { status: 404 });
     }
     const cookieToken = req.cookies.get('fuse_session')?.value;
@@ -50,17 +55,18 @@ export async function POST(
     if (
       !session ||
       session.mode !== 'wallet' ||
-      session.accountAddress !== guard.signedPolicy.payload.principalAccount
+      session.accountAddress !== updatedState.signedPolicy.payload.principalAccount
     ) {
       return NextResponse.json(
         { error: 'Connect your Concordium Wallet (or paste the guard API key) to link this guard.' },
         { status: 401 },
       );
     }
-    apiKey = await runtime.store.rotateApiKey(fuseId);
+    const issued = await runtime.store.issueClientApiKey(fuseId, targets, 'cli');
+    apiKey = issued.apiKey;
+    updatedState = issued.state;
   }
 
-  const info = getPairingPublicInfo(code);
   const origin = resolvePublicOrigin(req);
   const approved = approvePairing(code, {
     fuseId,
@@ -75,17 +81,15 @@ export async function POST(
     );
   }
 
-  const targets = info.targets ?? [];
-  const updatedState =
-    targets.length > 0
-      ? await runtime.store.recordLinkedClients(fuseId, targets, 'cli')
-      : await runtime.store.getFuse(fuseId);
-
   return NextResponse.json({
     ok: true,
     pairCode: code.toUpperCase(),
     fuseId,
     apiKey,
-    linkedClients: updatedState?.linkedClients ?? [],
+    linkedClients: (updatedState?.linkedClients ?? []).map(({ label, linkedAt, mode }) => ({
+      label,
+      linkedAt,
+      mode,
+    })),
   });
 }

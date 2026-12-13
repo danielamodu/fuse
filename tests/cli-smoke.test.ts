@@ -15,15 +15,24 @@ const execFileAsync = promisify(execFile);
 const CLI_BIN = resolve('packages/fuse/dist/cli.js');
 
 describe('M3-T3: fuse CLI smoke tests', () => {
-  it('rejects removed manual credential flags and points at pairing', async () => {
+  it('rejects --fuse and distinguishes Guard IDs from fuse_sk_ API keys', async () => {
     try {
-      await execFileAsync('node', [CLI_BIN, 'fetch', 'https://example.com', '--api-key', 'fuse_sk_demo']);
-      throw new Error('expected the CLI to reject --api-key');
+      await execFileAsync('node', [CLI_BIN, 'install', '--fuse', 'a'.repeat(64)]);
+      throw new Error('expected the CLI to reject --fuse');
     } catch (err) {
       const failure = err as { code?: number; stderr?: string };
       expect(failure.code).toBe(1);
-      expect(String(failure.stderr)).toContain('Manual credentials were removed');
-      expect(String(failure.stderr)).toContain('fuse-agent install');
+      expect(String(failure.stderr)).toContain('no longer need --fuse');
+    }
+
+    try {
+      await execFileAsync('node', [CLI_BIN, 'install', '--api-key', 'a'.repeat(64)]);
+      throw new Error('expected the CLI to reject a 64-char hex Guard ID passed to --api-key');
+    } catch (err) {
+      const failure = err as { code?: number; stderr?: string };
+      expect(failure.code).toBe(1);
+      expect(String(failure.stderr)).toContain('looks like a Guard ID');
+      expect(String(failure.stderr)).toContain('fuse_sk_');
     }
   });
 

@@ -64,7 +64,13 @@ export interface FuseStateStore {
   getFuse(fuseId: string): Promise<FuseRuntimeState | undefined>;
   listFuses(): Promise<FuseRuntimeState[]>;
   authenticateApiKey(fuseId: string, bearerApiKey: string): Promise<boolean>;
+  findFuseByApiKey(bearerApiKey: string): Promise<FuseRuntimeState | undefined>;
   rotateApiKey(fuseId: string): Promise<string>;
+  issueClientApiKey(
+    fuseId: string,
+    targets: string[],
+    mode?: 'cli' | 'remote-mcp',
+  ): Promise<{ apiKey: string; state: FuseRuntimeState }>;
   recordLinkedClients(
     fuseId: string,
     targets: string[],
@@ -212,7 +218,31 @@ export class MemoryFuseStore implements FuseStateStore {
     return this.mutex.runExclusive(async () => {
       const rec = this.db.fuses[fuseId];
       if (!rec) return false;
-      return timingSafeEqualHex(hashApiKey(bearerApiKey), rec.apiKeyHash);
+      const candidateHash = hashApiKey(bearerApiKey);
+      if (timingSafeEqualHex(candidateHash, rec.apiKeyHash)) return true;
+      for (const client of rec.linkedClients ?? []) {
+        if (client.keyHash && timingSafeEqualHex(candidateHash, client.keyHash)) {
+          return true;
+        }
+      }
+      return false;
+    });
+  }
+
+  async findFuseByApiKey(bearerApiKey: string): Promise<FuseRuntimeState | undefined> {
+    return this.mutex.runExclusive(async () => {
+      const candidateHash = hashApiKey(bearerApiKey);
+      for (const rec of Object.values(this.db.fuses)) {
+        if (timingSafeEqualHex(candidateHash, rec.apiKeyHash)) {
+          return this.clone(rec);
+        }
+        for (const client of rec.linkedClients ?? []) {
+          if (client.keyHash && timingSafeEqualHex(candidateHash, client.keyHash)) {
+            return this.clone(rec);
+          }
+        }
+      }
+      return undefined;
     });
   }
 
@@ -528,6 +558,30 @@ export class MemoryFuseStore implements FuseStateStore {
     });
   }
 
+  async issueClientApiKey(
+    fuseId: string,
+    targets: string[],
+    mode: 'cli' | 'remote-mcp' = 'cli',
+  ): Promise<{ apiKey: string; state: FuseRuntimeState }> {
+    return this.mutex.runExclusive(async () => {
+      const rec = this.db.fuses[fuseId];
+      if (!rec) throw new Error(`Fuse ${fuseId} not found`);
+      const nextKey = generateFuseApiKey();
+      const nextHash = hashApiKey(nextKey);
+      const now = new Date().toISOString();
+      const map = new Map((rec.linkedClients ?? []).map((c) => [c.label, c]));
+      const cleanTargets = targets.map((t) => t.trim()).filter(Boolean);
+      const labels = cleanTargets.length > 0 ? cleanTargets : ['Local AI Client'];
+      for (const label of labels) {
+        map.set(label, { label, linkedAt: now, mode, keyHash: nextHash });
+      }
+      rec.linkedClients = Array.from(map.values());
+      rec.updatedAt = now;
+      await this.persist();
+      return { apiKey: nextKey, state: this.clone(rec) };
+    });
+  }
+
   async recordLinkedClients(
     fuseId: string,
     targets: string[],
@@ -541,7 +595,8 @@ export class MemoryFuseStore implements FuseStateStore {
       for (const raw of targets) {
         const label = raw.trim();
         if (!label) continue;
-        map.set(label, { label, linkedAt: now, mode });
+        const prev = map.get(label);
+        map.set(label, { label, linkedAt: now, mode, ...(prev?.keyHash ? { keyHash: prev.keyHash } : {}) });
       }
       rec.linkedClients = Array.from(map.values());
       rec.updatedAt = now;
